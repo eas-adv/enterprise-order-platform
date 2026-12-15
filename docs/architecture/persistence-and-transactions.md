@@ -1,10 +1,14 @@
 # Persistence and Transactions
 
 ## Database topology
-PostgreSQL 19 is the single transactional source of truth. One physical database contains schemas identity, customers, catalog, inventory, orders, processing, notifications, and audit. No database-per-module. Modules own their schema objects; cross-schema foreign keys are permitted but cross-module writes/repository access are not.
+PostgreSQL 19 is the single local database server. It hosts two separate logical databases:
+- `enterprise_order_platform`: application data, containing schemas identity, customers, catalog, inventory, orders, processing, notifications, and audit.
+- `keycloak`: Keycloak's identity-provider persistence, isolated from application tables.
+
+This is logical database separation on one PostgreSQL server, not one database per application module. No database-per-module. Application modules own their schema objects; cross-schema foreign keys are permitted but cross-module writes/repository access are not.
 
 ## Migrations
-Use Flyway versioned SQL migrations with one globally ordered sequence across the application. Applied migrations are immutable in shared environments; corrections are forward-only. Schema creation and ownership are explicit. Integration tests execute the complete migration chain.
+Use Flyway versioned SQL migrations with one globally ordered sequence across the application database. Keycloak manages its own schema and lifecycle; application Flyway migrations must never modify Keycloak tables. Applied application migrations are immutable in shared environments; corrections are forward-only. Schema creation and ownership are explicit. Integration tests execute the complete application migration chain.
 
 ## Persistence technology and types
 Use Spring Data JPA/Hibernate for ordinary aggregate persistence. Use explicit SQL for critical inventory locking and conditional updates. Keep ORM entities inside their owning module. UUID v4 identifiers are application-generated. Monetary values use NUMERIC(19,2) and decimal application types; currency is a separate field (initially BRL). Never use binary floating point. Use HALF_UP at the defined rounding boundary. Initial quantities are integers. Store timestamps as UTC instants.
