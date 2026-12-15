@@ -12,12 +12,12 @@ This matrix links approved requirements and architecture decisions to their impl
 | ID / Area | Source of truth | Acceptance criterion | Required evidence | Status |
 |---|---|---|---|---|
 | ARC-01 Modular monolith | ADR 0001; architecture/overview; module-boundaries | One Maven backend deployable; logical modules use contracts; no cross-module persistence access | Build artifact; ArchUnit tests; dependency review | Not started |
-| ARC-02 Persistence topology | ADR 0002, 0005, 0011; persistence-and-transactions | One PostgreSQL server; application DB with eight module schemas; separate Keycloak DB | Compose inspection; connection/config tests; Flyway migration test | Not started |
+| ARC-02 Persistence topology | ADR 0002, 0005, 0011; persistence-and-transactions | One PostgreSQL server; application DB with eight module schemas; separate Keycloak DB | Compose inspection; connection/config tests; Flyway migration test | In progress — Stage 04 |
 | ARC-03 Runtime topology | ADR 0011; local-environment; README | Backend and Angular run on Ubuntu host; Compose runs PostgreSQL and Keycloak only | Clean-start walkthrough; process/container inspection | Not started |
 | ARC-04 Toolchain | ADR 0003; technology-baseline | Java 25, Spring Boot 4.2.x, Maven Wrapper 3.9.x, Node 24, Angular 22, TypeScript 6, PostgreSQL 19 pinned in executable files | Manifest/lockfile/wrapper/image inspection; CI build | Not started |
-| ARC-05 Configuration | ADR 0007, 0011; security-architecture; local-environment | Local/test profiles; no committed secrets; local .env ignored | Git ignore test; secret scan; clean configuration test | Not started |
+| ARC-05 Configuration | ADR 0007, 0011; security-architecture; local-environment | Local/test profiles; no committed secrets; local .env ignored | Git ignore test; secret scan; clean configuration test | In progress — Stage 04 |
 | ARC-06 API | ADR 0008; api-contracts | REST /api, DTO boundaries, RFC 9457, pagination and idempotency contract | API tests and generated OpenAPI | Not started |
-| ARC-07 Security | ADR 0007; security-architecture | OIDC PKCE, JWT validation, role + ownership enforcement | Security integration tests; local Keycloak flow | Not started |
+| ARC-07 Security | ADR 0007; security-architecture | OIDC PKCE, JWT validation, role + ownership enforcement | Security integration tests; local Keycloak flow | In progress — Stage 04 |
 | ARC-08 Testing | ADR 0010; testing-strategy | JUnit 5, Mockito, Testcontainers PostgreSQL 19, ArchUnit, Angular-supported tests | CI reports and reproducible local test commands | Not started |
 | FR-CUS-01..06 | requirements; Customers module | Individual/entity profiles, required fields, normalized tax-ID uniqueness, order snapshot | Domain/API and DB uniqueness tests | Not started |
 | FR-CAT-01..05 | requirements; Catalog module | Unique ID/SKU, active-only ordering, explicit BRL, immutable snapshot | Catalog/order integration tests | Not started |

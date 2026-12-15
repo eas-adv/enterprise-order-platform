@@ -44,6 +44,16 @@ This log records actual repository changes and validation evidence for the eight
 - **Scope limitation:** the three automated rules cover domain independence from Spring/JPA, API isolation from infrastructure, and module-slice cycle prevention. The full permitted cross-module dependency matrix is documented but is not yet fully enforced by executable rules.
 - **Open compatibility discrepancy:** Maven Wrapper 3.10.3 versus ADR 0003's Maven 3.9.x line remains unresolved and unchanged.
 
+## Stage 04 — Persistence and security
+
+- **Date opened:** 2026-12-15
+- **Status:** In progress — scope baselined; implementation and runtime validation pending
+- **Starting commit:** `d478c292fd99457e503b38708126f85d630dbbb8`
+- **Scope record:** [Stage 04 plan and acceptance criteria](stage-04-persistence-security.md).
+- **Approved baseline:** ADR 0002 (PostgreSQL system of record), ADR 0005 (schema-per-module/global Flyway sequence), ADR 0007 (OIDC/Keycloak/JWT), ADR 0010 (Testcontainers PostgreSQL), ADR 0011 (local runtime topology).
+- **Baseline findings:** dependencies for JPA, Flyway, PostgreSQL, Spring Security Resource Server and Testcontainers already exist; no migration, datasource configuration or Keycloak realm import exists yet. The local PostgreSQL and Keycloak containers were validated in Stage 02.
+- **Boundary:** this stage establishes persistence/security infrastructure. It does not implement commercial tables, aggregates, inventory/order behavior, frontend login, resource ownership checks without their business resources, or production security/operations.
+
 ## Stage status
 
 | Stage | Name | Status |
@@ -51,7 +61,7 @@ This log records actual repository changes and validation evidence for the eight
 | 01 | Audit and documentation consolidation | Completed |
 | 02 | Development infrastructure | Completed — local runtime validated |
 | 03 | Backend architecture and module structure | Completed — ArchUnit tests passed; local checkout clean |
-| 04 | Persistence and security | Not started |
+| 04 | Persistence and security | In progress — scope baselined; implementation pending |
 | 05 | MVP domain and business capabilities | Not started |
 | 06 | Angular frontend | Not started |
 | 07 | Tests, integration and quality | Not started |
