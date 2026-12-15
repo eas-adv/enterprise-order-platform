@@ -47,7 +47,7 @@ This log records actual repository changes and validation evidence for the eight
 ## Stage 04 — Persistence and security
 
 - **Date:** 2026-12-15
-- **Status:** Implementation and local runtime validation completed; documentation published. Code publication and final local synchronization remain pending explicit approval.
+- **Status:** Completed — implementation published to main and local checkout synchronized/verified clean.
 - **Baseline:** d478c292fd99457e503b38708126f85d630dbbb8
 - **Plan and detailed evidence:** [Stage 04 persistence and security report](stage-04-persistence-security.md).
 - **Construction:** environment-driven local/test datasource settings; global Flyway V1 creating eight module schemas; Hibernate validation/OSIV-off/UTC; PostgreSQL 19 Testcontainers tests; Keycloak realm import and public PKCE client; API audience mapper and validator; stateless JWT resource server; approved realm-role converter; method security; explicit CORS.
@@ -57,7 +57,8 @@ This log records actual repository changes and validation evidence for the eight
 - **Evidence limitation:** no access token issued by the live Keycloak realm was sent to the live backend. Decoder cryptographic/issuer/expiry/audience tests use a locally generated RSA key and JWKS endpoint. Role conversion and method-level HTTP authorization are tested separately, not as one end-to-end Keycloak-claim-to-HTTP flow.
 - **Warnings/open items:** Flyway reports PostgreSQL 19 is newer than its latest verified PostgreSQL version 18; Mockito emits a dynamic-agent self-attachment warning; Maven Wrapper 3.10.3 remains inconsistent with ADR 0003's Maven 3.9.x line. No changes were made to suppress or conceal these warnings.
 - **Scope boundary:** no commercial tables, aggregates, inventory/order behavior, frontend browser login, resource ownership enforcement or production security/operations were added.
-- **Git/publication boundary:** only roadmap documentation is being published in this update. Local Stage 04 implementation code remains uncommitted. User must synchronize the documentation commit locally and confirm the resulting working tree before any subsequent stage. Stage 04 is not fully closed until code publication is separately approved and synchronized.
+- **Implementation commit:** `69ca64b` (`feat(stage-04): implement persistence and security foundations`), containing 15 files, 956 insertions and one deletion. Staged diff validation passed; `git push origin main` succeeded (`069d69a..69ca64b`). Post-push verification showed `HEAD`, `origin/main` and `origin/HEAD` all at `69ca64b`, with a clean `main...origin/main` working tree. Only explicitly scoped Stage 04 paths were staged; `.env` remained excluded.
+- **Closure:** Stage 04 is completed within its approved scope. The live Keycloak-issued-token/API round trip and integrated realm-claim-to-HTTP authorization remain explicit evidence gaps; they are not represented as verified. No business-domain implementation or Stage 05 work has started.
 
 ## Stage status
 
@@ -66,7 +67,7 @@ This log records actual repository changes and validation evidence for the eight
 | 01 | Audit and documentation consolidation | Completed |
 | 02 | Development infrastructure | Completed — local runtime validated |
 | 03 | Backend architecture and module structure | Completed — ArchUnit tests passed; local checkout clean |
-| 04 | Persistence and security | Implementation validated locally; documentation published; code publication and final synchronization pending |
+| 04 | Persistence and security | Completed — implementation commit `69ca64b` published; local checkout clean and synchronized |
 | 05 | MVP domain and business capabilities | Not started |
 | 06 | Angular frontend | Not started |
 | 07 | Tests, integration and quality | Not started |
