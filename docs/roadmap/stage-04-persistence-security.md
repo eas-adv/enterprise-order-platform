@@ -2,7 +2,7 @@
 
 - **Date opened:** 2026-12-15
 - **Implementation validation date:** 2026-12-15
-- **Status:** Implementation and local runtime validation completed; documentation published. Code publication and final local synchronization remain pending explicit approval.
+- **Status:** Completed — implementation committed and published to main; local checkout synchronized and verified clean.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Starting commit:** d478c292fd99457e503b38708126f85d630dbbb8
@@ -118,7 +118,7 @@ The JWT decoder tests use an RSA key pair and a local JWKS HTTP endpoint. They p
 | Explicit local CORS allowlist | Verified | Automated tests and live authorized/unauthorized preflight requests. |
 | JDK 25 clean Maven verification | Verified | 23 tests passed; BUILD SUCCESS. |
 | Runtime smoke checks | Verified | Containers, database, OIDC endpoints, health, protected API and CORS checked. |
-| Documentation and clean local synchronization | Partially verified | Documentation is updated in this commit; local working tree was checked before documentation publication but has not yet been synchronized with this documentation commit. |
+| Documentation and clean local synchronization | Verified | Implementation commit `69ca64b` is published; local HEAD and origin/main both point to `69ca64b`, and `git status -sb` reports a clean synchronized main branch. |
 
 ### Known warnings and follow-up items
 
@@ -137,7 +137,9 @@ This stage establishes persistence and security foundations only. It does not ad
 
 ## Git and publication state
 
-- Local implementation files were audited; git diff --check passed and .env remained ignored.
-- The implementation code has **not** been committed or published by this documentation update.
-- Documentation publication does not imply the local implementation checkout is synchronized. The user must fetch/pull the documentation commit and confirm the local working tree state before the next stage.
-- Stage 04 must not be treated as fully closed until code publication is explicitly approved and the local checkout is synchronized and verified.
+- Implementation commit: `69ca64b` — `feat(stage-04): implement persistence and security foundations`.
+- The commit contains 15 files, with 956 insertions and one deletion; staged diff validation passed.
+- `git push origin main` completed successfully; GitHub accepted the update from `069d69a` to `69ca64b`.
+- Post-push local verification reported `69ca64b (HEAD -> main, origin/main, origin/HEAD)` and `## main...origin/main`, confirming a clean synchronized checkout.
+- The local `.env` remained excluded from the commit; only the explicitly staged Stage 04 implementation paths were included.
+- Stage 04 is closed within its approved scope. The live Keycloak-issued-token round trip remains a documented evidence limitation, not a claim of full end-to-end verification.
