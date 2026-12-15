@@ -1,46 +1,29 @@
 # Enterprise Order Platform
 
-A production-minded order management platform built to demonstrate senior-level full-stack engineering with Java, Spring Boot, Angular, PostgreSQL, and cloud-native practices.
+A portfolio-grade order-management MVP built with Java, Spring Boot, Angular, and PostgreSQL. The project prioritizes business correctness, explicit module boundaries, transactional integrity, security fundamentals, automated verification, and reproducible local development. It is not described as production-ready.
 
-> **Project status:** Initial foundation. The implementation will be delivered incrementally, with working software, automated tests, architecture decisions, and reproducible local development as the primary outcomes.
+> **Project status:** Architecture and initial repository foundation approved. Executable workspaces and application behavior are delivered incrementally; documentation is not evidence that a feature is implemented.
 
 ## Product vision
+Provide a reliable platform for managing customers, products, inventory, and orders across a clear business workflow. The MVP is one deployable modular monolith. Service extraction is considered only when measurable business or operational needs justify it.
 
-Provide a reliable platform for managing customers, products, inventory, and orders across a clear business workflow. The system is designed as a modular monolith first, preserving explicit domain boundaries and leaving room for selective service extraction when measurable requirements justify the added operational complexity.
+## Approved technology baseline
+| Area | Baseline | Execution model |
+|---|---|---|
+| Backend | Java 25, Spring Boot 4.2.x, Maven Wrapper 3.9.x | Runs directly on Ubuntu |
+| Frontend | Node.js 24.x, Angular 22, TypeScript 6.0.x, supported RxJS 7.x | Runs directly on Ubuntu |
+| Database | PostgreSQL 19 | Docker Compose |
+| Identity | Keycloak, OIDC | Docker Compose |
+| Migrations | Flyway, one global version sequence | Executed by backend |
+| Backend tests | JUnit 5, Mockito, Testcontainers, ArchUnit | Local and CI |
+| Frontend tests | Angular-supported test tooling | Local and CI |
+| CI | GitHub Actions | Build, test, architecture and security checks |
 
-## Engineering goals
+Exact dependency and image versions are pinned in manifests, lockfiles, wrapper configuration, and Compose when those executable files are introduced. The project's Java selection is project-scoped; contributors must not change the operating system's global Java default solely for this repository.
 
-- Model business capabilities and invariants explicitly.
-- Build maintainable APIs with validation, consistent errors, and clear contracts.
-- Apply authentication and authorization from the beginning.
-- Use PostgreSQL as the transactional source of truth.
-- Test business rules and persistence behavior, including integration boundaries.
-- Introduce asynchronous messaging only where it provides clear business or operational value.
-- Make local execution reproducible with containers.
-- Automate build, test, and quality checks in CI.
-- Add observability through structured logs, metrics, and distributed tracing.
-- Document trade-offs so engineers can understand not only what was built, but why.
-
-## Planned technology baseline
-
-| Area | Planned technology |
-|---|---|
-| Backend | Java (LTS baseline), Spring Boot |
-| Frontend | Angular, TypeScript strict mode |
-| Database | PostgreSQL |
-| Cache | Redis, when justified by access patterns |
-| Messaging | RabbitMQ initially evaluated for asynchronous workflows |
-| Containers | Docker and Docker Compose |
-| Cloud | AWS |
-| CI/CD | GitHub Actions |
-| Backend tests | JUnit, Mockito, Testcontainers |
-| Frontend tests | Angular testing tools |
-| Observability | OpenTelemetry, metrics, structured logging |
-
-Exact versions will be pinned in implementation files after compatibility verification. Technology choices are subject to documented ADRs.
+Redis, RabbitMQ, Kubernetes, payment integration, and production cloud deployment are outside the MVP.
 
 ## Business capabilities
-
 1. Identity and access management
 2. Customer management
 3. Product catalog
@@ -51,50 +34,45 @@ Exact versions will be pinned in implementation files after compatibility verifi
 8. Audit and reporting
 
 ## Architecture
+The backend is a single deployable modular monolith. Modules collaborate through synchronous in-process application contracts and share one Spring transaction manager. PostgreSQL is the transactional system of record, with one schema per module. The frontend is a separate Angular application organized by business feature. Backend and frontend run natively on the developer workstation; only local infrastructure dependencies run in containers.
 
-The initial architecture is a modular monolith. Modules communicate through explicit application interfaces and domain events rather than reaching into one another's internals. Database ownership and transaction boundaries will be documented. Distributed services will be considered only when independent scaling, deployment, ownership, or fault isolation creates a demonstrable benefit.
-
-See:
-- [Architecture overview](docs/architecture/overview.md)
-- [Architecture decision records](docs/adr/)
-- [Implementation roadmap](docs/roadmap/implementation-plan.md)
+See [Architecture overview](docs/architecture/overview.md), [technology baseline](docs/architecture/technology-baseline.md), [ADRs](docs/adr/), and [implementation plan](docs/roadmap/implementation-plan.md).
 
 ## Repository layout
-
 ```text
 .
-├── backend/                 # Java / Spring Boot application
-├── frontend/                # Angular application
+├── backend/                 # One Maven/Spring Boot deployable modular monolith
+├── frontend/                # Angular application, feature-oriented
+├── infrastructure/
+│   └── docker/              # Docker-related supporting configuration
+├── compose.yaml             # Local PostgreSQL and Keycloak dependencies
+├── .env.example             # Placeholder configuration; no real secrets
 ├── docs/
-│   ├── adr/                 # Architecture Decision Records
-│   ├── architecture/        # Architecture and domain documentation
-│   └── roadmap/             # Delivery plan and acceptance criteria
-├── infra/                   # Container and cloud infrastructure
-├── .github/workflows/       # Continuous integration
-└── README.md
+│   ├── adr/
+│   ├── architecture/
+│   ├── development/
+│   └── roadmap/
+└── .github/workflows/       # CI
 ```
 
-Directories will be introduced with their first meaningful files; empty placeholder directories are intentionally avoided.
+The backend's internal modules are logical boundaries within one application, not separately deployed services. The exact package and workspace files are introduced with the executable foundation.
 
-## Getting started
+## Local development
+Use Ubuntu as the native development environment for Java/Spring Boot and Angular. Start Docker on demand for PostgreSQL and Keycloak. Docker is not required to start automatically at system boot. A host PostgreSQL server is not required.
 
-The runnable application is not yet implemented. Setup instructions will be added with the first executable backend and frontend slices. The intended developer experience is a documented, one-command local environment backed by Docker Compose.
+See [Local development environment](docs/development/local-environment.md). Commands and service names must match the committed Maven, Angular, and Compose files; do not infer commands from this overview before those files exist.
 
-## Delivery principles
-
-- Small, reviewable increments.
-- Tests accompany business behavior.
-- No secrets committed to the repository.
+## Engineering and delivery principles
+- Small, reviewable increments with tests alongside behavior.
+- PostgreSQL is the source of truth for transactional state.
+- No cross-module repository/entity access or direct cross-module writes.
+- No secrets or personal data committed to source control.
 - Configuration is externalized by environment.
-- API and architectural changes are documented.
-- A feature is not considered complete until its acceptance criteria and automated checks pass.
+- Acceptance is based on executable tests or reproducible evidence, never file presence alone.
+- Architectural changes update their ADRs and affected requirements, architecture, tests, and acceptance evidence.
 
 ## Project roadmap
-
-The initial 30-day plan is an engineering learning and portfolio delivery target, not a claim that a complete enterprise production system can be built in that period. The goal is a credible, working MVP with demonstrable engineering quality.
-
-See [Implementation plan](docs/roadmap/implementation-plan.md).
+The 30-day / approximately 150-hour envelope is a planning constraint for a credible MVP and learning outcome, not a guarantee of production completeness. See [Implementation plan](docs/roadmap/implementation-plan.md) and [Acceptance matrix](docs/roadmap/acceptance-matrix.md).
 
 ## License
-
 License to be selected before external reuse or distribution.
