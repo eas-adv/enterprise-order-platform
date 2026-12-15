@@ -2,3 +2,36 @@ logging:
   level:
     root: INFO
     com.easadv.enterpriseorderplatform: DEBUG
+
+spring:
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${APP_DB_NAME:enterprise_order_platform}
+    username: ${APP_DB_USER:eop_app}
+    password: ${APP_DB_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/enterprise-order-platform}
+          jwk-set-uri: ${KEYCLOAK_JWK_SET_URI:http://localhost:8081/realms/enterprise-order-platform/protocol/openid-connect/certs}
+
+app:
+  security:
+    audience: ${API_AUDIENCE:enterprise-order-platform-api}
+    cors:
+      allowed-origin: ${CORS_ALLOWED_ORIGIN:http://localhost:4200}

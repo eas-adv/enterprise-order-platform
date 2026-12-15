@@ -1,0 +1,78 @@
+{
+  "realm": "enterprise-order-platform",
+  "enabled": true,
+  "displayName": "Enterprise Order Platform",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "CUSTOMER"
+      },
+      {
+        "name": "INVENTORY_OPERATOR"
+      },
+      {
+        "name": "FULFILLMENT_OPERATOR"
+      },
+      {
+        "name": "ADMINISTRATOR"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "enterprise-order-platform-web",
+      "name": "Enterprise Order Platform Web",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "authorizationServicesEnabled": false,
+      "fullScopeAllowed": false,
+      "redirectUris": [
+        "http://localhost:4200/*"
+      ],
+      "webOrigins": [
+        "http://localhost:4200"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "enterprise-order-platform-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "enterprise-order-platform-api",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ],
+      "defaultClientScopes": [
+        "web-origins",
+        "acr",
+        "roles",
+        "profile",
+        "email"
+      ]
+    }
+  ],
+  "scopeMappings": [
+    {
+      "clientScope": "roles",
+      "roles": [
+        "ADMINISTRATOR",
+        "INVENTORY_OPERATOR",
+        "CUSTOMER",
+        "FULFILLMENT_OPERATOR"
+      ]
+    }
+  ]
+}

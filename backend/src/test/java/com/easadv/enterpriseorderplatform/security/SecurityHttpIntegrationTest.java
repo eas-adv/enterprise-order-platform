@@ -1,0 +1,164 @@
+package com.easadv.enterpriseorderplatform.security;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.MOCK
+)
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Testcontainers
+@Import(SecurityHttpIntegrationTest.TestControllerConfiguration.class)
+class SecurityHttpIntegrationTest {
+
+    private static final String ALLOWED_ORIGIN = "http://localhost:4200";
+
+    @Container
+    private static final PostgreSQLContainer POSTGRES =
+            new PostgreSQLContainer("postgres:19.0-alpine3.25")
+                    .withDatabaseName("enterprise_order_platform")
+                    .withUsername("eop_test")
+                    .withPassword("eop_test_password");
+
+    @DynamicPropertySource
+    static void configureDatabase(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Test
+    void healthEndpointMustBePublic() throws Exception {
+        mockMvc.perform(get("/actuator/health"))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void apiMustRejectRequestsWithoutAuthentication() throws Exception {
+        mockMvc.perform(get("/api/security-test/authenticated"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void apiMustAcceptAuthenticatedRequests() throws Exception {
+        MvcResult result = mockMvc.perform(
+                        get("/api/security-test/authenticated")
+                                .with(jwt())
+                )
+                .andExpect(status().isOk())
+                .andReturn();
+
+        assertNull(
+                result.getRequest().getSession(false),
+                "Stateless API must not create an HTTP session"
+        );
+    }
+
+    @Test
+    void administratorEndpointMustAcceptAdministratorRole() throws Exception {
+        mockMvc.perform(
+                        get("/api/security-test/admin")
+                                .with(jwt().authorities(
+                                        new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")
+                                ))
+                )
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    void administratorEndpointMustRejectCustomerRole() throws Exception {
+        mockMvc.perform(
+                        get("/api/security-test/admin")
+                                .with(jwt().authorities(
+                                        new SimpleGrantedAuthority("ROLE_CUSTOMER")
+                                ))
+                )
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void corsMustAllowConfiguredAngularOrigin() throws Exception {
+        MockHttpServletRequestBuilder request = options(
+                        "/api/security-test/authenticated"
+                )
+                .header("Origin", ALLOWED_ORIGIN)
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "Authorization");
+
+        mockMvc.perform(request)
+                .andExpect(status().isOk())
+                .andExpect(header().string(
+                        "Access-Control-Allow-Origin",
+                        ALLOWED_ORIGIN
+                ));
+    }
+
+    @Test
+    void corsMustRejectUnconfiguredOrigin() throws Exception {
+        MockHttpServletRequestBuilder request = options(
+                        "/api/security-test/authenticated"
+                )
+                .header("Origin", "https://unauthorized.example")
+                .header("Access-Control-Request-Method", "GET")
+                .header("Access-Control-Request-Headers", "Authorization");
+
+        mockMvc.perform(request)
+                .andExpect(status().isForbidden())
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+    }
+
+    @TestConfiguration(proxyBeanMethods = false)
+    static class TestControllerConfiguration {
+
+        @Bean
+        TestSecurityController testSecurityController() {
+            return new TestSecurityController();
+        }
+    }
+
+    @RestController
+    static class TestSecurityController {
+
+        @GetMapping("/api/security-test/authenticated")
+        String authenticated() {
+            return "authenticated";
+        }
+
+        @GetMapping("/api/security-test/admin")
+        @PreAuthorize("hasRole('ADMINISTRATOR')")
+        String administrator() {
+            return "administrator";
+        }
+    }
+}
