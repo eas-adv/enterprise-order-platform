@@ -3,7 +3,7 @@
 ## Execution model
 The supported development environment is Ubuntu. Run the backend (Java/Spring Boot) and frontend (Angular/Node.js) directly on the host. Use Docker Compose only for local infrastructure dependencies: PostgreSQL 19 and Keycloak. Do not run backend or frontend in containers for the MVP.
 
-Docker is started on demand and does not need to start automatically at system boot. A host PostgreSQL server is not required. The PostgreSQL container hosts the application database and a separate logical database for Keycloak.
+Docker is started on demand and does not need to start automatically at system boot. A host PostgreSQL server is not required. The PostgreSQL container will host the application database and a separate logical database for Keycloak when the Compose foundation is implemented.
 
 ## Approved baseline
 - JDK 25 for this repository, configured project-locally.
@@ -16,14 +16,14 @@ Docker is started on demand and does not need to start automatically at system b
 Do not change the operating system's global Java default solely for this project. Use project-scoped JAVA_HOME, Maven toolchains, or IDE project SDK configuration.
 
 ## Required tools
-Git, JDK 25, Maven Wrapper, Node.js 24/npm, Docker Engine, and Docker Compose. PostgreSQL server and Keycloak run as Compose dependencies; a separate host PostgreSQL server is not required.
+Git, JDK 25, Maven Wrapper, Node.js 24/npm, Docker Engine, and Docker Compose. PostgreSQL server and Keycloak will run as Compose dependencies; a separate host PostgreSQL server is not required.
 
 ## Configuration and secrets
-The repository may contain .env.example with safe placeholders. The real local .env must be ignored by Git. Never commit credentials, private keys, tokens, personal data, or populated local environment files. Use separate database names/credentials for the application and Keycloak. Spring configuration supports local and test profiles; production is future scope.
+The approved foundation will provide a placeholder-only .env.example. At present, the root .env.example and root .gitignore have not yet been created. Before creating a populated local .env, introduce and verify a committed Git ignore rule for it. Never commit credentials, private keys, tokens, personal data, or populated local environment files. Use separate database names/credentials for the application and Keycloak. Spring configuration supports local and test profiles; production is future scope.
 
 ## First-time setup
-The exact commands must be taken from the committed Compose file, Maven Wrapper, Angular package scripts, and environment example. Once those files exist:
-1. Clone the repository and check out the intended working branch.
+The exact commands must be taken from the committed Compose file, Maven Wrapper, Angular package scripts, and environment example. Those executable foundation files are not yet present. Once they exist:
+1. Clone the repository and check out the intended development branch.
 2. Verify the project-scoped Java 25 and Node.js 24 runtimes.
 3. Create the local environment file from the example and supply local-only credentials.
 4. Start Docker on demand and launch PostgreSQL and Keycloak with the committed Compose configuration.
