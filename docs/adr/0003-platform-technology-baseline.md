@@ -1,56 +1,26 @@
-# ADR 0003: Adopt a Current LTS Java and Supported Angular Baseline
+# ADR 0003: Adopt the Java 25 and Angular 22 Platform Baseline
 
 - **Status:** Accepted
 - **Date:** 2026-12-15
 
 ## Context
-
-The project needs a modern, supportable stack that demonstrates current full-stack engineering while minimizing avoidable compatibility risk. Framework and runtime versions must be checked against their official compatibility and support documentation rather than selected by popularity alone.
+The project needs a current, supportable full-stack platform. Runtime and framework versions must be compatible and reproducible across local development and CI.
 
 ## Decision
+Adopt Java 25 LTS, Spring Boot 4.2.x, Maven Wrapper (3.9.x line), Node.js 24.x, Angular 22.x, TypeScript 6.0.x, supported RxJS 7.x, PostgreSQL 19, Docker Compose for local dependencies, and Flyway migrations. Use project-scoped runtime configuration. Pin exact patch versions in manifests and lockfiles when introduced.
 
-Use the following baseline for the initial implementation:
-
-| Layer | Baseline | Rationale |
-|---|---|---|
-| Java | Java 25 LTS | Current LTS release as of this ADR; longer support horizon than a short-term feature release |
-| Backend framework | Spring Boot 4.2.x | Current Spring Boot line; official system requirements include Java 25 |
-| Build | Maven Wrapper | Reproducible Maven version for contributors and CI |
-| Frontend | Angular 22.x | Current actively supported Angular major |
-| TypeScript | 6.0.x | Within Angular 22's documented supported range |
-| Node.js | 24.15.x or a compatible supported 24.x release | Within Angular 22's documented Node.js compatibility range |
-| Database | PostgreSQL | Relational transactional source of truth |
-| Containers | Docker / Compose | Reproducible local dependencies and execution |
-
-Patch versions will be pinned in the build manifests and lockfiles when the application scaffold is generated. CI will use the same major runtime baselines.
-
-## Compatibility evidence
-
-- Oracle's Java SE roadmap identifies Java 25 as an LTS release.
-- Spring Boot 4.2.0's official system requirements specify Java 17 minimum and compatibility through Java 27.
-- Angular's official version compatibility table lists Angular 22 with Node.js `^22.22.3 || ^24.15.0 || ^26.0.0`, TypeScript `>=6.0.0 <6.1.0`, and RxJS `^6.5.3 || ^7.4.0`.
-- Angular's official release policy identifies v22 as actively supported.
+## Compatibility gate
+Before adding dependencies, verify Spring Boot 4.2 with selected JPA/security/validation/test libraries; Flyway with PostgreSQL 19; Testcontainers with PostgreSQL 19; Angular 22 with the OIDC client; and ArchUnit with Java 25/Spring. Record exact versions and evidence.
 
 ## Consequences
-
-### Positive
-- Uses current supported framework generations.
-- Java 25 aligns with a long-term support release.
-- Frontend runtime and compiler versions are selected from Angular's explicit compatibility matrix.
-- Compatibility assumptions are visible and reviewable.
-
-### Negative
-- Spring Boot 4 and Java 25 are newer platform generations; dependencies and build plugins must be checked before adoption.
-- Some third-party libraries may lag behind the framework major release.
-- Contributors need a compatible JDK and Node.js installation, or the documented containerized alternative.
+**Positive:** modern LTS Java and supported Angular; reproducible builds; explicit compatibility assumptions.
+**Negative:** new framework generations may have ecosystem lag; compatibility must be verified; contributors need project runtimes or a documented containerized alternative.
 
 ## Revisit when
-
-A selected version leaves active/LTS support, a required dependency is incompatible, or a later supported release offers a meaningful security or maintenance benefit. Upgrade decisions must include compatibility tests and release-note review.
+A baseline leaves support, a required dependency proves incompatible, or a newer supported release provides meaningful security/maintenance benefit. Upgrade with release-note review and compatibility tests.
 
 ## Official references
-
 - [Oracle Java SE Support Roadmap](https://www.oracle.com/java/technologies/java-se-support-roadmap.html)
 - [Spring Boot System Requirements](https://docs.spring.io/spring-boot/system-requirements.html)
 - [Angular Version Compatibility](https://angular.dev/reference/versions)
-- [Angular Versioning and Releases](https://angular.dev/reference/releases)
+- [Angular Release and Support Policy](https://angular.dev/reference/releases)

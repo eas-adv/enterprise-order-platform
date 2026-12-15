@@ -1,0 +1,26 @@
+# Security Architecture
+
+## Objectives
+Protect customer and commercial data, enforce least privilege, prevent cross-customer access, and separate authentication from authorization. Backend enforcement is authoritative.
+
+## Authentication
+Use OIDC/OAuth 2.0 Authorization Code Flow with PKCE for Angular. Keycloak is the local development identity provider. The backend is a Spring Security Resource Server validating bearer JWTs, including issuer, signature, expiry, and configured audience/claims. Do not implement custom password authentication.
+
+External identity is identified by (issuer, subject) and maps to an internal identity/customer record. Keycloak is not the commercial customer system of record; Customers owns customer profile lifecycle. Production OIDC provider remains replaceable and deferred.
+
+## Token handling
+Angular keeps access tokens in memory only; do not persist long-lived access tokens in localStorage/sessionStorage. Initial API uses bearer tokens, not browser session-cookie authentication. Refresh-token handling must follow the selected OIDC client's supported secure flow; do not invent custom storage.
+
+## Authorization
+Roles: CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR, ADMINISTRATOR. Combine role checks with resource ownership. Customers access only their own commercial resources. Inventory and fulfillment privileges are separate. Administrative operations are restricted and audited. Deny by default. Route guards are navigation aids, not security controls.
+
+## Browser/API protections
+Use explicit CORS allowlists, validate untrusted input, use framework security defaults and secure headers, and require HTTPS outside local development. Do not enable wildcard CORS with credentials. Revisit CSRF/session design before introducing cookie authentication.
+
+## Privacy and audit
+CPF/CNPJ must not appear in logs, traces, metric labels, or exception messages. Do not log bearer tokens, passwords, or secrets. Keep secrets out of source control and inject per environment. Audit material business changes and security-relevant administrative actions with actor and timestamp; audit records are append-only and access-controlled.
+
+Exact retention periods, deletion/anonymization workflows, legal bases, and production privacy obligations remain unresolved and must be decided before production. This document alone does not claim legal compliance.
+
+## Verification
+Test unauthenticated rejection, role matrix, customer ownership, and audit of administrative/inventory/fulfillment actions. Add dependency and secret scanning to CI.

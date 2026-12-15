@@ -1,79 +1,53 @@
 # Implementation Plan
 
-## Delivery objective
-
-Deliver a credible, working order-management MVP that demonstrates senior engineering judgment through coherent architecture, tested business behavior, reproducible execution, CI, security fundamentals, observability, and clear technical documentation.
-
-The 30-day / 150-hour target is a planning envelope, not a guarantee of production-grade completeness. Scope will be adjusted based on evidence from implementation and testing.
+## Objective
+Deliver a credible working order-management MVP demonstrating senior engineering judgment through correct business behavior, modular architecture, tested transactions, security fundamentals, reproducible execution, CI, and clear documentation. The 30-day / approximately 150-hour envelope is a planning constraint, not a guarantee of production-grade completeness.
 
 ## Delivery rules
-
-- Work in vertical slices that produce demonstrable behavior.
+- Work in small vertical slices that produce demonstrable behavior.
 - Keep the default branch buildable.
-- Write tests alongside each business capability.
-- Prefer a small, correct implementation over speculative infrastructure.
-- Record meaningful trade-offs as ADRs.
-- Do not introduce distributed systems components without a concrete use case.
-- Keep all repository-facing documentation and code in English.
+- Add tests alongside each capability.
+- Prioritize correctness of order/inventory lifecycle over speculative infrastructure.
+- Record lasting decisions as ADRs.
+- Do not introduce Redis, RabbitMQ, Kubernetes, or distributed services into MVP.
+- Keep repository code and documentation in English.
+- Mark phases complete only with behavior and evidence, not file presence.
 
 ## Phases
-
-| Days | Focus | Expected evidence |
+| Phase | Focus | Expected evidence |
 |---|---|---|
-| 1–3 | Architecture, repository conventions, backend foundation | Architecture docs, ADRs, build skeleton, CI baseline |
-| 4–7 | Domain model, persistence, APIs, security, tests | Customer/product/order API slices, migrations, integration tests |
-| 8–13 | Angular application | Core screens, routing, forms, API integration, frontend tests |
-| 14–17 | Events and messaging evaluation | Documented decision, event contracts, outbox or broker-backed workflow if justified |
-| 18–20 | Reliability and performance | Idempotency, concurrency tests, failure handling, baseline measurements |
-| 21–23 | Containers, AWS design, CI/CD | Reproducible Compose environment, image pipeline, deployment documentation |
-| 24–25 | Observability and security hardening | Structured logs, metrics, traces where applicable, security checks |
-| 26–28 | Refactoring and documentation | Quality review, API docs, runbooks, architecture consistency |
-| 29–30 | Portfolio and interview readiness | Demo script, trade-off explanations, known limitations, final acceptance review |
+| 1. Foundation | Repository conventions, Maven/Angular workspaces, runtime baseline, local PostgreSQL/Keycloak Compose | Reproducible build, health checks, CI baseline |
+| 2. Domain/persistence | Domain model, schemas, Flyway, aggregates, module contracts | Migration tests, domain tests, ArchUnit |
+| 3. Customer/catalog | Customer lifecycle, product lifecycle/pricing | API slices, validation, integration tests |
+| 4. Inventory | Availability, adjustments, reservation, concurrency | PostgreSQL locking and invariant tests |
+| 5. Orders | Idempotent all-or-nothing placement, lifecycle, cancellation | Atomicity, rollback, duplicate-key and race tests |
+| 6. Processing | Fulfillment methods and atomic completion/consumption | Role and transition tests |
+| 7. Frontend | Authentication, browsing, customer/order workflows, staff views | Angular tests and primary end-to-end flow |
+| 8. Quality/delivery | CI, security scanning, observability, refactoring, docs | Green pipeline, clean-start validation, acceptance matrix |
+| 9. Portfolio | Demo, trade-offs, limitations, interview explanation | Repeatable demo and defensible decisions |
 
-## Initial vertical-slice order
-
-1. Product catalog read/write behavior.
-2. Customer registration and retrieval.
-3. Order placement with validation and persistence.
-4. Inventory availability and reservation rules.
-5. Order lifecycle transitions.
-6. Frontend workflow for browsing products and placing/viewing orders.
-7. Notifications and asynchronous processing only after core invariants are reliable.
+## Vertical-slice order
+1. Initialize build manifests and project-scoped toolchain.
+2. Establish PostgreSQL and Keycloak local dependencies.
+3. Implement Customer and Catalog contracts/persistence.
+4. Implement Inventory balance and adjustments.
+5. Implement order placement and reservation in one transaction.
+6. Implement lifecycle, cancellation/release, completion/consumption.
+7. Add frontend workflows against stable APIs.
+8. Add notifications only after committed outcomes are reliable.
+9. Harden CI, security, observability, and documentation.
 
 ## Definition of done
+Requirement and acceptance criteria identified; domain invariants tested; API success/error behavior validated; persistence/rollback covered where relevant; authorization/privacy considered; logs do not leak sensitive data; documentation matches implementation; CI passes.
 
-A capability is complete when:
-- Acceptance criteria are explicit and satisfied.
-- Domain rules are tested.
-- API behavior is validated, including error paths.
-- Persistence behavior is covered by integration tests where relevant.
-- Security and authorization are considered.
-- Logs provide useful operational context without leaking sensitive data.
-- Documentation reflects the actual implementation.
-- CI passes.
-
-## Portfolio acceptance criteria
-
-- A new contributor can follow the documented setup from a clean environment.
-- The primary business workflow works end to end.
-- Backend and frontend have automated tests.
-- CI runs build and test checks on pull requests and pushes.
-- Architecture boundaries and key trade-offs are explainable.
-- No credentials or sensitive data are committed.
-- Known limitations and future work are stated honestly.
-- A short demo can be completed reliably.
-
-## Risks and scope controls
-
-| Risk | Mitigation |
+## Risks and controls
+| Risk | Control |
 |---|---|
-| Overengineering infrastructure | Require a measurable driver and ADR |
+| Overengineering | Require concrete driver and ADR |
 | Excessive breadth | Prioritize one complete order workflow |
-| Unverified dependency versions | Pin compatible versions after checking official release compatibility |
-| Weak integration confidence | Use Testcontainers for critical persistence paths |
-| Time consumed by cloud setup | Complete local MVP and CI before cloud deployment |
+| Concurrency defects | PostgreSQL Testcontainers and deterministic race tests |
+| Unverified dependencies | Compatibility gate before adding libraries |
+| Cloud setup consuming time | Finish local MVP and CI first |
 | Portfolio polish displacing correctness | Acceptance criteria and tests take priority |
 
-## Progress tracking
-
-Update this document as implementation decisions and actual delivery change. Do not mark a phase complete based only on files existing; require working behavior and evidence.
+Update phase status only when evidence exists. Record blockers and scope changes in the decision register and acceptance matrix. Production OIDC, data retention, external notifications, outbox, and AWS topology remain deferred.

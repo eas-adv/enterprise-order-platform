@@ -1,27 +1,17 @@
-# ADR 0002: Use PostgreSQL as the Initial System of Record
+# ADR 0002: PostgreSQL as the Transactional System of Record
 
 - **Status:** Accepted
 - **Date:** 2026-12-15
 
 ## Context
-
-Customers, products, inventory reservations, and orders require durable relational data, transactional consistency, constraints, and query capabilities. The initial platform does not have evidence requiring a specialized database.
+Customers, products, inventory, reservations, and orders require durable relational data, constraints, transactional consistency, and concurrent updates. The MVP has no evidence requiring multiple database technologies or separate databases per module.
 
 ## Decision
-
-Use PostgreSQL as the primary transactional database for the initial release. Model ownership and transaction boundaries at the module level and manage schema evolution through versioned migrations.
+Use one PostgreSQL 19 database as the transactional system of record. Create one logical schema per module: identity, customers, catalog, inventory, orders, processing, notifications, and audit. Do not use database-per-module.
 
 ## Consequences
-
-### Positive
-- Strong transactional and relational capabilities.
-- Mature tooling and container support.
-- Suitable for enforcing many integrity constraints close to the data.
-
-### Negative
-- Requires intentional schema ownership and migration discipline.
-- A shared physical database can make module boundaries easier to violate.
+**Positive:** ACID transactions across order placement and inventory reservation; relational constraints and mature concurrency primitives; one reproducible local database dependency.
+**Negative:** shared storage can weaken boundaries if modules bypass contracts; schema/migration ownership requires discipline; major upgrades must be deliberate and tested.
 
 ## Revisit when
-
-Measured workload characteristics or a clear domain requirement justify another persistence technology. Redis, if introduced, is a cache or coordination aid and does not replace the transactional source of truth.
+Measured workload, regulatory isolation, team ownership, or a concrete availability/scaling requirement justifies a different topology. A cache or coordination store must never replace the transactional source of truth.
