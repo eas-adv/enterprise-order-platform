@@ -12,10 +12,10 @@ Tests are executable evidence for business invariants, module boundaries, API be
 Use JUnit 5 and Mockito where isolation is useful. Do not mock away database semantics for concurrency-critical tests.
 
 ## Real database
-Use Testcontainers PostgreSQL 19 for tests depending on PostgreSQL behavior and execute actual Flyway migrations. In-memory databases are not substitutes for row locks, constraints, isolation, or SQL semantics.
+Use Testcontainers PostgreSQL 19 for tests depending on PostgreSQL behavior and execute actual Flyway migrations. In-memory databases are not substitutes for row locks, constraints, isolation, or SQL semantics. Keycloak integration tests must use a disposable local/test realm configuration and must not depend on production identity systems.
 
 ## Frontend
-Use Angular-supported tooling selected during workspace initialization. Cover components, forms, services/API mapping, route behavior, loading/empty/error states, and accessibility interactions. Add end-to-end coverage for the primary customer workflow where practical.
+Use Angular-supported tooling selected during workspace initialization. Cover components, forms, services/API mapping, route behavior, loading/empty/error states, and accessibility interactions. Add end-to-end coverage for the primary customer workflow where practical. Do not introduce a global state library before a demonstrated requirement.
 
 ## Critical scenarios
 1. Two customers compete for final units; stock is never oversold.
