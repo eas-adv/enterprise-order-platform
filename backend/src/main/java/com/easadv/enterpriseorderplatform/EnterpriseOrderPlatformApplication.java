@@ -1,5 +1,12 @@
 package com.easadv.enterpriseorderplatform;
 
-/** Application entry point placeholder; Spring Boot bootstrap will be added with the backend build. */
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
 public class EnterpriseOrderPlatformApplication {
+
+    public static void main(String[] args) {
+        SpringApplication.run(EnterpriseOrderPlatformApplication.class, args);
+    }
 }
