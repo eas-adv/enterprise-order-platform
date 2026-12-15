@@ -12,12 +12,13 @@ Deliver a credible working order-management MVP demonstrating senior engineering
 - Do not introduce Redis, RabbitMQ, Kubernetes, or distributed services into MVP.
 - Keep repository code and documentation in English.
 - Mark phases complete only with behavior and evidence, not file presence.
+- Develop and run backend/frontend locally on Ubuntu; use Compose for PostgreSQL and Keycloak only.
 
 ## Phases
 | Phase | Focus | Expected evidence |
 |---|---|---|
-| 1. Foundation | Repository conventions, Maven/Angular workspaces, runtime baseline, local PostgreSQL/Keycloak Compose | Reproducible build, health checks, CI baseline |
-| 2. Domain/persistence | Domain model, schemas, Flyway, aggregates, module contracts | Migration tests, domain tests, ArchUnit |
+| 1. Foundation | Maven backend and Angular workspaces, project-scoped runtime, PostgreSQL/Keycloak Compose | Reproducible build, health checks, CI baseline |
+| 2. Domain/persistence | Domain model, application schemas, Flyway, aggregates, module contracts | Migration tests, domain tests, ArchUnit |
 | 3. Customer/catalog | Customer lifecycle, product lifecycle/pricing | API slices, validation, integration tests |
 | 4. Inventory | Availability, adjustments, reservation, concurrency | PostgreSQL locking and invariant tests |
 | 5. Orders | Idempotent all-or-nothing placement, lifecycle, cancellation | Atomicity, rollback, duplicate-key and race tests |
@@ -27,8 +28,8 @@ Deliver a credible working order-management MVP demonstrating senior engineering
 | 9. Portfolio | Demo, trade-offs, limitations, interview explanation | Repeatable demo and defensible decisions |
 
 ## Vertical-slice order
-1. Initialize build manifests and project-scoped toolchain.
-2. Establish PostgreSQL and Keycloak local dependencies.
+1. Initialize Maven backend and Angular workspace manifests with project-scoped runtimes.
+2. Establish PostgreSQL 19 and Keycloak local dependencies through Compose; keep their logical databases separate.
 3. Implement Customer and Catalog contracts/persistence.
 4. Implement Inventory balance and adjustments.
 5. Implement order placement and reservation in one transaction.
@@ -46,7 +47,7 @@ Requirement and acceptance criteria identified; domain invariants tested; API su
 | Overengineering | Require concrete driver and ADR |
 | Excessive breadth | Prioritize one complete order workflow |
 | Concurrency defects | PostgreSQL Testcontainers and deterministic race tests |
-| Unverified dependencies | Compatibility gate before adding libraries |
+| Unverified dependencies | Pin supported exact versions in manifests and verify in CI |
 | Cloud setup consuming time | Finish local MVP and CI first |
 | Portfolio polish displacing correctness | Acceptance criteria and tests take priority |
 
