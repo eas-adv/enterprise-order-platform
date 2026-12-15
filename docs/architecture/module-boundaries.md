@@ -15,17 +15,40 @@ Organize the backend modular monolith around business capabilities. Each module 
 | notifications | Notification attempts and outcomes | Notification contracts as needed |
 | audit | Append-only facts and reporting read models | Audit recording/query contracts |
 
+## Package conventions
+All business modules use the same four-layer package convention under `com.easadv.enterpriseorderplatform.<module>`:
+
+| Package | Responsibility | Allowed direction |
+|---|---|---|
+| `api` | REST controllers and inbound HTTP DTOs | May call the module's application layer; never infrastructure |
+| `application` | Use cases, orchestration, transactions and application services | May use the module's domain and published contracts of permitted modules |
+| `application.contract` | Stable commands, queries, results and ports published for other modules | Must not expose persistence or framework implementation types |
+| `domain` | Aggregates, entities, value objects, domain services, domain events and repository ports | Framework-independent; no Spring or JPA dependencies |
+| `infrastructure` | Persistence adapters, ORM entities, external-system adapters and framework integration | Implements application/domain ports; must remain private to its owner |
+
+The `application.contract` package is created only where a module publishes or consumes a stable application boundary. It is not a place for shared convenience DTOs. Contracts express business intent and use stable application types; they must not expose JPA entities, Spring Data repositories, Hibernate proxies, SQL rows or internal tables.
+
 ## Packaging and deployment
 All modules are part of one Maven backend application and one deployable artifact. Package names and source layout must preserve module ownership; the initial implementation must not create a Maven subproject or separately deployable service for each business module. The frontend is a separate Angular workspace and is not a backend module.
 
 ## Dependency direction
-Customers, Catalog, and Inventory may depend on Identity contracts. Orders may depend on Customers, Catalog, Inventory, and Identity. Processing may depend on Orders, Inventory, and Identity. Notifications may consume published Customers and Orders contracts. Audit consumes published audit information. Cycles are prohibited.
+The permitted cross-module application dependencies are:
 
-## Contract rules
-Modules collaborate through commands, queries, and stable DTOs. Contracts express business intent, never persistence mechanics. Do not expose JPA entities, Spring Data repositories, Hibernate proxies, or internal tables. Consumers must not import another module's domain implementation or infrastructure packages.
+| Consumer | Permitted providers |
+|---|---|
+| identity | none |
+| customers | identity |
+| catalog | identity |
+| inventory | identity |
+| orders | customers, catalog, inventory, identity |
+| processing | orders, inventory, identity |
+| notifications | customers, orders |
+| audit | published audit facts from application modules; no dependency on their internals |
+
+This matrix is intentionally explicit. A dependency not listed here requires an architecture decision and an update to this document before implementation. No cycles are allowed. Consumers may depend only on a provider's published application contracts, never on its `api`, `domain`, or `infrastructure` implementation packages.
 
 ## Persistence ownership
-One PostgreSQL application database contains one schema per module. A module owns its tables and migration content. Cross-schema foreign keys are allowed for stable referential integrity but do not grant write ownership. Keycloak uses a separate logical database and is outside the application module/schema ownership model.
+One PostgreSQL application database contains one schema per module. A module owns its tables and migration content. Cross-schema foreign keys are allowed for stable referential integrity but do not grant write ownership. Keycloak uses a separate logical database on the same PostgreSQL server and is outside the application module/schema ownership model.
 
 ## Transaction coordination
 Orders coordinates customer/catalog validation, order creation, and Inventory reservation in one Spring-managed transaction. Inventory mutates stock through its own contract and repository. Processing coordinates completion through Orders and Inventory contracts. No direct cross-module table writes.
@@ -34,4 +57,4 @@ Orders coordinates customer/catalog validation, order creation, and Inventory re
 A shared package is only for genuinely cross-cutting abstractions with no business owner. It must not become a dumping ground for domain objects, DTOs, generic services, or convenience methods.
 
 ## Enforcement
-ArchUnit verifies allowed dependency directions, absence of cycles, and prohibition of cross-module infrastructure/persistence dependencies. Every new module dependency requires rationale and boundary review.
+ArchUnit verifies domain framework independence, API isolation from infrastructure, and absence of cycles. The initial executable guardrails live in `backend/src/test/java/com/easadv/enterpriseorderplatform/architecture/ModuleBoundaryTest.java`. As published contracts and cross-module implementations are introduced, the allowed-dependency matrix must also be enforced with executable rules and corresponding positive/negative tests. Every new module dependency requires rationale and boundary review.

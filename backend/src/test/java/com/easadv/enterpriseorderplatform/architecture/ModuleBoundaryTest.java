@@ -1,0 +1,40 @@
+package com.easadv.enterpriseorderplatform.architecture;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+import static com.tngtech.archunit.library.dependencies.Slices.slices;
+
+/**
+ * Executable guardrails for the modular-monolith package structure.
+ *
+ * The dependency matrix in docs/architecture/module-boundaries.md remains
+ * the source of truth for cross-module application contracts. These baseline
+ * rules protect framework independence, inbound API boundaries and cycles.
+ */
+@AnalyzeClasses(packages = "com.easadv.enterpriseorderplatform")
+class ModuleBoundaryTest {
+
+    @ArchTest
+    static final ArchRule domain_must_not_depend_on_spring_or_jpa =
+            noClasses()
+                    .that().resideInAnyPackage("..domain..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage("org.springframework..", "jakarta.persistence..");
+
+    @ArchTest
+    static final ArchRule api_must_not_depend_on_infrastructure =
+            noClasses()
+                    .that().resideInAnyPackage("..api..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage("..infrastructure..");
+
+    @ArchTest
+    static final ArchRule business_modules_must_be_free_of_cycles =
+            slices()
+                    .matching("com.easadv.enterpriseorderplatform.(*)..")
+                    .should().beFreeOfCycles();
+}
