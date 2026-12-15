@@ -38,29 +38,34 @@ The backend is a single deployable modular monolith. Modules collaborate through
 
 See [Architecture overview](docs/architecture/overview.md), [technology baseline](docs/architecture/technology-baseline.md), [ADRs](docs/adr/), and [implementation plan](docs/roadmap/implementation-plan.md).
 
-## Repository layout
+## Current repository layout
+
 ```text
 .
-├── backend/                 # One Maven/Spring Boot deployable modular monolith
-├── frontend/                # Angular application, feature-oriented
+├── backend/                 # Backend package scaffold; executable Maven workspace pending
+├── frontend/                # Frontend placeholder; Angular workspace pending
 ├── infrastructure/
-│   └── docker/              # Docker-related supporting configuration
-├── compose.yaml             # Local PostgreSQL and Keycloak dependencies
-├── .env.example             # Placeholder configuration; no real secrets
+│   └── docker/              # Docker infrastructure documentation/scaffold
+├── scripts/                 # Development scripts documentation/scaffold
 ├── docs/
 │   ├── adr/
 │   ├── architecture/
 │   ├── development/
 │   └── roadmap/
-└── .github/workflows/       # CI
+├── .github/workflows/       # CI
+├── CONTRIBUTING.md
+└── README.md
 ```
 
-The backend's internal modules are logical boundaries within one application, not separately deployed services. The exact package and workspace files are introduced with the executable foundation.
+## Planned local infrastructure files
+The approved target is a root-level `compose.yaml` for PostgreSQL 19 and Keycloak, plus a placeholder-only `.env.example`. These files do not yet exist and will be introduced with the executable infrastructure foundation. The populated local `.env` must be excluded through a committed Git ignore rule before anyone creates it.
+
+The backend's internal modules are logical boundaries within one application, not separately deployed services. The exact Maven/Angular workspace files and executable scripts are introduced with the foundation implementation.
 
 ## Local development
 Use Ubuntu as the native development environment for Java/Spring Boot and Angular. Start Docker on demand for PostgreSQL and Keycloak. Docker is not required to start automatically at system boot. A host PostgreSQL server is not required.
 
-See [Local development environment](docs/development/local-environment.md). Commands and service names must match the committed Maven, Angular, and Compose files; do not infer commands from this overview before those files exist.
+See [Local development environment](docs/development/local-environment.md). Commands, service names, ports, and environment variable names must match the committed Maven, Angular, and Compose files; do not infer commands from this overview before those files exist.
 
 ## Engineering and delivery principles
 - Small, reviewable increments with tests alongside behavior.
