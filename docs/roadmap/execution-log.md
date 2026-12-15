@@ -30,13 +30,18 @@ This log records actual repository changes and validation evidence for the eight
 
 ## Stage 03 — Backend architecture and module structure
 
-- **Date opened:** 2026-12-15
-- **Status:** In progress — structural conventions and initial ArchUnit guardrails committed; local test validation pending
+- **Date:** 2026-12-15
+- **Status:** Completed — initial architecture guardrails passed and local checkout synchronized
 - **Baseline:** `d4f345c424d1df654dae3ae315c7d663788ecb4f`
+- **Construction commit:** `a03836cd7a6bb291d9d099a546bcbf4ae4f526ee`
+- **Correction commit:** `bc1bf5b75f3256620844af5b0129a6e32d6e646d`
 - **Artifacts:** [Stage 03 architecture record](stage-03-architecture.md); expanded [module boundaries](../architecture/module-boundaries.md); `ModuleBoundaryTest` with initial ArchUnit rules.
 - **Construction:** documented layer responsibilities and permitted cross-module contract dependencies; retained the single Maven modular monolith; introduced no business behavior or database migration.
-- **Baseline validation:** `./mvnw -B clean verify` passed with JDK 25.0.5.1 and Java release 25 before Stage 03 changes. At that baseline there were no executable tests.
-- **Pending validation:** compile and execute the newly added ArchUnit test on JDK 25, then synchronize and confirm a clean local checkout.
+- **Build/test validation:** from `backend/`, `./mvnw -B clean verify` passed with OpenJDK 25.0.5.1 and Java release 25. The build compiled 45 main source files and one test class, ran all three ArchUnit tests, and repackaged the Spring Boot JAR. Surefire reported **3 tests, 0 failures, 0 errors, 0 skipped**.
+- **Correction:** the first test compilation exposed an invalid static import for ArchUnit `slices`; corrected in `bc1bf5b` and rerun successfully.
+- **Artifact evidence:** `backend/target/enterprise-order-platform-0.1.0-SNAPSHOT.jar` generated (59 MB in the local verification).
+- **Git validation:** local `main` and `origin/main` both at `bc1bf5b`; working tree clean.
+- **Scope limitation:** the three automated rules cover domain independence from Spring/JPA, API isolation from infrastructure, and module-slice cycle prevention. The full permitted cross-module dependency matrix is documented but is not yet fully enforced by executable rules.
 - **Open compatibility discrepancy:** Maven Wrapper 3.10.3 versus ADR 0003's Maven 3.9.x line remains unresolved and unchanged.
 
 ## Stage status
@@ -45,7 +50,7 @@ This log records actual repository changes and validation evidence for the eight
 |---|---|---|
 | 01 | Audit and documentation consolidation | Completed |
 | 02 | Development infrastructure | Completed — local runtime validated |
-| 03 | Backend architecture and module structure | In progress — ArchUnit validation pending |
+| 03 | Backend architecture and module structure | Completed — ArchUnit tests passed; local checkout clean |
 | 04 | Persistence and security | Not started |
 | 05 | MVP domain and business capabilities | Not started |
 | 06 | Angular frontend | Not started |
