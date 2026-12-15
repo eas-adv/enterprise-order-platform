@@ -4,17 +4,17 @@
 - **Date:** 2026-12-15
 
 ## Context
-The project needs a current, supportable full-stack platform. Runtime and framework versions must be compatible and reproducible across local development and CI.
+The project needs a current, supportable full-stack platform. Runtime and framework versions must be compatible and reproducible across local development and CI. The selected development workflow runs Java/Spring Boot and Angular directly on Ubuntu; Docker Compose is reserved for local infrastructure dependencies.
 
 ## Decision
-Adopt Java 25 LTS, Spring Boot 4.2.x, Maven Wrapper (3.9.x line), Node.js 24.x, Angular 22.x, TypeScript 6.0.x, supported RxJS 7.x, PostgreSQL 19, Docker Compose for local dependencies, and Flyway migrations. Use project-scoped runtime configuration. Pin exact patch versions in manifests and lockfiles when introduced.
+Adopt Java 25 LTS, Spring Boot 4.2.x, Maven Wrapper (3.9.x line), Node.js 24.x, Angular 22.x, TypeScript 6.0.x, supported RxJS 7.x, PostgreSQL 19, Docker Compose for local PostgreSQL/Keycloak dependencies, and Flyway migrations. Use project-scoped runtime configuration. Pin exact patch versions in manifests, lockfiles, wrapper configuration, and container image tags when executable files are introduced.
 
-## Compatibility gate
-Before adding dependencies, verify Spring Boot 4.2 with selected JPA/security/validation/test libraries; Flyway with PostgreSQL 19; Testcontainers with PostgreSQL 19; Angular 22 with the OIDC client; and ArchUnit with Java 25/Spring. Record exact versions and evidence.
+## Compatibility and version control
+The major/minor platform baseline and local runtime availability are accepted. During workspace initialization, pin exact dependency versions in the Maven and Angular manifests/lockfiles and verify the selected libraries against the framework-supported compatibility ranges. In particular, validate Spring Boot with JPA/security/validation/test libraries; Flyway and Testcontainers with PostgreSQL 19; the Angular OIDC client and test tooling with Angular 22; and ArchUnit with Java 25/Spring. Record concrete version evidence in executable manifests and CI rather than inventing patch numbers in prose.
 
 ## Consequences
-**Positive:** modern LTS Java and supported Angular; reproducible builds; explicit compatibility assumptions.
-**Negative:** new framework generations may have ecosystem lag; compatibility must be verified; contributors need project runtimes or a documented containerized alternative.
+**Positive:** modern LTS Java and supported Angular; reproducible builds; explicit host-native development model; infrastructure isolated in Compose.
+**Negative:** new framework generations may have ecosystem lag; exact dependency pins still require executable verification; contributors need the approved host runtimes.
 
 ## Revisit when
 A baseline leaves support, a required dependency proves incompatible, or a newer supported release provides meaningful security/maintenance benefit. Upgrade with release-note review and compatibility tests.
