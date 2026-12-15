@@ -4,26 +4,14 @@
 - **Date:** 2026-12-15
 
 ## Context
-
-The platform contains multiple business capabilities, but the initial delivery is built by a small team (and initially a single engineer). Independent services would add deployment, networking, observability, data consistency, and local development overhead before independent scaling or ownership has been demonstrated.
+The platform has multiple business capabilities, but the MVP is delivered by a small team and has no demonstrated need for independent deployment or scaling. Microservices would add network failure modes, deployment automation, distributed observability, data ownership migration, and consistency complexity before those costs are justified.
 
 ## Decision
-
-Build the first release as a modular monolith with explicit business capability boundaries, published module interfaces, and controlled dependency direction.
+Build the initial platform as one deployable modular monolith with explicit business modules, published application contracts, controlled dependency direction, and module-owned persistence. Modules communicate synchronously in-process in the MVP.
 
 ## Consequences
-
-### Positive
-- Simpler local development and deployment.
-- Straightforward transactions for initial business invariants.
-- Lower operational overhead.
-- Easier end-to-end debugging while the domain is evolving.
-
-### Negative
-- Requires discipline to prevent modules from becoming tightly coupled.
-- Independent scaling and deployment are not available initially.
-- A later extraction will require deliberate data and contract design.
+**Positive:** straightforward local deployment; one transaction manager protects order/inventory invariants; lower operational overhead; easier debugging.
+**Negative:** boundaries require active enforcement; independent scaling/deployment are unavailable; future extraction requires contract, data, and operational migration.
 
 ## Revisit when
-
-A module has a demonstrable need for independent scaling, deployment cadence, team ownership, fault isolation, or a materially different availability requirement. Any extraction must include a migration and operational plan.
+Evidence demonstrates independent scaling, deployment cadence, team ownership, fault isolation, or availability needs. Extraction requires a business driver, target boundary, data migration plan, operating model, and ADR.

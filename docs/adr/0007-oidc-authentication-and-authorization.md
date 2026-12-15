@@ -1,0 +1,18 @@
+# ADR 0007: Use OIDC with Keycloak for Local Identity
+
+- **Status:** Accepted
+- **Date:** 2026-12-15
+
+## Context
+Angular needs browser authentication and the API needs verifiable identity claims without implementing password storage and authentication flows in the business application.
+
+## Decision
+Use OIDC/OAuth 2.0 Authorization Code Flow with PKCE for Angular. Use Keycloak as local development identity provider. The backend is a Spring Security Resource Server validating bearer JWTs. Access tokens remain in Angular memory, not localStorage/sessionStorage. Map external identity by (issuer, subject) to an internal identity/customer record. Keycloak is not the commercial customer source of truth.
+
+Roles: CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR, ADMINISTRATOR. Authorization combines role checks and resource ownership.
+
+## Consequences
+Production identity provider remains replaceable and deferred. Backend authorization is authoritative. CORS is explicitly allowlisted; secrets are not committed; CPF/CNPJ are excluded from logs. Retention and anonymization obligations must be decided before production.
+
+## Revisit when
+Production identity provider, threat model, regulatory environment, or authentication client requirements change materially.

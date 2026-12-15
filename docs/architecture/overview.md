@@ -1,113 +1,55 @@
 # Architecture Overview
 
-## 1. Context and scope
+## Purpose and scope
+The Enterprise Order Platform is a portfolio-grade order-management MVP demonstrating senior full-stack engineering: explicit domain rules, transactional correctness, modular design, security, automated tests, reproducible local development, and CI. It is not represented as production-ready until operational, legal, privacy, security, and deployment requirements have been validated.
 
-The Enterprise Order Platform supports the core lifecycle from customer and product management through inventory reservation and order fulfillment. The first release is a portfolio-grade, executable MVP with production-minded engineering practices. It is not intended to claim production readiness without operational validation.
+## Architectural style
+The initial system is a **modular monolith**: one deployable backend, one PostgreSQL database, and explicit business-module boundaries. Modules collaborate through synchronous in-process application contracts. Each module owns its domain behavior and persistence; other modules must not access its repositories, entities, or tables directly. Microservices, database-per-service, distributed transactions, Redis, RabbitMQ, and Kubernetes are not MVP goals.
 
-## 2. Architectural approach
-
-Start with a **modular monolith**. This keeps deployment, transactions, debugging, and local development manageable while preserving module boundaries that can be tested and evolved independently.
-
-A microservice extraction is an evidence-based option, not a target by default. Candidate extraction requires a documented driver such as independent scaling, deployment cadence, team ownership, isolation, or a distinct availability requirement.
-
-## 3. Logical modules
-
-| Module | Primary responsibility | Owns |
+## Modules and ownership
+| Module | Responsibility | Owns |
 |---|---|---|
-| Identity & Access | Authentication, roles, permissions | Identity and access policies |
-| Customers | Customer profiles and lifecycle | Customer records |
-| Catalog | Product definitions and pricing metadata | Product catalog |
-| Inventory | Stock levels and reservations | Inventory quantities and reservations |
-| Orders | Order creation, lifecycle, and status | Orders and order lines |
-| Processing | Coordination of fulfillment workflow | Process state and workflow policies |
-| Notifications | Delivery of customer-facing notifications | Notification records and delivery attempts |
-| Audit & Reporting | Traceability and operational views | Audit records and read models |
+| Identity & Access | OIDC identity mapping and authorization | Internal identity links and access policies |
+| Customers | Customer profile lifecycle | Customer records |
+| Catalog | Product lifecycle and pricing | Product catalog |
+| Inventory | Stock, reservations, adjustments | Inventory quantities and reservations |
+| Orders | Commercial order creation and lifecycle | Orders, lines, idempotency records |
+| Processing | Fulfillment execution | Fulfillment records |
+| Notifications | Notification attempts and outcomes | Notification records |
+| Audit & Reporting | Traceability and operational views | Append-only audit records and read models |
 
-Module ownership is logical first. Physical database separation is not required for the initial modular monolith, but cross-module access must occur through published interfaces.
+Orders owns commercial order state. Processing owns fulfillment execution details and does not redefine order status. Inventory alone mutates stock and reservations.
 
-## 4. Key business workflow
+## Core workflow
+1. An authenticated customer submits an order with one or more products and an idempotency key.
+2. Orders validates customer eligibility and obtains product eligibility/prices through published contracts.
+3. Order creation, immutable line snapshots, all-or-nothing inventory reservation, idempotency result, and required success audit facts commit in one PostgreSQL transaction.
+4. The order progresses CONFIRMED → PROCESSING → COMPLETED, or CONFIRMED → CANCELLED.
+5. Cancellation releases reservation atomically; completion consumes reservation atomically and records actual fulfillment.
+6. Notifications cannot invalidate committed commercial operations.
+A failed placement creates no persisted PENDING or REJECTED order.
 
-1. A customer submits an order containing one or more products.
-2. The application validates customer eligibility, product availability, and order constraints.
-3. Inventory is reserved atomically with the order decision, or through an explicitly modeled reservation workflow.
-4. The order moves through a defined lifecycle.
-5. Processing publishes domain/integration events after successful state changes.
-6. Notifications react to relevant events without owning order state.
-7. Audit information records material state transitions.
+## Data and transactions
+PostgreSQL 19 is the single transactional source of truth, with schemas identity, customers, catalog, inventory, orders, processing, notifications, and audit. See [Persistence and Transactions](persistence-and-transactions.md).
 
-The implementation must define idempotency, concurrency behavior, failure recovery, and reservation expiry before claiming reliable order processing.
+## API and security
+REST resources live under /api, use explicit DTOs, and return RFC 9457 Problem Details. OpenAPI is generated from implementation. Angular uses OIDC Authorization Code Flow with PKCE; the API validates bearer JWTs as a Spring Security Resource Server. Keycloak is the local identity provider. Authorization combines roles and resource ownership.
 
-## 5. Data and transaction boundaries
+## Frontend
+Angular 22 with strict TypeScript. Feature areas align with business capabilities. Route guards improve navigation but never replace backend authorization. Forms provide accessible validation and explicit loading, empty, success, and error states.
 
-- PostgreSQL is the initial transactional source of truth.
-- Use explicit transaction boundaries around invariants that must hold atomically.
-- Avoid distributed transactions in the initial design.
-- If reliable event publication is required, evaluate the transactional outbox pattern.
-- Redis is optional and must not become the source of truth for inventory or orders.
-- Database migrations are versioned and reviewed.
-
-## 6. API principles
-
-- Resource-oriented HTTP APIs with explicit request and response DTOs.
-- Bean validation at API boundaries and domain validation for business invariants.
-- Consistent error representation and appropriate HTTP status codes.
-- Pagination and sorting for collection endpoints.
-- Versioning only when a real compatibility need arises.
-- OpenAPI documentation generated from the implementation and checked for accuracy.
-
-## 7. Security principles
-
-- Authentication and authorization are separate concerns.
-- Enforce least privilege and deny-by-default access.
-- Validate all untrusted input.
-- Store passwords only using a suitable adaptive password hashing algorithm if local credentials are implemented.
-- Keep secrets out of source control and logs.
-- Apply CORS, CSRF, and token-storage decisions according to the selected browser authentication model.
-- Include dependency and container security checks in the delivery pipeline as the project matures.
-
-## 8. Frontend principles
-
-- Angular with strict TypeScript settings.
-- Feature-oriented organization aligned to business capabilities.
-- Shared UI primitives without creating a generic framework prematurely.
-- Reactive state and asynchronous flows used intentionally (Signals and RxJS where each fits).
-- Route guards improve navigation but never replace backend authorization.
-- Accessible forms, meaningful loading/error/empty states, and responsive layouts.
-
-## 9. Observability and resilience
-
-- Structured logs with correlation identifiers.
-- Metrics for request latency, error rates, and key business operations.
-- Distributed tracing through OpenTelemetry when asynchronous or remote boundaries are introduced.
-- Explicit timeouts and bounded retries for remote calls.
-- Retries only for operations that are safe to retry; use idempotency where necessary.
-- Health and readiness endpoints with clear semantics.
-
-## 10. Quality attributes
-
-| Attribute | Initial approach | Evidence |
+## Quality attributes
+| Attribute | Approach | Evidence |
 |---|---|---|
-| Maintainability | Modular boundaries and code conventions | Architecture tests, reviewable packages |
-| Correctness | Domain invariants and transaction design | Unit and integration tests |
-| Security | Least privilege and secure defaults | Security tests and pipeline checks |
-| Reliability | Idempotency and controlled failure handling | Integration and failure-path tests |
-| Performance | Measure before optimizing | Repeatable baseline/load tests |
-| Operability | Logs, metrics, traces, health checks | Observable local deployment |
-| Reproducibility | Pinned dependencies and containers | Documented clean-start procedure |
+| Correctness | Domain invariants and atomic transactions | Unit, integration, concurrency tests |
+| Modifiability | Explicit module contracts | ArchUnit and review |
+| Security | OIDC, least privilege, ownership | Security tests |
+| Reliability | Idempotency and controlled failures | Rollback/duplicate tests |
+| Reproducibility | Pinned toolchain and Compose | Clean-start validation |
+| Operability | Structured logs and health endpoints | Local operational checks |
 
-## 11. Deployment evolution
+## MVP exclusions
+No payment integration/manual payment registration, freight, discounts, tax engine, fiscal-document issuance, external CPF/CNPJ registry integration, partial fulfillment, post-completion returns/restoration, automatic reservation expiry, multiple warehouses, Redis, RabbitMQ, Kubernetes, or production cloud deployment.
 
-1. Local development with Docker Compose.
-2. CI build and automated test pipeline.
-3. Container image build and vulnerability scanning.
-4. AWS deployment design documented before provisioning.
-5. Infrastructure as Code introduced with least-privilege IAM and cost controls.
-
-## 12. Open questions
-
-- Which authentication model best fits the MVP: OAuth2/OIDC provider integration or a local development identity provider?
-- Should asynchronous order processing use RabbitMQ, or is a simpler synchronous workflow sufficient for the first vertical slice?
-- Which order and inventory invariants require a single database transaction?
-- What retention and privacy requirements apply to customer and audit data?
-
-Each resolved architectural question with lasting impact should have an ADR in `docs/adr/`.
+## Governance
+ADRs hold lasting technical rationale; requirements and business rules are canonical in requirements/; roadmap files track delivery and evidence. Any implementation change that alters an accepted rule or decision must update affected docs and tests in the same change.
