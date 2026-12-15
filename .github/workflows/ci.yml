@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  repository-validation:
+    name: Repository validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Validate required project documentation
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s README.md
+          test -s CONTRIBUTING.md
+          test -s docs/architecture/overview.md
+          test -s docs/roadmap/implementation-plan.md
+          test -s docs/adr/0001-modular-monolith-first.md
+          test -s docs/adr/0002-postgresql-as-system-of-record.md
+          echo "Required project foundation files are present."
