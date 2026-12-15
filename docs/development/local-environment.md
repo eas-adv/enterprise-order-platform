@@ -2,58 +2,74 @@
 
 ## Execution model
 
-The supported development environment is Ubuntu. Run the backend (Java/Spring Boot) and frontend (Angular/Node.js) directly on the host. Use Docker Compose only for local infrastructure dependencies: PostgreSQL 19 and Keycloak. Do not run backend or frontend in containers for the MVP.
+The supported development environment is Ubuntu. Run backend (Java/Spring Boot) and frontend (Angular/Node.js) directly on the host. Docker Compose runs local infrastructure dependencies only: PostgreSQL 19 and Keycloak. Do not run backend or frontend in containers for the MVP.
 
-Docker is started on demand and does not need to start automatically at system boot. A host PostgreSQL server is not required. The planned PostgreSQL container will host the application database and a separate logical database for Keycloak.
+Docker is started on demand and does not need to start automatically at system boot. A host PostgreSQL server is not required.
 
 ## Current repository status
 
 - Backend: initial Maven/Spring Boot foundation is committed under `backend/`.
 - Frontend: Angular workspace, package manifest and lockfile are pending.
-- Infrastructure: root `compose.yaml`, PostgreSQL initialization and Keycloak configuration are pending.
-- Environment sample: root `.env.example` is pending.
-- Git ignore: root `.gitignore` is already committed and excludes populated environment files. Keep actual local credentials in an ignored `.env`; never commit them.
-- Database migrations and application startup against PostgreSQL are pending.
-
-Do not create a populated `.env` until the placeholder-only `.env.example` and Compose variable contract have been committed and reviewed.
+- Infrastructure: root `compose.yaml` defines PostgreSQL 19 and Keycloak for local development.
+- Environment sample: root `.env.example` contains placeholders only; copy it to ignored local `.env` and replace every placeholder before starting services.
+- Git ignore: root `.gitignore` excludes populated environment files. Never commit credentials.
+- Database initialization creates separate `enterprise_order_platform` and `keycloak` databases with separate login roles.
+- Flyway migrations and backend connectivity are pending later stages.
 
 ## Approved baseline
 
-- JDK 25 for this repository, configured project-locally.
-- Maven Wrapper implementation 3.3.4; committed distribution URL currently selects Maven 3.10.3. ADR 0003 documents Maven 3.9.x; this mismatch is an open decision recorded in the decision register.
-- Node.js 24.x and npm, with exact versions pinned by project files when the frontend workspace is initialized.
+- JDK 25, configured project-locally.
+- Maven Wrapper implementation 3.3.4; committed distribution URL currently selects Maven 3.10.3. ADR 0003 documents Maven 3.9.x; this mismatch remains open in the decision register.
+- Node.js 24.x and npm; exact versions will be pinned when the frontend workspace is initialized.
 - Angular 22 and strict TypeScript.
-- PostgreSQL 19 and Keycloak through Compose.
+- PostgreSQL image `postgres:19.0-alpine3.25`.
+- Keycloak image `quay.io/keycloak/keycloak:26.8.3`, development mode only.
 - Flyway for application database migrations.
 
 Do not change the operating system's global Java default solely for this project. Use project-scoped `JAVA_HOME`, Maven toolchains, or IDE project SDK configuration.
 
-## Required tools
+## Infrastructure setup
 
-Git, JDK 25, Maven Wrapper, Node.js 24/npm, Docker Engine, and Docker Compose. PostgreSQL server and Keycloak will run as Compose dependencies; a separate host PostgreSQL server is not required.
+From the repository root:
 
-## First-time setup
+```bash
+cp .env.example .env
+```
 
-The exact commands must be taken from the committed Compose file, Maven Wrapper, Angular package scripts, and environment example. Until the Angular and Compose foundations are committed, do not infer service names, ports, credentials, or startup commands.
+Edit `.env` and replace every placeholder with a different, strong local-only secret. Then validate and start the infrastructure:
 
-Once the executable files exist:
+```bash
+docker compose config --quiet
+docker compose up -d
+docker compose ps
+```
 
-1. Clone the repository and check out `main`.
-2. Verify the project-scoped Java 25 and Node.js 24 runtimes.
-3. Create the local environment file from the committed example and supply local-only credentials.
-4. Start Docker on demand and launch PostgreSQL and Keycloak with the committed Compose configuration.
-5. Wait for health checks and verify both logical databases are available.
-6. Run application Flyway migrations; never run application migrations against Keycloak's database.
-7. Install frontend dependencies deterministically from the committed lockfile.
-8. Run backend and frontend tests.
-9. Start backend and frontend using the actual scripts documented by their manifests.
+Expected local endpoints:
 
-Keep this guide synchronized with executable manifests in the same change.
+- PostgreSQL: `127.0.0.1:5432`.
+- Keycloak: `http://localhost:8081`.
+
+Both published ports bind to loopback. Compose includes health checks for PostgreSQL and Keycloak; Keycloak readiness is checked through its internal management endpoint.
+
+The PostgreSQL initialization script runs only on an empty data volume. Editing credentials in `.env` after initialization does not rotate passwords already stored in PostgreSQL. Database reset procedures must be deliberate and account for data loss; do not delete the volume as routine troubleshooting.
 
 ## Daily lifecycle
 
-Start Docker only when database or identity dependencies are needed. Stop the Compose services and Docker when finished, following the committed Compose configuration. Do not enable Docker at boot as a project prerequisite.
+Start Docker on demand, then use:
 
-## Verification
+```bash
+docker compose start
+docker compose ps
+```
 
-A clean setup succeeds only when backend starts, migrations complete against the application database, frontend builds, tests pass, and local OIDC login can be exercised. Record reproducible evidence in the acceptance matrix. A Maven compilation without executable tests is only build evidence, not end-to-end environment verification.
+To stop services without deleting persistent data:
+
+```bash
+docker compose stop
+```
+
+Do not use `docker compose down -v` as a routine stop command. It removes the named PostgreSQL volume.
+
+## Verification boundary
+
+Healthy Compose status proves only that infrastructure containers report healthy. It does not prove Flyway migrations, backend connectivity, Keycloak realm/client configuration, Angular integration, or OIDC login. Those are validated in their respective roadmap stages and recorded in the acceptance matrix.
