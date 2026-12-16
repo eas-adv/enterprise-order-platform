@@ -34,6 +34,21 @@ All nine Stage 5.0 decision areas were approved and closed on 2026-12-16. Canoni
 | Customer lifecycle | ACTIVE/INACTIVE; inactive blocked from ordering; unique CPF/CNPJ across both; audited admin status changes | Business Rules; Domain Model; ADR 0007 |
 | Notifications | No MVP delivery or attempt/outcome persistence; extension seam only | ADR 0009; Stage 05 plan |
 
+## Stage 5.2 Catalog decisions — approved
+
+The user approved the complete Catalog decision package on 2026-12-16. The implementation specification is [Stage 5.2 Catalog](stage-05-2-catalog-design.md).
+
+| Decision | Approved outcome | Canonical record |
+|---|---|---|
+| Product identity | Server UUID; no physical deletion | Stage 5.2 specification |
+| SKU | Required; trim + uppercase Locale.ROOT; 1–64 chars; unique across active/inactive; editable if unique | Stage 5.2 specification |
+| Description | Required, trimmed, 1–1,000 chars | Stage 5.2 specification |
+| Price/currency | BigDecimal; nonnegative; max 2 fractional digits (reject excess); PostgreSQL NUMERIC(19,2); BRL only; decimal-string API | Stage 5.2 specification |
+| Lifecycle | ACTIVE/INACTIVE; create ACTIVE; admin may toggle; only ACTIVE eligible for new orders; activation does not imply stock | Stage 5.2 specification |
+| API/security | Authenticated reads; administrator-only writes; paginated allowlisted sorting | Stage 5.2 specification |
+| Audit | Create/material update/status change recorded through AuditRecorder in same transaction | Stage 5.2 specification |
+| Cross-module contract | Publish eligible/current product snapshot contract; no JPA or infrastructure types | Stage 5.2 specification |
+
 ## Deferred decisions and open alignment items
 
 | Topic | Current position | Trigger / next action |
