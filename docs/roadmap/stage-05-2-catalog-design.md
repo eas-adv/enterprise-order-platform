@@ -25,7 +25,7 @@ Catalog owns product identity, SKU, description, current commercial price, curre
 ### Price and currency
 - Java representation: BigDecimal.
 - Database representation: NUMERIC(19,2).
-- Price must be non-negative and have no more than two fractional digits; excess precision is rejected, never silently rounded.
+- Price is the final commercial price including applicable taxes (freight and discounts remain excluded), is non-negative and has no more than two fractional digits; excess precision is rejected, never silently rounded.
 - Currency is explicitly stored and fixed to BRL for the MVP.
 - API money is serialized as a decimal string with a separate currency code; never as a floating-point JSON number.
 - Updating the current product price does not alter historical order snapshots.
