@@ -1,23 +1,31 @@
 package com.easadv.enterpriseorderplatform.architecture;
 
 import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.lang.ArchRule;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
-import com.tngtech.archunit.lang.ArchRule;
+
+import java.util.ArrayList;
+import java.util.List;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
 
 /**
- * Executable guardrails for the modular-monolith package structure.
+ * Executable architecture guardrails for the approved modular-monolith dependency matrix.
  *
- * The dependency matrix in docs/architecture/module-boundaries.md remains
- * the source of truth for cross-module application contracts. These baseline
- * rules protect framework independence, inbound API boundaries and cycles.
+ * Cross-module dependencies are allowed only through the provider's published application
+ * contract. Audit's current published contract is intentionally located in audit.application.
  */
 @AnalyzeClasses(packages = "com.easadv.enterpriseorderplatform",
         importOptions = ImportOption.DoNotIncludeTests.class)
 class ModuleBoundaryTest {
+
+    private static final String ROOT = "com.easadv.enterpriseorderplatform";
+    private static final List<String> MODULES = List.of(
+            "identity", "customers", "catalog", "inventory",
+            "orders", "processing", "notifications", "audit"
+    );
 
     @ArchTest
     static final ArchRule domain_must_not_depend_on_spring_or_jpa =
@@ -35,47 +43,90 @@ class ModuleBoundaryTest {
 
     @ArchTest
     static final ArchRule application_must_not_depend_on_http_api =
-            noClasses().that().resideInAnyPackage("..application..")
-                    .should().dependOnClassesThat().resideInAnyPackage("..api..");
-
-    @ArchTest
-    static final ArchRule inventory_may_use_only_catalog_application_contracts =
             noClasses()
-                    .that().resideInAnyPackage("..inventory..")
+                    .that().resideInAnyPackage("..application..")
                     .should().dependOnClassesThat()
-                    .resideInAnyPackage("com.easadv.enterpriseorderplatform.catalog.application",
-                            "..catalog.api..", "..catalog.domain..", "..catalog.infrastructure..");
+                    .resideInAnyPackage("..api..");
 
     @ArchTest
-    static final ArchRule orders_must_use_only_published_provider_contracts =
-            noClasses().that().resideInAnyPackage("..orders..")
-                    .should().dependOnClassesThat().resideInAnyPackage(
-                            "com.easadv.enterpriseorderplatform.customers.application",
-                            "..customers.api..", "..customers.domain..", "..customers.infrastructure..",
-                            "com.easadv.enterpriseorderplatform.catalog.application",
-                            "..catalog.api..", "..catalog.domain..", "..catalog.infrastructure..",
-                            "com.easadv.enterpriseorderplatform.inventory.application",
-                            "..inventory.api..", "..inventory.domain..", "..inventory.infrastructure..",
-                            "com.easadv.enterpriseorderplatform.identity.application",
-                            "..identity.api..", "..identity.domain..", "..identity.infrastructure..");
+    static final ArchRule identity_must_follow_dependency_matrix =
+            dependencyMatrixRule("identity", "audit");
 
     @ArchTest
-    static final ArchRule processing_must_use_only_orders_published_contracts =
-            noClasses().that().resideInAnyPackage("..processing..")
-                    .should().dependOnClassesThat().resideInAnyPackage(
-                            "com.easadv.enterpriseorderplatform.orders.application",
-                            "..orders.api..", "..orders.domain..", "..orders.infrastructure..");
+    static final ArchRule customers_must_follow_dependency_matrix =
+            dependencyMatrixRule("customers", "identity", "audit");
 
     @ArchTest
-    static final ArchRule processing_must_use_only_inventory_published_contracts =
-            noClasses().that().resideInAnyPackage("..processing..")
-                    .should().dependOnClassesThat().resideInAnyPackage(
-                            "com.easadv.enterpriseorderplatform.inventory.application",
-                            "..inventory.api..", "..inventory.domain..", "..inventory.infrastructure..");
+    static final ArchRule catalog_must_follow_dependency_matrix =
+            dependencyMatrixRule("catalog", "identity", "audit");
+
+    @ArchTest
+    static final ArchRule inventory_must_follow_dependency_matrix =
+            dependencyMatrixRule("inventory", "identity", "catalog", "audit");
+
+    @ArchTest
+    static final ArchRule orders_must_follow_dependency_matrix =
+            dependencyMatrixRule("orders", "customers", "catalog", "inventory", "identity", "audit");
+
+    @ArchTest
+    static final ArchRule processing_must_follow_dependency_matrix =
+            dependencyMatrixRule("processing", "orders", "inventory", "identity", "audit");
+
+    @ArchTest
+    static final ArchRule notifications_must_follow_dependency_matrix =
+            dependencyMatrixRule("notifications", "customers", "orders");
+
+    @ArchTest
+    static final ArchRule audit_must_not_depend_on_any_business_module =
+            dependencyMatrixRule("audit");
 
     @ArchTest
     static final ArchRule business_modules_must_be_free_of_cycles =
             slices()
                     .matching("com.easadv.enterpriseorderplatform.(*)..")
                     .should().beFreeOfCycles();
+
+    /**
+     * For every module not explicitly allowed, all references are forbidden.
+     * For an allowed provider, implementation layers remain private: API, domain,
+     * infrastructure and the provider's application implementation package cannot be
+     * imported. Only application.contract is public, except Audit's established
+     * AuditRecorder/AuditEvent contract in audit.application.
+     */
+    private static ArchRule dependencyMatrixRule(String consumer, String... allowedProviders) {
+        List<String> forbiddenTargets = new ArrayList<>();
+        for (String provider : MODULES) {
+            if (provider.equals(consumer)) {
+                continue;
+            }
+            if (contains(allowedProviders, provider)) {
+                if (!"audit".equals(provider)) {
+                    forbiddenTargets.add(ROOT + "." + provider + ".api..");
+                    forbiddenTargets.add(ROOT + "." + provider + ".application");
+                    forbiddenTargets.add(ROOT + "." + provider + ".domain..");
+                    forbiddenTargets.add(ROOT + "." + provider + ".infrastructure..");
+                } else {
+                    forbiddenTargets.add(ROOT + ".audit.api..");
+                    forbiddenTargets.add(ROOT + ".audit.domain..");
+                    forbiddenTargets.add(ROOT + ".audit.infrastructure..");
+                }
+            } else {
+                forbiddenTargets.add(ROOT + "." + provider + "..");
+            }
+        }
+
+        return noClasses()
+                .that().resideInAnyPackage(ROOT + "." + consumer + "..")
+                .should().dependOnClassesThat()
+                .resideInAnyPackage(forbiddenTargets.toArray(String[]::new));
+    }
+
+    private static boolean contains(String[] values, String expected) {
+        for (String value : values) {
+            if (value.equals(expected)) {
+                return true;
+            }
+        }
+        return false;
+    }
 }
