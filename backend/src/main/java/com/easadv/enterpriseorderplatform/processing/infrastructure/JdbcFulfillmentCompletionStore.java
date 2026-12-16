@@ -1,6 +1,5 @@
 package com.easadv.enterpriseorderplatform.processing.infrastructure;
 
-import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
 import com.easadv.enterpriseorderplatform.processing.application.FulfillmentCompletionStore;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -17,13 +16,13 @@ public class JdbcFulfillmentCompletionStore implements FulfillmentCompletionStor
     }
 
     @Override
-    public void insert(UUID orderId, FulfillmentMethod fulfillmentMethod, Instant completedAt,
+    public void insert(UUID orderId, String fulfillmentMethod, Instant completedAt,
                        String actorIssuer, String actorSubject, String proofReference) {
         jdbc.update("""
                 INSERT INTO processing.fulfillment_completion
                     (order_id, fulfillment_method, completed_at, actor_issuer, actor_subject, proof_reference)
                 VALUES (?, ?, ?, ?, ?, ?)
-                """, orderId, fulfillmentMethod.name(), Timestamp.from(completedAt),
+                """, orderId, fulfillmentMethod, Timestamp.from(completedAt),
                 actorIssuer, actorSubject, proofReference);
     }
 }
