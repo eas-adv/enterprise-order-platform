@@ -9,6 +9,9 @@ import com.easadv.enterpriseorderplatform.identity.application.contract.Customer
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservation;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservationRelease;
 import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
+import com.easadv.enterpriseorderplatform.orders.domain.OrderCancellationReason;
+import com.easadv.enterpriseorderplatform.orders.domain.OrderStatus;
+import java.time.Instant;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -128,6 +131,56 @@ class OrderPlacementServiceTest {
         assertThrows(OrderPlacementException.class,
                 () -> service.place(issuer, subject, "duplicate-key", duplicate));
         verify(store, never()).claimIdempotency(any(), anyString(), anyString(), any(), any(), any());
+    }
+
+    @Test
+    void customerOwnerCanCancelConfirmedOrderAndReleaseReservation() {
+        UUID orderId = UUID.randomUUID();
+        OrderHeaderData header = new OrderHeaderData(orderId, customerId, "Customer Name", "12345678901",
+                OrderStatus.CONFIRMED, FulfillmentMethod.CUSTOMER_COLLECTION, null, "BRL",
+                BigDecimal.ZERO.setScale(2), Instant.now());
+        when(store.findDetail(orderId)).thenReturn(Optional.of(new OrderDetailData(header, List.of())));
+        when(store.cancelConfirmedOrder(eq(orderId), eq("CUSTOMER_REQUEST"), isNull(),
+                eq(issuer), eq(subject), any(Instant.class))).thenReturn(true);
+
+        service.cancel(issuer, subject, orderId, true, false,
+                OrderCancellationReason.CUSTOMER_REQUEST, null);
+
+        verify(store).cancelConfirmedOrder(eq(orderId), eq("CUSTOMER_REQUEST"), isNull(),
+                eq(issuer), eq(subject), any(Instant.class));
+        verify(inventoryRelease).releaseOrderReservations(orderId);
+        verify(audit).record(argThat(event -> event.action().equals("ORDER_CANCELLED")));
+    }
+
+    @Test
+    void customerCannotCancelAnotherCustomersOrder() {
+        UUID orderId = UUID.randomUUID();
+        UUID otherCustomer = UUID.randomUUID();
+        OrderHeaderData header = new OrderHeaderData(orderId, otherCustomer, "Other Customer", "12345678901",
+                OrderStatus.CONFIRMED, FulfillmentMethod.CUSTOMER_COLLECTION, null, "BRL",
+                BigDecimal.ZERO.setScale(2), Instant.now());
+        when(store.findDetail(orderId)).thenReturn(Optional.of(new OrderDetailData(header, List.of())));
+
+        assertThrows(OrderNotFoundException.class, () -> service.cancel(issuer, subject, orderId,
+                true, false, OrderCancellationReason.CUSTOMER_REQUEST, null));
+        verify(store, never()).cancelConfirmedOrder(any(), anyString(), any(), anyString(), anyString(), any());
+        verify(inventoryRelease, never()).releaseOrderReservations(any());
+    }
+
+    @Test
+    void cancellationRequiresConfirmedStateAndDoesNotReleaseReservationOnConflict() {
+        UUID orderId = UUID.randomUUID();
+        OrderHeaderData header = new OrderHeaderData(orderId, customerId, "Customer Name", "12345678901",
+                OrderStatus.CONFIRMED, FulfillmentMethod.CUSTOMER_COLLECTION, null, "BRL",
+                BigDecimal.ZERO.setScale(2), Instant.now());
+        when(store.findDetail(orderId)).thenReturn(Optional.of(new OrderDetailData(header, List.of())));
+        when(store.cancelConfirmedOrder(eq(orderId), eq("CUSTOMER_REQUEST"), isNull(),
+                eq(issuer), eq(subject), any(Instant.class))).thenReturn(false);
+
+        assertThrows(OrderLifecycleConflictException.class, () -> service.cancel(issuer, subject, orderId,
+                true, false, OrderCancellationReason.CUSTOMER_REQUEST, null));
+        verify(inventoryRelease, never()).releaseOrderReservations(any());
+        verify(audit, never()).record(any());
     }
 
     private PlaceOrderCommand collectionOrder(List<OrderLineCommand> lines) {
