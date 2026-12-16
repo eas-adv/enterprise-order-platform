@@ -3,6 +3,7 @@ CREATE TABLE processing.fulfillment_completion (
     fulfillment_method VARCHAR(32) NOT NULL
         CHECK (fulfillment_method IN ('CUSTOMER_COLLECTION', 'DIRECT_DELIVERY')),
     completed_at TIMESTAMPTZ NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     actor_issuer VARCHAR(512) NOT NULL CHECK (length(btrim(actor_issuer)) > 0),
     actor_subject VARCHAR(255) NOT NULL CHECK (length(btrim(actor_subject)) > 0),
     proof_reference VARCHAR(512),
