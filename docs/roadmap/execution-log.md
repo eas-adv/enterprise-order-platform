@@ -63,15 +63,14 @@ This log records actual repository changes and validation evidence for the eight
 ## Stage 05 — MVP domain and business capabilities
 
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`.
-- **Status:** Planning approved; implementation not started.
+- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implemented and locally verified; Stage 5.2 Catalog awaits separate authorization.
 - **Plan:** [Stage 05 — Domain and MVP](stage-05-domain-mvp.md).
-- **Planning actions:** aligned the implementation plan to the eight-stage construction roadmap; documented work packages 5.0–5.7; recorded the approved commercial baseline, architecture constraints, critical acceptance scenarios and explicit exclusions; registered design decisions that must close before affected implementation; added Stage 05 acceptance rows.
-- **Audit contract proposal:** Audit owns append-only records and publishes a narrow application recording contract; producer modules call it from their application layer in the same transaction. The dependency matrix and executable ArchUnit rules must be updated before implementation of this integration.
-- **Open design closures for Stage 5.0:** identity-to-customer mapping lifecycle; direct-delivery address capture/snapshot semantics; exact adjustment/cancellation reason codes; canonical idempotency representation/hash/replay behavior; auditable opening-stock operation; notification attempt/outcome scope; customer lifecycle/eligibility; complete module dependency enforcement.
-- **Repository boundary:** planning/documentation only. No business source code, commercial tables, domain migrations, Angular files or runtime configuration were changed. Ubuntu was not used or modified.
-- **Next gate:** complete Stage 5.0 design closure and record required ADR/architecture updates. Only then request authorization for the first implementation slice.
-- **Validation:** documentation contents and cross-links must be read back from GitHub; no application build or business behavior is claimed by this planning record.
-
+- **Planning actions:** aligned the implementation plan to the eight-stage construction roadmap; documented work packages 5.0–5.7; recorded the approved commercial baseline, architecture constraints, critical acceptance scenarios and explicit exclusions; added Stage 05 acceptance rows.
+- **Stage 5.0 closure:** all nine design decision areas were explicitly approved and recorded in requirements, architecture and ADRs. See the Stage 05.0 record below.
+- **Stage 5.1 evidence:** Customers vertical slice passed local JDK 25 `./mvnw -B clean verify` with PostgreSQL 19 Testcontainers: 46 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS. See the detailed Stage 05.1 record below.
+- **Remaining Stage 05 scope:** Catalog, Inventory, Orders, Processing, full cross-module dependency enforcement, integrated security/ownership evidence and Stage 5.7 acceptance/closure remain open. Each next work package is gated by its own authorization where specified.
+- **Repository boundary:** implementation and documentation are published directly to `main`; local Ubuntu validation is performed by the user after synchronization. No Stage 06 frontend work is claimed.
+- **Validation boundary:** Stage 5.1 success does not mean Stage 05 as a whole is complete. Stage 05 closes only after the principal commercial workflow and all required acceptance evidence are complete.
 ## Stage 05.0 — Domain design and contract closure
 
 - **Date:** 2026-12-16
