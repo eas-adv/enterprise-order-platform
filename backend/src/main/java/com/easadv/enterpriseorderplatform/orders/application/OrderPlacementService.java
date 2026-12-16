@@ -160,7 +160,7 @@ public class OrderPlacementService {
         OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
         boolean transitioned = store.completeProcessingOrder(orderId, issuer, subject, completedAt);
         if (!transitioned) throw new OrderLifecycleConflictException();
-        return detail.header().fulfillmentMethod();
+        return detail.header().fulfillmentMethod().name();
     }
 
     @Transactional
