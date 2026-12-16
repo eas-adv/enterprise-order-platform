@@ -53,7 +53,7 @@ Ownership is resolved server-side from the validated `(issuer, subject)` identit
 
 ## Sensitive-data, logging and repository-secret review
 
-- Business modules must not reference SLF4J, Log4j, JUL or console-output APIs. This is enforced by an ArchUnit rule so a future direct logger/console dependency fails the architecture suite until a reviewed logging policy is introduced.
+- Business modules must not reference SLF4J, Log4j or JUL logging APIs. This is enforced by an ArchUnit rule so a future direct logger/console dependency fails the architecture suite until a reviewed logging policy is introduced.
 - Local application logging was reduced from package-level DEBUG to INFO; the test profile remains WARN/INFO. SQL statement logging, request-body logging and bearer-token logging are not enabled in the application configuration reviewed for this MVP.
 - CPF/CNPJ validation errors use a generic message and do not echo the submitted identifier. The customer integration test asserts the exact generic Problem Details message. Customer/product/inventory validation messages reviewed expose field/rule descriptions, not supplied tax identifiers, tokens or credentials; database-integrity failures are mapped to generic conflict details.
 - CustomerResponse contains tax identifier and contact data only on the authenticated /api/customers/me flow or administrator provisioning/status operations. The API does not expose issuer/subject mapping details. Order responses do not contain CPF/CNPJ; fulfillment completion responses do not expose internal actor issuer/subject. No Audit read endpoint is published in the MVP.
