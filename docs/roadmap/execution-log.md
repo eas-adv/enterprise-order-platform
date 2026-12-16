@@ -85,15 +85,16 @@ This log records actual repository changes and validation evidence for the eight
 ## Stage 05.1 — Customers
 
 - **Date:** 2026-12-16
-- **Status:** In progress — initial vertical slice published to `main`; local validation pending.
+- **Status:** Implementation and local automated verification completed; Stage 5.2 awaits separate authorization.
 - **Authorization:** user explicitly authorized Stage 5.1 implementation after Stage 5.0 closure.
 - **Implementation:** PF/PJ customer aggregate; local CPF validation and both legacy numeric/current alphanumeric CNPJ check-digit validation and normalization; normalized identifier database uniqueness across ACTIVE and INACTIVE; ACTIVE/INACTIVE lifecycle; customer self-profile read/update; administrator-only provisioning and status changes; issuer+subject identity link owned by Identity; customer order-eligibility application contract; Customers application service isolated from JPA persistence behind a CustomerStore port; append-only Audit recorder and same-transaction customer audit facts; RFC 9457 customer error responses.
 - **Persistence:** Flyway V2 creates Customers profile, Identity customer-link and Audit record tables. Audit UPDATE/DELETE is rejected by a database trigger. Identity link uniqueness is by issuer+subject; a customer may be linked to more than one external identity because no contrary business restriction was approved.
-- **Tests implemented:** CPF and numeric/alphanumeric CNPJ domain tests; MockMvc tests for customer-role denial of provisioning, administrator provisioning, linked-customer self-profile access and invalid-CPF Problem Details; PostgreSQL 19 Testcontainers tests for migrations, provisioning/link/audit, normalized uniqueness across inactive records, numeric and alphanumeric CNPJ persistence/uniqueness, unmapped-identity fail-closed behavior, order eligibility and append-only audit behavior.
-- **GitHub Actions evidence:** push workflow run #66 completed successfully for code commit `c13b5c229a3466d48bae7d80f4a920f87e6a5999`, but the configured workflow only validates required project documentation; it does not compile or execute backend tests. The current implementation and test refinements are published through code commits `8517521`, `364a5ce`, `74beebf`, `f9c6718`, `c13b5c2`, `3fe69c9`, `a892163`, `066c021`, `bc83cbb` and `45d8a0b`; no backend build/test success is claimed. Local JDK 25 / PostgreSQL 19 verification remains pending.
-- **Limitations:** no live Keycloak-issued-token-to-customer API round trip yet; full ArchUnit dependency-matrix enforcement remains outstanding. No catalog, inventory, order or frontend behavior is claimed.
-- **Next gate:** synchronize Ubuntu to the latest `main`, run the full backend verification on JDK 25 with Docker available for Testcontainers, inspect the complete output, then fix any failures before expanding the Customers slice.
-
+- **Automated verification:** local `./mvnw -B clean verify` on OpenJDK 25.0.5.1 with Docker Engine 29.10.2 returned **BUILD SUCCESS**. Surefire reported **46 tests, 0 failures, 0 errors, 0 skipped**. Test groups: Customer domain 5; CPF/CNPJ 8; Customers application integration 10; Spring persistence context 1; Flyway PostgreSQL 1; JWT decoder 5; Keycloak role converter 3; audience validator 3; HTTP security 7; module boundaries 3.
+- **PostgreSQL evidence:** Testcontainers started `postgres:19.0-alpine3.25`; Flyway and Spring persistence tests passed. Customer integration tests exercised provisioning, issuer+subject link, audit facts, ACTIVE/INACTIVE eligibility, uniqueness across statuses, append-only audit, API role restrictions and profile access. Current alphanumeric CNPJ `00.000.000/E08G-12` was normalized to `00000000E08G12`; PostgreSQL uniqueness was verified.
+- **Build artifact:** Spring Boot executable JAR was packaged successfully at `backend/target/enterprise-order-platform-0.1.0-SNAPSHOT.jar`.
+- **Known non-fatal warnings:** Flyway reports PostgreSQL 19 is newer than its latest verified PostgreSQL major 18; Mockito/Byte Buddy dynamically attached an agent. Maven Wrapper 3.10.3 versus ADR 0003's Maven 3.9.x line remains unresolved.
+- **Limitations:** no live Keycloak-issued-token-to-customer API round trip yet; full ArchUnit dependency-matrix enforcement remains assigned to Stage 5.6. No catalog, inventory, order or frontend behavior is claimed. Stage 5.1 verification does not close Stage 5.6 or Stage 5.7.
+- **Next gate:** Stage 5.1 is complete within its stated scope. Stage 5.2 (Catalog) requires separate user authorization.
 ## Stage status
 
 | Stage | Name | Status |
@@ -102,7 +103,7 @@ This log records actual repository changes and validation evidence for the eight
 | 02 | Development infrastructure | Completed — local runtime validated |
 | 03 | Backend architecture and module structure | Completed — ArchUnit tests passed; local checkout clean |
 | 04 | Persistence and security | Completed — implementation commit `69ca64b` published; local checkout clean and synchronized |
-| 05 | MVP domain and business capabilities | Stage 5.0 design closed; Stage 5.1 in progress — local verification pending |
+| 05 | MVP domain and business capabilities | Stage 5.0 design closed; Stage 5.1 Customers implemented and locally verified; Stage 5.2 awaits authorization |
 | 06 | Angular frontend | Not started |
 | 07 | Tests, integration and quality | Not started |
 | 08 | Automation and production-readiness preparation | Not started |
