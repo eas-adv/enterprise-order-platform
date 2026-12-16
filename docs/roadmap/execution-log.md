@@ -103,7 +103,8 @@ This log records actual repository changes and validation evidence for the eight
 - **Approved rules:** server UUID; normalized unique SKU across all statuses; required bounded description; final nonnegative BRL price using BigDecimal/NUMERIC(19,2) with excess scale rejected; ACTIVE/INACTIVE lifecycle; authenticated reads; administrator-only writes; same-transaction Audit facts; published product eligibility/current-price contract.
 - **Published implementation:** Product domain and lifecycle; ProductStore port and ProductDirectory/ProductSnapshot contract; application service; JPA persistence adapter and Flyway V3; REST create/list/read/update/status endpoints; scoped RFC 9457 exception handling; domain and PostgreSQL/MockMvc integration tests; Flyway and Spring persistence tests updated for migration V3.
 - **Implementation boundary:** Catalog owns product identity and commercial data only. Inventory owns stock. Orders will own immutable order-line snapshots. Categories, brands, media, variants, barcode, promotions, discounts, freight, tax/fiscal logic and multiple currencies remain excluded.
-- **Next evidence gate:** complete Catalog vertical slice, publish to main, user synchronizes Ubuntu, then run JDK 25 clean Maven verification with PostgreSQL 19 Testcontainers. Stage 5.2 is not complete until the local result and synchronized HEAD are confirmed.
+- **GitHub Actions:** push-triggered CI run 133 completed successfully for commit `212648a`; its only job was Repository validation/documentation checks. It did not compile the backend or execute Java/Testcontainers tests.
+- **Next evidence gate:** user synchronizes Ubuntu, then runs JDK 25 clean Maven verification with PostgreSQL 19 Testcontainers. Stage 5.2 is not complete until the local result and synchronized HEAD are confirmed.
 
 ## Stage status
 
