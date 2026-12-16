@@ -16,10 +16,9 @@ public class OrderProcessingCompleteAdapter implements OrderProcessingComplete {
     }
 
     @Override
-    public String completeProcessing(UUID orderId, String actorIssuer,
-                                                 String actorSubject, Instant completedAt) {
+    public String completeProcessing(UUID orderId, Instant completedAt) {
         try {
-            return orders.completeProcessing(orderId, actorIssuer, actorSubject, completedAt);
+            return orders.completeProcessing(orderId, completedAt);
         } catch (OrderNotFoundException exception) {
             throw new OrderProcessingCompleteNotFoundException();
         } catch (OrderLifecycleConflictException exception) {
