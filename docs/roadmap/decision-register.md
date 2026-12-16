@@ -18,20 +18,21 @@ This is a status index. ADRs are the canonical records of context, decision, con
 | [0010](../adr/0010-testing-and-architecture-verification.md) | JUnit 5, Mockito, Testcontainers PostgreSQL 19, ArchUnit | Accepted |
 | [0011](../adr/0011-local-runtime-and-workspace-topology.md) | Host-native backend/frontend; Compose PostgreSQL + Keycloak; separate Keycloak DB | Accepted |
 
-## Stage 05 design decisions to close before affected implementation
+## Stage 05 design decisions — closed
 
-These are explicitly identified in [Stage 05 plan](stage-05-domain-mvp.md). Proposals are not silently treated as approved business rules; close each item in Stage 5.0 and record lasting architecture decisions in ADRs.
+All nine Stage 5.0 decision areas were approved and closed on 2026-12-16. Canonical rules are recorded in Business Rules, Domain Model, Module Boundaries, Persistence and Transactions, Security Architecture, and ADRs 0004, 0006, 0007 and 0009. Stage 5.0 is design-closed only; Stage 5.1 implementation remains not started.
 
-| Topic | Current position / proposed direction | Required closure |
+| Decision | Approved outcome | Canonical record |
 |---|---|---|
-| Audit contract direction | Audit owns append-only records and should publish a narrow application recording contract; producer modules call it from their application layer in the same transaction. Audit must not depend on business-module internals. | Update module dependency matrix and add/adjust ADR and ArchUnit enforcement before audit integration. |
-| Identity-to-customer mapping | External identity is keyed by issuer + subject; Identity owns mapping/actor resolution; Customers owns commercial profile. Fail closed without a valid customer mapping. | Define provisioning/linking lifecycle, uniqueness and behavior for missing/inactive mappings. |
-| Fulfillment address | Collection does not need an address; direct delivery requires a complete address and preserves an immutable snapshot. | Decide capture point and ensure an accepted order cannot become unfulfillable. |
-| Reason taxonomies | Inventory adjustments and cancellations use controlled stable reason codes; notes are optional. | Approve exact code sets, descriptions and applicability. |
-| Idempotency canonicalization | Canonical normalized request; sort lines by product ID; reject duplicate product IDs; include all business-significant fields; same key/different canonical payload is 409. | Specify canonical representation, hash algorithm/encoding, replay data and concurrent conflict handling. |
-| Initial stock | Opening balance must be an explicit auditable stock-in/adjustment, not an untraceable insert. | Include an opening-balance reason and define authorized bootstrap operation. |
-| Notifications | External delivery/provider is deferred; failures cannot roll back committed commercial operations. | Define minimum in-MVP notification attempt/outcome persistence, or explicitly defer the module's runtime behavior. |
-| Customer lifecycle/eligibility | Business requirements require eligibility validation but do not yet fully specify all inactive/suspended states and transitions. | Define allowed lifecycle states and ordering eligibility before implementing order placement. |
+| Identity/customer mapping | Issuer+subject; Identity owns mapping; administrator-provisioned/audited one-to-one link; no self-registration or attribute auto-link; fail closed; ACTIVE/INACTIVE eligibility | Business Rules; Security Architecture; ADR 0007 |
+| Fulfillment address | Collection optional; direct delivery complete address at placement; immutable order snapshot | Business Rules; Domain Model; ADR 0006 |
+| Inventory reason codes | OPENING_BALANCE, RECEIPT, FOUND_STOCK, DAMAGE, LOSS, COUNT_CORRECTION with sign applicability | Business Rules; Domain Model |
+| Cancellation reason codes | CUSTOMER_REQUEST, DUPLICATE_ORDER, OPERATIONAL_ISSUE, ADMINISTRATIVE_CORRECTION with actor restrictions; CONFIRMED-only | Business Rules; ADR 0006 |
+| Idempotency canonicalization | Versioned v1; normalized UUIDs; sorted unique lines; fulfillment/address included; SHA-256 UTF-8; exact replay; 409 on mismatch | Business Rules; Persistence; ADR 0006 |
+| Audit direction | Producers call Audit's published contract in same transaction; Audit has no producer dependencies; no direct table writes | Module Boundaries; ADR 0004 |
+| Opening stock | One-time positive audited OPENING_BALANCE per product | Business Rules; ADR 0006 |
+| Customer lifecycle | ACTIVE/INACTIVE; inactive blocked from ordering; unique CPF/CNPJ across both; audited admin status changes | Business Rules; Domain Model; ADR 0007 |
+| Notifications | No MVP delivery or attempt/outcome persistence; extension seam only | ADR 0009; Stage 05 plan |
 
 ## Deferred decisions and open alignment items
 
