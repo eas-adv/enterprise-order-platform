@@ -92,6 +92,16 @@ class ModuleBoundaryTest {
             dependencyMatrixRule("audit");
 
     @ArchTest
+    static final ArchRule core_business_modules_must_not_depend_on_notifications =
+            noClasses()
+                    .that().resideInAnyPackage(
+                            ROOT + ".identity..", ROOT + ".customers..", ROOT + ".catalog..",
+                            ROOT + ".inventory..", ROOT + ".orders..", ROOT + ".processing..",
+                            ROOT + ".audit..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage(ROOT + ".notifications..");
+
+    @ArchTest
     static final ArchRule business_modules_must_be_free_of_cycles =
             slices()
                     .matching("com.easadv.enterpriseorderplatform.(*)..")
