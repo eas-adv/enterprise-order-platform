@@ -19,7 +19,7 @@ public class ProcessingController {
         this.processing = processing;
     }
 
-    @PostMapping("/{orderId}/complete")
+    @PostMapping("/{orderId}/completion")
     @PreAuthorize("hasAnyRole('FULFILLMENT_OPERATOR','ADMINISTRATOR')")
     public ResponseEntity<Void> complete(@PathVariable UUID orderId,
                                          @Valid @RequestBody(required = false) ProcessingCompletionRequest request,
