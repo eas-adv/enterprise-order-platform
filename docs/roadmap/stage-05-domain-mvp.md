@@ -289,3 +289,14 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 - Reviewed API response boundaries: customer tax/contact data is returned only through own-profile and administrator operations; identity issuer/subject internals are not returned; order responses do not contain CPF/CNPJ; fulfillment completion responses do not reveal internal actor issuer/subject; no Audit read endpoint exists.
 - Reviewed tracked configuration: only .env.example is tracked among environment files; it contains placeholders, while populated .env* files are ignored. Compose/application configuration uses environment injection. Keycloak realm export uses a public PKCE client, Direct Access Grants disabled, and no demo users/client secret.
 - **Evidence boundary:** source/config changes are published; tests remain unexecuted pending the consolidated build. This was a repository review, not an external secret scan or production penetration test.
+
+### 5.6.5 — Real Keycloak-issued JWT through the live backend HTTP chain
+
+**Status:** End-to-end integration test and fixture published to main; execution remains pending the consolidated Stage 5.6 build.
+
+- Added a Testcontainers-based Keycloak 26.8.3 instance using the approved realm configuration and PostgreSQL 19 for the backend.
+- The test generates an ephemeral CUSTOMER user and password at runtime; no static demo user or credential is committed.
+- Obtains the access token using the public client's Authorization Code + PKCE S256 flow and authorization-code exchange. The web client remains public and Direct Access Grants remain disabled.
+- Sends the real bearer token over HTTP to a randomly port-bound Spring Boot backend. The test asserts issuer, subject, API audience and ROLE_CUSTOMER conversion; it also verifies unauthenticated 401 and CUSTOMER-to-ADMINISTRATOR 403.
+- This exercises the live Nimbus decoder/JWKS signature path and actual Spring Security filter/method-authorization chain, not a mocked JWT.
+- **Evidence boundary:** implementation is published but not yet executed; successful real-token validation is not claimed until the consolidated local Maven run passes.
