@@ -148,6 +148,13 @@ public class OrderPlacementService {
     }
 
     @Transactional
+    public void startProcessing(UUID orderId, String issuer, String subject) {
+        Instant startedAt = Instant.now();
+        boolean transitioned = store.startConfirmedOrder(orderId, issuer, subject, startedAt);
+        if (!transitioned) throw new OrderLifecycleConflictException();
+    }
+
+    @Transactional
     public void cancel(String issuer, String subject, UUID orderId, boolean customerRole,
                        boolean administratorRole, OrderCancellationReason reason, String rawNote) {
         if (reason == null) throw new OrderPlacementException("Cancellation reason is required");
