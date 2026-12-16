@@ -12,7 +12,7 @@ Organize the backend modular monolith around business capabilities. Each module 
 | inventory | Stock, reservation, adjustment | Availability query and reserve/consume/release/adjust commands |
 | orders | Commercial order, lines, lifecycle, idempotency | Order commands and customer-scoped queries |
 | processing | Fulfillment execution and completion evidence | Fulfillment commands/status |
-| notifications | Notification attempts and outcomes | Notification contracts as needed |
+| notifications | Reserved extension seam; no MVP runtime delivery behavior | None in MVP; future notification contract requires separate approval |
 | audit | Append-only facts and reporting read models | Audit recording/query contracts |
 
 ## Package conventions
