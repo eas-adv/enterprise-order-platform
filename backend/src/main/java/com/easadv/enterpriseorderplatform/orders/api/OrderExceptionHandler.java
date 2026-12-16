@@ -6,6 +6,7 @@ import com.easadv.enterpriseorderplatform.orders.application.OrderPlacementExcep
 import com.easadv.enterpriseorderplatform.orders.application.OrderLifecycleConflictException;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservationReleaseException;
 import com.easadv.enterpriseorderplatform.orders.application.OrderAccessDeniedException;
+import com.easadv.enterpriseorderplatform.orders.application.OrderCancellationNotPermittedException;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryConflictException;
 import com.easadv.enterpriseorderplatform.customers.application.contract.OrderCustomerUnavailableException;
 import com.easadv.enterpriseorderplatform.catalog.application.contract.OrderProductUnavailableException;
@@ -43,6 +44,10 @@ public class OrderExceptionHandler {
     @ExceptionHandler(OrderNotFoundException.class)
     ResponseEntity<ProblemDetail> missing(OrderNotFoundException exception) {
         return problem(HttpStatus.NOT_FOUND, "order-not-found", "Order was not found");
+    }
+    @ExceptionHandler(OrderCancellationNotPermittedException.class)
+    ResponseEntity<ProblemDetail> cancellationDenied(OrderCancellationNotPermittedException exception) {
+        return problem(HttpStatus.FORBIDDEN, "order-cancellation-not-permitted", exception.getMessage());
     }
     @ExceptionHandler(OrderAccessDeniedException.class)
     ResponseEntity<ProblemDetail> denied(OrderAccessDeniedException exception) {
