@@ -1,0 +1,78 @@
+# Stage 5.5 — Order lifecycle and fulfillment processing
+
+## Status
+Design approved by the project owner on 2026-12-16. Implementation proceeds incrementally on `main`; no increment is complete until CI and local JDK 25 `./mvnw -B clean verify` pass and the local branch is synchronized and clean.
+
+## Objective and ownership
+Implement the operational lifecycle of confirmed orders while preserving the modular monolith and transaction boundaries:
+- **Orders** owns commercial order state, cancellation policy and conditional lifecycle transitions.
+- **Processing** owns execution coordination and immutable fulfillment-completion evidence.
+- **Inventory** owns reservation and stock mutations.
+- **Audit** owns append-only audit facts.
+
+No module writes another module's tables or imports another module's API, domain or infrastructure implementation. Cross-module interaction uses published `application.contract` interfaces and synchronous calls in the caller's Spring transaction.
+
+## State machine
+Only these transitions are valid:
+- `CONFIRMED -> PROCESSING`
+- `CONFIRMED -> CANCELLED`
+- `PROCESSING -> COMPLETED`
+
+`COMPLETED` and `CANCELLED` are terminal. No partial fulfillment, intermediate picking/packing/shipping states, reopening, returns or post-completion stock restoration.
+
+## Cancellation policy
+The Stage 5.0 decision remains authoritative:
+| Reason | CUSTOMER (owner only) | FULFILLMENT_OPERATOR | ADMINISTRATOR |
+|---|---:|---:|---:|
+| CUSTOMER_REQUEST | Yes | Yes | Yes |
+| DUPLICATE_ORDER | No | Yes | Yes |
+| OPERATIONAL_ISSUE | No | Yes | Yes |
+| ADMINISTRATIVE_CORRECTION | No | No | Yes |
+
+Only `CONFIRMED` orders may be cancelled. The reason is mandatory; optional note is trimmed and limited to 500 characters. Actor identity comes from the validated JWT, never from the request. Cancellation and full Inventory reservation release, including audit, must commit or roll back together. Repeated or competing transitions return HTTP 409 without duplicate side effects.
+
+Proposed endpoint: `POST /api/orders/{orderId}/cancellation`.
+Request: `{ "reason": "CUSTOMER_REQUEST", "note": "optional" }`.
+Customer ownership is derived from issuer+subject mapping; operators/admins act under their roles.
+
+## Processing start
+Only `FULFILLMENT_OPERATOR` and `ADMINISTRATOR` may start processing. Proposed endpoint: `POST /api/processing/orders/{orderId}/start`. It conditionally transitions `CONFIRMED -> PROCESSING`, records UTC timestamp and actor issuer+subject, and writes `ORDER_PROCESSING_STARTED` audit. Inventory reservation remains `RESERVED`.
+
+## Fulfillment completion
+Only `FULFILLMENT_OPERATOR` and `ADMINISTRATOR` may record actual completion. Proposed endpoint: `POST /api/processing/orders/{orderId}/completion`, with optional opaque `proofReference` (maximum 512 characters; no file upload).
+- `CUSTOMER_COLLECTION`: customer has actually collected the order.
+- `DIRECT_DELIVERY`: order has actually been delivered to the recipient.
+The immutable fulfillment method and delivery snapshot are read from Orders; the operator cannot change them. Server records actor and UTC completion time. Completion conditionally transitions `PROCESSING -> COMPLETED`, consumes the full Inventory reservation and inserts one immutable completion record in the same transaction. Inventory or audit failure rolls back every effect. A unique order reference prevents duplicate completion.
+
+Proposed read endpoint: `GET /api/processing/orders/{orderId}/completion`, available to the owning customer and authorized operations roles.
+
+## Persistence
+Next global Flyway migration: V6.
+- `orders.order_header`: add processing-start actor/time and cancellation actor/time/reason/note fields, with checks enforcing state/metadata consistency.
+- `processing.fulfillment_completion`: immutable UUID, unique order UUID FK, fulfillment method, completed_at, actor issuer+subject, optional proof reference and created_at.
+- Audit remains append-only in its existing schema.
+
+## Published contracts
+- Inventory publishes reservation release and consumption commands in `inventory.application.contract`; adapters delegate to Inventory's existing application service and translate internal failures to stable contract exceptions.
+- Orders publishes lifecycle transition/query contracts in `orders.application.contract`; callers cannot bypass conditional state transitions.
+- Processing consumes only Orders and Inventory contracts and Audit's recording contract.
+- Dependency matrix remains: Orders -> Inventory/Audit; Processing -> Orders/Inventory/Audit; Audit -> none.
+
+## API errors
+Use RFC 9457 Problem Details: 400 malformed/invalid request; 401 unauthenticated; 403 role/identity not permitted; 404 missing or invisible order; 409 invalid/competing lifecycle transition or unavailable reservation. Never expose SQL details, stack traces, tokens or unnecessary personal data.
+
+## Implementation increments
+### 5.5.1 — Cancellation
+Publish Inventory release contract; add V6 cancellation metadata; implement customer/role authorization, conditional cancellation, transactional reservation release and audit; API and PostgreSQL integration tests for ownership, reason/role matrix, invalid state, release, audit rollback and concurrency.
+
+### 5.5.2 — Processing start
+Publish Orders conditional start contract; add start actor/time persistence; implement operator/admin endpoint and audit; tests for state, authorization and competing transitions.
+
+### 5.5.3 — Completion and consumption
+Publish Inventory consumption and Orders completion contracts; add Processing module, V6 completion table, endpoint and immutable evidence; tests for fulfillment method, stock consumption, duplicate/competing completion, and rollback.
+
+### 5.5.4 — Cross-module acceptance
+Run complete PostgreSQL 19 Testcontainers suite, security, transaction, concurrency, migration and ArchUnit checks; update acceptance matrix and evidence. Close Stage 5.5 only after CI success, local JDK 25 clean verify success and synchronized clean local `main`.
+
+## Explicit exclusions
+Payments; partial fulfillment; returns; inventory restoration after completion; order reopening; geolocation/tracking; delivery-provider integration; courier applications; proof file uploads; notifications; extra intermediate states; multiple warehouses; automatic reservation expiry; Redis, broker or outbox.
