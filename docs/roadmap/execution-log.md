@@ -82,6 +82,18 @@ This log records actual repository changes and validation evidence for the eight
 - **Validation:** updated documents were fetched back from GitHub after publication and checked for approved rules and consistent Stage 5.0 status. Documentation verification only; no code, migration, API, ArchUnit or runtime behavior is claimed.
 - **Next gate:** separately authorize Stage 5.1 (Customers) implementation. No implementation was started by closing this design package.
 
+## Stage 05.1 — Customers
+
+- **Date:** 2026-12-16
+- **Status:** In progress — initial vertical slice published to `main`; local validation pending.
+- **Authorization:** user explicitly authorized Stage 5.1 implementation after Stage 5.0 closure.
+- **Implementation:** PF/PJ customer aggregate; local CPF/CNPJ check-digit validation and normalization; normalized identifier database uniqueness across ACTIVE and INACTIVE; ACTIVE/INACTIVE lifecycle; customer self-profile read/update; administrator-only provisioning and status changes; issuer+subject identity link owned by Identity; customer order-eligibility application contract; append-only Audit recorder and same-transaction customer audit facts; RFC 9457 customer error responses.
+- **Persistence:** Flyway V2 creates Customers profile, Identity customer-link and Audit record tables. Audit UPDATE/DELETE is rejected by a database trigger. Identity link uniqueness is by issuer+subject; a customer may be linked to more than one external identity because no contrary business restriction was approved.
+- **Tests:** CPF/CNPJ and domain unit tests; PostgreSQL 19 Testcontainers tests for migrations, provisioning/link/audit, normalized uniqueness across inactive records, unmapped-identity fail-closed behavior, order eligibility and append-only audit behavior.
+- **CI evidence:** GitHub Actions push workflow run #59 completed successfully for commit `364a5ce65d4f85dd30b3e23211341028ece4efd9`. A subsequent hardening change was published in `74beebf72e431a42e3467d0b7775a5174e479899`; its CI and local execution are not yet claimed here.
+- **Limitations:** no live Keycloak token-to-customer API round trip yet; endpoint-level authorization tests and full ArchUnit dependency-matrix enforcement remain outstanding. No catalog, inventory, order or frontend behavior is claimed.
+- **Next gate:** synchronize Ubuntu to the latest `main`, run the full backend verification on JDK 25 with Docker available for Testcontainers, inspect the complete output, then fix any failures before expanding the Customers slice.
+
 ## Stage status
 
 | Stage | Name | Status |
@@ -90,7 +102,7 @@ This log records actual repository changes and validation evidence for the eight
 | 02 | Development infrastructure | Completed — local runtime validated |
 | 03 | Backend architecture and module structure | Completed — ArchUnit tests passed; local checkout clean |
 | 04 | Persistence and security | Completed — implementation commit `69ca64b` published; local checkout clean and synchronized |
-| 05 | MVP domain and business capabilities | Stage 5.0 design closed; implementation not started |
+| 05 | MVP domain and business capabilities | Stage 5.0 design closed; Stage 5.1 in progress — local verification pending |
 | 06 | Angular frontend | Not started |
 | 07 | Tests, integration and quality | Not started |
 | 08 | Automation and production-readiness preparation | Not started |

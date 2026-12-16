@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure completed and documented; Stage 5.1 implementation not started.
+- **Status:** Stage 5.0 design closure completed; Stage 5.1 implementation in progress; local validation pending.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
@@ -63,24 +63,27 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 8. Define notification scope and failure isolation without introducing external delivery infrastructure.
 9. Map each requirement to module owner, API/use case, migration, tests and acceptance evidence.
 
-**Audit integration direction proposed for implementation:** Audit owns its append-only records and publishes a narrow application recording contract. Business modules that must record a success fact call that contract from their application layer inside the existing transaction. Audit does not depend on business-module internals; producers depend only on the published Audit contract. Update the dependency matrix and ArchUnit rules accordingly before implementing the integration. Do not write audit tables directly from other modules.
+**Audit integration direction (approved):** Audit owns its append-only records and publishes a narrow application recording contract. Business modules that must record a success fact call that contract from their application layer inside the existing transaction. Audit does not depend on business-module internals; producers depend only on the published Audit contract. The dependency matrix and application contracts are now updated. Executable ArchUnit enforcement remains scheduled for Stage 5.6. Do not write audit tables directly from other modules.
 
-**Identity mapping baseline:** external identity is keyed by issuer + subject and resolves to an internal actor/customer association. Customers remains owner of the commercial profile; Identity owns the external-subject mapping and actor resolution. A customer request must fail closed when no valid mapping exists. Resource ownership is always checked in the backend.
+**Identity mapping (approved):** external identity is keyed by issuer + subject and resolves to an internal actor/customer association. Customers remains owner of the commercial profile; Identity owns the external-subject mapping and actor resolution. A customer request must fail closed when no valid mapping exists. Resource ownership is always checked in the backend.
 
-**Fulfillment address proposal:** CUSTOMER_COLLECTION does not require a delivery address. DIRECT_DELIVERY requires a complete delivery address by the point the order is accepted for processing; preserve the exact address used by the order/fulfillment as an immutable snapshot. The design must specify whether it is captured at placement or before processing and ensure the chosen point cannot leave an unfulfillable accepted order.
+**Fulfillment address (approved):** CUSTOMER_COLLECTION does not require a delivery address. DIRECT_DELIVERY requires the complete address at order placement and stores that address as an immutable order snapshot.
 
-**Idempotency proposal:** normalize the request into a canonical representation before hashing; include all business-significant placement fields (including fulfillment method and any delivery-address snapshot), sort line items by product identifier, and reject duplicate product identifiers rather than silently merging them. Same customer + operation + key + same canonical request replays the original response; same scope/key with a different canonical request returns 409. Concurrent duplicates are protected by a database uniqueness constraint and transaction-safe handling.
+**Idempotency (approved):** normalize the request into a canonical representation before hashing; include all business-significant placement fields (including fulfillment method and any delivery-address snapshot), sort line items by product identifier, and reject duplicate product identifiers rather than silently merging them. Same customer + operation + key + same canonical request replays the original response; same scope/key with a different canonical request returns 409. Concurrent duplicates are protected by a database uniqueness constraint and transaction-safe handling.
 
-**Initial-stock proposal:** create opening balances through an explicit audited adjustment/stock-in operation, never by silently inserting a balance without an actor, timestamp and reason. The approved reason taxonomy must include an opening-balance category.
+**Initial-stock rule (approved):** create opening balances through an explicit audited adjustment/stock-in operation, never by silently inserting a balance without an actor, timestamp and reason. The approved reason taxonomy includes OPENING_BALANCE, RECEIPT, FOUND_STOCK, DAMAGE, LOSS and COUNT_CORRECTION with the sign restrictions recorded in Business Rules.
 
-**Reason-code decision:** use controlled, stable reason codes for inventory adjustments and cancellation; optional notes remain supplemental and do not replace the code. Exact code sets and descriptions must be listed in the Stage 5.0 decision record before those operations are implemented.
+**Reason-code rules (approved):** use the exact inventory adjustment and cancellation codes and actor/sign applicability listed in the Stage 5.0 approved decision record and Business Rules. Optional notes remain supplemental and never replace the code.
 
 ### 5.1 — Customers
 
+**Status: IN PROGRESS — initial implementation published to main; local JDK 25 / PostgreSQL 19 verification pending.**
+
 - Individual and legal-entity profiles with required fields and local CPF/CNPJ check-digit validation.
 - Normalize tax identifiers and enforce uniqueness across active and inactive records at the database boundary.
-- Define profile lifecycle and customer eligibility for ordering.
-- Publish stable customer query/eligibility contracts.
+- Implement ACTIVE/INACTIVE lifecycle, customer-owned profile read/update and administrator-only status changes.
+- Administrator-only customer provisioning links an existing OIDC subject to the new profile; no public self-registration or automatic matching.
+- Publish stable customer directory and order-eligibility application contracts; inactive customers are rejected.
 - Preserve customer commercial-name and tax-identifier snapshots in orders.
 - Add domain, validation, persistence, API and authorization tests.
 
@@ -193,7 +196,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 Stage 5.0 must close design decisions and record any required ADR before implementation of the affected behavior. A proposal in this plan is not silently treated as an already accepted business rule until its decision is recorded. Any change to accepted commercial rules requires explicit approval and updates to the source requirements, ADRs, tests and acceptance matrix.
 
-Stage 5.0 design is closed. Stage 05 implementation remains **not started** until the user separately authorizes the first implementation slice. No Stage 06 work begins until Stage 05 implementation and evidence are complete. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
+Stage 5.0 design is closed. Stage 5.1 implementation began after explicit user authorization on 2026-12-16. The current slice is in progress and awaits local validation. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
 
 ## 9. Stage 5.0 approved decision record
 
@@ -209,7 +212,7 @@ All nine design decisions below were explicitly approved and are binding MVP des
 8. **Customer lifecycle:** ACTIVE/INACTIVE; inactive cannot order; profile/history retained; CPF/CNPJ unique across both statuses; status changes administrator-only and audited; customer may update permitted own profile data.
 9. **Notifications:** no MVP delivery, provider, broker, outbox, attempt or outcome persistence; Notifications remains extension seam and cannot affect commercial operations.
 
-**Closure boundary:** this records design approval only. It does not claim business code, migrations, API behavior, ArchUnit enforcement, or runtime tests have been implemented. Stage 5.1 remains not started until separately authorized.
+**Closure boundary:** this records design approval only. It does not claim business code, migrations, API behavior, ArchUnit enforcement, or runtime tests have been implemented. Stage 5.1 implementation started after separate user authorization on 2026-12-16; design closure does not imply implementation completion.
 
 ## 10. Stage 5.0 requirement ownership map
 
