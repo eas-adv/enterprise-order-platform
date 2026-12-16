@@ -81,3 +81,20 @@ Orders publishes conditional lifecycle commands for Processing from `orders.appl
 Inventory publishes reservation consumption and release commands from `inventory.application.contract`; adapters delegate to Inventory's own application service and translate reservation lifecycle conflicts. Processing calls these contracts synchronously inside the caller transaction and never writes Inventory tables.
 
 Processing owns immutable fulfillment completion evidence and orchestration only. It may depend on Orders, Inventory and Audit published contracts. Processing must not depend on Orders or Inventory root application implementation packages, APIs, domain or infrastructure. Audit remains dependency-free. The module dependency matrix is unchanged.
+
+
+## Stage 5.6.1 — executable dependency-matrix enforcement
+
+The ArchUnit suite now declares a rule for each of the eight modules against the approved consumer/provider matrix above. A module may reference another module only through that provider's published `application.contract` package. Provider API, domain and infrastructure packages remain private; the provider's application implementation package is also private. Audit's existing `AuditRecorder` and `AuditEvent` recording contract is the documented exception and remains in `audit.application`; Audit API, domain and infrastructure are forbidden to producers.
+
+The executable matrix covers:
+- identity → audit;
+- customers → identity, audit;
+- catalog → identity, audit;
+- inventory → identity, catalog, audit;
+- orders → customers, catalog, inventory, identity, audit;
+- processing → orders, inventory, identity, audit;
+- notifications → customers, orders (extension seam only; no MVP runtime delivery);
+- audit → no other module.
+
+For every consumer, undeclared provider dependencies are rejected across the complete provider package. For declared providers, direct dependencies on implementation layers are rejected. Existing framework-independence, API/infrastructure isolation, application/API separation and cycle checks remain active. The source-level enforcement is implemented; final compile/test evidence is intentionally deferred to the single consolidated Stage 5.6 verification after all six increments, under the agreed CI quota policy.
