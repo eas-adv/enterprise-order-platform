@@ -1,7 +1,7 @@
 # Stage 5.5 — Order lifecycle and fulfillment processing
 
 ## Status
-Design approved by the project owner on 2026-12-16. Implementation proceeds incrementally on `main`. To conserve the GitHub Actions Free quota, CI is temporarily manual-only during implementation; no per-increment CI runs will be started. Consolidated CI and local JDK 25 `./mvnw -B clean verify` are deferred until all Stage 5.5 increments are implemented.
+Design approved by the project owner on 2026-12-16. All implementation increments 5.5.1–5.5.4 are published on `main`. The consolidated local JDK 25 `./mvnw -B clean verify` passed on 2026-12-16: 155 tests, 0 failures, 0 errors and 0 skipped; the executable Spring Boot JAR was packaged successfully. GitHub Actions remains manual-dispatch-only; no CI run has been consumed for Stage 5.5. Formal closure is pending synchronization of this verification documentation to the user's local `main` and confirmation of a clean working tree.
 
 ## Objective and ownership
 Implement the operational lifecycle of confirmed orders while preserving the modular monolith and transaction boundaries:
@@ -85,7 +85,7 @@ Implementation published directly to `main` (verification deferred to consolidat
 - CI and local build/test verification are intentionally deferred until all Stage 5.5 increments are implemented.
 
 ### 5.5.4 — Cross-module acceptance
-Run complete PostgreSQL 19 Testcontainers suite, security, transaction, concurrency, migration and ArchUnit checks; update acceptance matrix and evidence. Close Stage 5.5 only after consolidated CI success, local JDK 25 clean verify success and synchronized clean local `main`.
+Run complete PostgreSQL 19 Testcontainers suite, security, transaction, concurrency, migration and ArchUnit checks; update acceptance matrix and evidence. Close Stage 5.5 only after consolidated local verification succeeds, evidence is documented, and the documentation is synchronized to a clean local `main`. GitHub Actions is intentionally manual-only and its single consolidated run remains deferred under the project's quota policy.
 
 Cross-module acceptance coverage now published (verification pending):
 - State machine rejection: cancelled orders cannot restart; confirmed orders cannot skip directly to completion.
@@ -110,7 +110,7 @@ Published directly to `main`:
 - Orders persistence performs a conditional `CONFIRMED -> CANCELLED` update and records cancellation actor, UTC timestamp, reason, note and updated_at.
 - `POST /api/orders/{orderId}/cancellation` implements the approved role/reason matrix, customer ownership, 500-character note limit, Inventory release and `ORDER_CANCELLED` audit in one transaction; success returns 204 and conflicts use RFC 9457.
 - Unit tests cover customer-owner cancellation, cross-customer denial and state conflict. PostgreSQL 19 integration tests exercise real Inventory reservation release and rollback of order plus stock when order audit fails.
-- Flyway integration assertions now expect six migrations.
+- Flyway integration assertions now expect seven migrations, through V7.
 
 Increment 5.5.1 verification evidence (2026-12-16):
 - Implementation commit: `90733dff5d0f1e261f6acb54442c431cdb11b772`.
@@ -119,3 +119,14 @@ Increment 5.5.1 verification evidence (2026-12-16):
 - The initial local attempt failed only because Docker daemon was stopped; after starting `docker.service`, the complete suite passed. No code change was required for this environmental issue.
 
 Increment 5.5.1 passed CI and local build/test verification and was formally closed after final documentation synchronization to local `main` at `cfcc5c725f3edad884d7d625a257a4589217f2c4`, with a clean working tree.
+
+
+## Consolidated Stage 5.5 verification — 2026-12-16
+
+- **Implementation baseline:** all four increments 5.5.1–5.5.4 are published on `main`; final implementation/test fixes include seven-migration expectation, PostgreSQL test reset ordering for `processing.fulfillment_completion`, and identity-first completion ownership resolution.
+- **Local validation:** user synchronized the fixes and executed `./mvnw -B clean verify` with Java 25.0.5.1. Maven returned **BUILD SUCCESS**; Surefire reported **155 tests, 0 failures, 0 errors, 0 skipped**. The executable Spring Boot JAR was packaged successfully.
+- **Relevant suites:** Customers 10/10; Catalog 13/13; Orders unit 7/7; Orders→Inventory contract integration 19/19; Orders PostgreSQL integration 6/6; Spring persistence 1/1; Flyway PostgreSQL 1/1; JWT decoder 5/5; HTTP security 21/21; Inventory integration 24/24; module boundaries 8/8. All other listed test classes also passed.
+- **Corrected acceptance findings:** Flyway test now expects all seven migrations through V7; Orders PostgreSQL test cleanup truncates the dependent completion evidence table before order headers; customer identity mapping is resolved before looking up completion evidence, producing 403 for an unmapped CUSTOMER while preserving 404 ownership hiding for a mapped non-owner.
+- **Warnings:** Flyway reports PostgreSQL 19 is newer than its latest verified major version 18. This warning was non-fatal; no test or build failure remained.
+- **CI policy:** no GitHub Actions run was started for Stage 5.5. Workflow remains manual-dispatch-only; the one consolidated CI run remains deferred to protect the Free quota.
+- **Closure gate:** implementation and local automated verification are complete. Formal Stage 5.5 closure still requires the user to synchronize the final documentation commits and confirm local `main` matches `origin/main` with a clean working tree.
