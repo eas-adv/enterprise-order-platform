@@ -1,8 +1,8 @@
 package com.easadv.enterpriseorderplatform.inventory.application;
 
-import com.easadv.enterpriseorderplatform.catalog.application.CatalogInventoryDirectory;
-import com.easadv.enterpriseorderplatform.catalog.application.CatalogProductIdPage;
-import com.easadv.enterpriseorderplatform.catalog.application.ProductPageRequest;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryDirectory;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductIdPage;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductPageRequest;
 import com.easadv.enterpriseorderplatform.inventory.domain.StockBalance;
 import org.junit.jupiter.api.Test;
 
@@ -47,7 +47,7 @@ class InventoryQueryServiceTest {
         CatalogInventoryDirectory catalog = mock(CatalogInventoryDirectory.class);
         UUID first = UUID.randomUUID();
         UUID second = UUID.randomUUID();
-        when(catalog.listProductIds(any(ProductPageRequest.class)))
+        when(catalog.listProductIds(any(CatalogProductPageRequest.class)))
                 .thenReturn(new CatalogProductIdPage(List.of(first, second), 0, 20, 2, 1));
         when(store.findBalances(List.of(first, second)))
                 .thenReturn(Map.of(first, new StockBalance(12, 3)));
