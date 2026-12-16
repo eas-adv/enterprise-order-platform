@@ -19,7 +19,7 @@ public final class CustomerTaxIdentifier {
 
         String normalized = value.trim()
                 .toUpperCase(Locale.ROOT)
-                .replaceAll("[./\\\\s-]", "");
+                .replaceAll("[./\\s-]", "");
 
         boolean valid = switch (type) {
             case INDIVIDUAL -> isValidCpf(normalized);
@@ -33,7 +33,7 @@ public final class CustomerTaxIdentifier {
     }
 
     static boolean isValidCpf(String value) {
-        if (value == null || !value.matches("\\\\d{11}") || allCharactersEqual(value)) {
+        if (value == null || !value.matches("\\d{11}") || allCharactersEqual(value)) {
             return false;
         }
 
