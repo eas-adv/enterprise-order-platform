@@ -354,6 +354,53 @@ class OrdersInventoryContractIntegrationTest {
     }
 
     @Test
+    void inventoryConsumptionAuditFailureRollsBackOrderAndCompletionTogether() {
+        inventory.openBalance(PRODUCT_ID, 5, "inventory consume audit rollback opening balance");
+        orders.place(ISSUER, SUBJECT, "processing-consume-audit-failure-key", collection(2));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        processing.start(orderId, ISSUER, "fulfillment-operator-inventory-audit");
+        doAnswer(invocation -> {
+            AuditEvent event = invocation.getArgument(0);
+            if ("STOCK_RESERVATION_CONSUMED".equals(event.action())) {
+                throw new IllegalStateException("simulated inventory consumption audit outage");
+            }
+            return null;
+        }).when(audit).record(any(AuditEvent.class));
+
+        assertThrows(IllegalStateException.class,
+                () -> processing.complete(orderId, ISSUER, "fulfillment-operator-inventory-audit", null));
+
+        assertEquals("PROCESSING", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("RESERVED", jdbc.queryForObject(
+                "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId));
+        assertEquals(2L, jdbc.queryForObject(
+                "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals(5L, jdbc.queryForObject(
+                "SELECT on_hand FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM processing.fulfillment_completion WHERE order_id = ?", Integer.class, orderId));
+    }
+
+    @Test
+    void completionRejectsProofReferenceLongerThan512CharactersWithoutSideEffects() {
+        inventory.openBalance(PRODUCT_ID, 5, "completion proof validation opening balance");
+        orders.place(ISSUER, SUBJECT, "processing-proof-length-key", collection(1));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        processing.start(orderId, ISSUER, "fulfillment-operator-proof-validation");
+
+        assertThrows(IllegalArgumentException.class, () ->
+                processing.complete(orderId, ISSUER, "fulfillment-operator-proof-validation", "x".repeat(513)));
+
+        assertEquals("PROCESSING", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("RESERVED", jdbc.queryForObject(
+                "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM processing.fulfillment_completion WHERE order_id = ?", Integer.class, orderId));
+    }
+
+    @Test
     void competingCompletionRequestsAllowExactlyOneTransition() throws Exception {
         inventory.openBalance(PRODUCT_ID, 5, "completion concurrency opening balance");
         orders.place(ISSUER, SUBJECT, "processing-complete-race-key", collection(1));
