@@ -66,7 +66,7 @@ class OrdersPostgreSQLIntegrationTest {
 
     @BeforeEach
     void resetDatabaseAndContracts() {
-        jdbc.execute("TRUNCATE TABLE orders.order_line, orders.order_header, orders.idempotency_record");
+        jdbc.execute("TRUNCATE TABLE processing.fulfillment_completion, orders.order_line, orders.order_header, orders.idempotency_record");
         when(identities.findCustomerId(ISSUER, SUBJECT)).thenReturn(Optional.of(CUSTOMER_ID));
         when(customers.getOrderEligibleCustomer(CUSTOMER_ID)).thenReturn(
                 new OrderCustomerSnapshot(CUSTOMER_ID, "Customer Integration", "12345678901"));
