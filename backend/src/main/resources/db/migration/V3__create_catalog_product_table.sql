@@ -3,7 +3,7 @@ CREATE TABLE catalog.product (
     sku VARCHAR(64) NOT NULL,
     description VARCHAR(1000) NOT NULL,
     price NUMERIC(19, 2) NOT NULL,
-    currency CHAR(3) NOT NULL DEFAULT 'BRL',
+    currency VARCHAR(3) NOT NULL DEFAULT 'BRL',
     status VARCHAR(10) NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
