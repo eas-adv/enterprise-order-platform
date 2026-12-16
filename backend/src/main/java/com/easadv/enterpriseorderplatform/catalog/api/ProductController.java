@@ -43,7 +43,7 @@ public class ProductController {
     ) {
         ProductStatus filter = ProductStatus.ACTIVE;
         if (status != null) {
-            if (!isAdministrator(authentication)) {
+            if (!"ACTIVE".equalsIgnoreCase(status) && !isAdministrator(authentication)) {
                 throw new AccessDeniedException("Only administrators may request non-default product status filters");
             }
             if ("ALL".equalsIgnoreCase(status)) {
