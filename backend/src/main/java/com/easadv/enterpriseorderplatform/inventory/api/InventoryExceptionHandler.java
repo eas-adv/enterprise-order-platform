@@ -25,6 +25,10 @@ public class InventoryExceptionHandler {
     ResponseEntity<ProblemDetail> insufficient(InsufficientAvailableStockException exception) {
         return problem(HttpStatus.CONFLICT, "insufficient-stock", exception.getMessage());
     }
+    @ExceptionHandler(ArithmeticException.class)
+    ResponseEntity<ProblemDetail> overflow(ArithmeticException exception) {
+        return problem(HttpStatus.CONFLICT, "stock-quantity-overflow", "Stock quantity exceeds the supported range");
+    }
     @ExceptionHandler(IllegalStateException.class)
     ResponseEntity<ProblemDetail> conflict(IllegalStateException exception) {
         return problem(HttpStatus.CONFLICT, "inventory-conflict", exception.getMessage());
