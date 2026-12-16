@@ -16,3 +16,8 @@ Synchronous in-process contracts share one transaction manager. PostgreSQL integ
 
 ## Revisit when
 The business requires asynchronous fulfillment, reservation expiry, partial fulfillment, multiple warehouses, or independent service deployment. Revisit state models and consistency explicitly.
+
+## Stage 5.0 clarification — Canonical idempotency and business transitions
+Idempotency canonicalization is versioned (v1) and uses normalized lowercase canonical UUIDs, positive integer quantities, order lines sorted by product UUID, duplicate product IDs rejected, fulfillment method and direct-delivery address snapshot included, absent optional values equivalent to null, and server-derived catalog prices excluded. SHA-256 is computed over canonical UTF-8 bytes. Persist canonicalization version, customer/operation scope, key, hash, order reference, original HTTP status and replay representation. Same scoped key and hash replays the original response; a different hash returns HTTP 409. Concurrent duplicates must create only one order/reservation set.
+
+DIRECT_DELIVERY requires and snapshots a complete address at placement; CUSTOMER_COLLECTION does not require an address. Cancellation is CONFIRMED-only and releases reservation in the same transaction. Approved cancellation and inventory adjustment reason codes and actor applicability are canonical in Business Rules. Opening balance is a one-time explicit audited positive adjustment per product.
