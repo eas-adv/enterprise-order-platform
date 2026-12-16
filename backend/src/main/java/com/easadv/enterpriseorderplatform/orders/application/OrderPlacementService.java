@@ -95,7 +95,7 @@ public class OrderPlacementService {
                         + ";total=" + total.toPlainString() + ";currency=BRL"));
 
         OrderCreatedView response = new OrderCreatedView(orderId, customer.id(), customer.commercialName(),
-                OrderStatus.CONFIRMED, normalized.fulfillmentMethod(), address, total.toPlainString(), "BRL", now,
+                OrderStatus.CONFIRMED, normalized.fulfillmentMethod(), address, total.toPlainString(), "BRL", now.toString(),
                 snapshots.stream().map(line -> new OrderLineView(line.productId(), line.sku(),
                         line.description(), line.quantity(), line.unitPrice().toPlainString(),
                         line.lineTotal().toPlainString(), line.currency())).toList());
