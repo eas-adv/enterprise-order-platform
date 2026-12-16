@@ -155,7 +155,7 @@ public class OrderPlacementService {
     }
 
     @Transactional
-    public com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod completeProcessing(
+    public String completeProcessing(
             UUID orderId, String issuer, String subject, Instant completedAt) {
         OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
         boolean transitioned = store.completeProcessingOrder(orderId, issuer, subject, completedAt);
