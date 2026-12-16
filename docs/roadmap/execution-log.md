@@ -180,3 +180,16 @@ This log records actual repository changes and validation evidence for the eight
 - **Commits:** implementation `bde15bd5cbc5cdef002d78493234e8f343caf32f`; architecture documentation `6624a676e09b75a780f6cdcdeb58ec6a6d2724f6`; Stage 05 roadmap `2025828043de76f6fff0a98607a92bdc3f4f9042`; acceptance matrix `879ff257484b9a741a60b085841427dc1938f7e1`.
 - **Verification boundary:** no Maven compilation, test execution or GitHub Actions run was performed for this increment. It will be included in the single consolidated Stage 5.6 local verification after all six increments. Do not treat source publication as build success.
 - **Next:** Stage 5.6.2 — audit append-only behavior, operation coverage and same-transaction rollback acceptance.
+
+
+## Stage 05.6.2 — Audit append-only behavior, coverage and transaction atomicity
+
+- **Date:** 2026-12-16
+- **Status:** Migration, integration tests and documentation published to `main`; consolidated local verification pending after all Stage 5.6 increments.
+- **Audit append-only hardening:** V2's row-level UPDATE/DELETE trigger remains unchanged. New migration V8 adds a statement-level BEFORE TRUNCATE trigger using the same rejection function, closing the table-truncation bypass.
+- **Acceptance coverage:** customer integration tests now assert action, actor issuer, actor subject and timestamp; UPDATE, DELETE and TRUNCATE are rejected. Failure injection verifies customer provisioning rolls back both customer profile and identity link, and profile/status changes roll back. Catalog failure injection verifies commercial update and status change rollback. Existing tests already cover Catalog create rollback, Inventory opening/adjustment/reserve/consume/release rollback, Orders placement/cancellation rollback and Processing start/completion rollback across the real Inventory/Orders/Processing transaction.
+- **Migration/test alignment:** V8 added to the global Flyway sequence; Spring persistence and Flyway integration expectations updated from seven to eight migrations.
+- **Files:** `backend/src/main/resources/db/migration/V8__protect_audit_append_only_truncate.sql`; Customer, Catalog, Flyway and Spring persistence integration tests; `docs/architecture/security-architecture.md`; `docs/roadmap/stage-05-domain-mvp.md`; `docs/roadmap/acceptance-matrix.md`.
+- **Commits:** migration `c1670b2ca828e90c3e009ffa773a7c670d8ffcf4`; customer audit tests `18e44bb42cc23b1bba8ed7b0bdc4db872dca6193`, `3c8b944c0c6577aeeaa71a34f44bff457d16d6d8`, `43c1f5b17b6de67b43d46da8099b97274fea5174`; Catalog rollback tests `1346ec9931f1033459d9592fb948b491af8b1a63`; migration expectations `06f5c6dd9443ec4cfae55234d7f6347fbff8f159`, `b77ec719c1bdb4d128a9705c92571a707939f8ef`.
+- **Verification boundary:** no Maven build or CI run was performed. The final consolidated JDK 25/PostgreSQL 19 verification remains scheduled after 5.6.6.
+- **Next:** Stage 5.6.3 — role authorization matrix and customer/resource ownership isolation.
