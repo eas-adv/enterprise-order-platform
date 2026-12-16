@@ -1,0 +1,44 @@
+package com.easadv.enterpriseorderplatform.inventory.api;
+
+import com.easadv.enterpriseorderplatform.inventory.domain.InsufficientAvailableStockException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import java.net.URI;
+
+@RestControllerAdvice(assignableTypes = InventoryController.class)
+public class InventoryExceptionHandler {
+    @ExceptionHandler(IllegalArgumentException.class)
+    ResponseEntity<ProblemDetail> invalid(IllegalArgumentException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "invalid-inventory-request", exception.getMessage());
+    }
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    ResponseEntity<ProblemDetail> validation(MethodArgumentNotValidException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "invalid-inventory-request",
+                "Inventory request contains missing or invalid fields");
+    }
+    @ExceptionHandler(InsufficientAvailableStockException.class)
+    ResponseEntity<ProblemDetail> insufficient(InsufficientAvailableStockException exception) {
+        return problem(HttpStatus.CONFLICT, "insufficient-stock", exception.getMessage());
+    }
+    @ExceptionHandler(IllegalStateException.class)
+    ResponseEntity<ProblemDetail> conflict(IllegalStateException exception) {
+        return problem(HttpStatus.CONFLICT, "inventory-conflict", exception.getMessage());
+    }
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    ResponseEntity<ProblemDetail> integrity(DataIntegrityViolationException exception) {
+        return problem(HttpStatus.CONFLICT, "inventory-conflict",
+                "Inventory operation conflicts with an existing stock or reservation record");
+    }
+    private ResponseEntity<ProblemDetail> problem(HttpStatus status, String code, String detail) {
+        ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
+        body.setType(URI.create("https://errors.enterprise-order-platform.invalid/" + code));
+        body.setTitle(status.getReasonPhrase());
+        body.setProperty("code", code);
+        return ResponseEntity.status(status).body(body);
+    }
+}
