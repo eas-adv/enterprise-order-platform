@@ -232,3 +232,16 @@ This log records actual repository changes and validation evidence for the eight
 - **Commits:** realm fixture `b55f777822254790127b72b7e1fbc772f16eb56b`; E2E test `beac5baaeb12ac4facff43cc57e0beccd57a8d77`; PKCE encoding correction `dd2323a615c15661f356f2258ff30cb94f388f0c`.
 - **Verification boundary:** source is published; Testcontainers startup, browser-style login form exchange, token verification and live backend HTTP assertions have not yet run. No CI run was triggered.
 - **Next:** Stage 5.6.6 — Notifications isolation and consolidated cross-cutting acceptance evidence.
+
+## Stage 05.6.6 — Notifications isolation and cross-cutting acceptance consolidation
+
+- **Date:** 2026-12-16
+- **Status:** All six Stage 5.6 increments implemented and documented on main; consolidated local verification pending.
+- **Notifications evidence:** repository tree contains only Notifications package descriptors under application/domain/infrastructure; no runtime classes or Spring components. No delivery controller/service, event listener, scheduler, outbox, broker client, email/SMS adapter or worker exists. Backend POM has no messaging or mail delivery dependency.
+- **Guardrails:** explicit ArchUnit rule prohibits Identity, Customers, Catalog, Inventory, Orders, Processing and Audit from depending on Notifications. A component-scanning test asserts that Notifications contributes no runtime Spring components. The future extension direction remains Notifications → Customers/Orders contracts only.
+- **Consolidated Stage 5.6 coverage:** full module dependency matrix and logger/console guardrails; audit V8 append-only including TRUNCATE and business rollback tests; role matrix and customer ownership isolation; privacy/error/secret review; real Keycloak 26.8.3 Authorization Code + PKCE token through a live Spring Boot HTTP server; Notifications runtime isolation.
+- **Final local gate:** one JDK 25 `./mvnw -B clean verify` run with PostgreSQL 19 and Testcontainers after all documentation is synchronized. The real Keycloak test will start its own Keycloak 26.8.3 container. CI remains manual-only and untriggered under the approved quota policy.
+- **Files:** `ModuleBoundaryTest.java`; new `NotificationsIsolationTest.java`; `module-boundaries.md`; Stage 05 roadmap; acceptance matrix.
+- **Commits:** explicit Notifications dependency rule `45b21a6a1ddfd9a545e1bcb8b6be0e524f16160b`; runtime component scan `668fd1a11e4a813b1f3f7747ac416e696472c64a`.
+- **Verification boundary:** source implementation and documentation are complete; no final Maven build or CI result is claimed. Stage 5.6 is not formally closed until the local build passes and final docs sync is confirmed.
+- **Next:** consolidated local verification, then Stage 5.7 only after acceptance evidence and formal closure.
