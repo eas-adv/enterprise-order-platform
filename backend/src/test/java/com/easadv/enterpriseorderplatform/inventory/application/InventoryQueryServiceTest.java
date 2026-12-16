@@ -58,7 +58,7 @@ class InventoryQueryServiceTest {
         assertEquals(2, page.content().size());
         assertEquals(new StockBalanceSnapshot(first, 12, 3, 9), page.content().get(0));
         assertEquals(new StockBalanceSnapshot(second, 0, 0, 0), page.content().get(1));
-        verify(catalog).listProductIds(any(ProductPageRequest.class));
+        verify(catalog).listProductIds(any(CatalogProductPageRequest.class));
         verify(store).findBalances(List.of(first, second));
     }
 
