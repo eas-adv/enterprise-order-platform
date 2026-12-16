@@ -10,6 +10,7 @@ import com.easadv.enterpriseorderplatform.identity.application.contract.Customer
 import com.easadv.enterpriseorderplatform.inventory.application.InventoryApplicationService;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryConflictException;
 import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
+import com.easadv.enterpriseorderplatform.orders.domain.OrderCancellationReason;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -153,6 +154,54 @@ class OrdersInventoryContractIntegrationTest {
                 "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
         assertEquals(5L, jdbc.queryForObject(
                 "SELECT on_hand FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+    }
+
+    @Test
+    void customerCancellationReleasesRealInventoryReservationAtomically() {
+        inventory.openBalance(PRODUCT_ID, 5, "cancellation integration opening balance");
+        orders.place(ISSUER, SUBJECT, "inventory-cancel-key", collection(3));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+
+        orders.cancel(ISSUER, SUBJECT, orderId, true, false,
+                OrderCancellationReason.CUSTOMER_REQUEST, "Customer requested cancellation");
+
+        assertEquals("CANCELLED", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("RELEASED", jdbc.queryForObject(
+                "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId));
+        assertEquals(0L, jdbc.queryForObject(
+                "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals(5L, jdbc.queryForObject(
+                "SELECT available FROM (SELECT on_hand - reserved AS available FROM inventory.stock_balance WHERE product_id = ?) s",
+                Long.class, PRODUCT_ID));
+        assertEquals("CUSTOMER_REQUEST", jdbc.queryForObject(
+                "SELECT cancellation_reason FROM orders.order_header WHERE id = ?", String.class, orderId));
+    }
+
+    @Test
+    void cancellationAuditFailureRollsBackOrderAndRealInventoryRelease() {
+        inventory.openBalance(PRODUCT_ID, 5, "cancellation rollback opening balance");
+        orders.place(ISSUER, SUBJECT, "inventory-cancel-rollback-key", collection(2));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        doAnswer(invocation -> {
+            AuditEvent event = invocation.getArgument(0);
+            if ("ORDER_CANCELLED".equals(event.action())) {
+                throw new IllegalStateException("simulated cancellation audit outage");
+            }
+            return null;
+        }).when(audit).record(any(AuditEvent.class));
+
+        assertThrows(IllegalStateException.class, () -> orders.cancel(ISSUER, SUBJECT, orderId,
+                true, false, OrderCancellationReason.CUSTOMER_REQUEST, null));
+
+        assertEquals("CONFIRMED", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("RESERVED", jdbc.queryForObject(
+                "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId));
+        assertEquals(2L, jdbc.queryForObject(
+                "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals(3L, jdbc.queryForObject(
+                "SELECT on_hand - reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
     }
 
     private PlaceOrderCommand collection(long quantity) {
