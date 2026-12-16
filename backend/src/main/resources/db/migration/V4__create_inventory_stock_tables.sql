@@ -23,6 +23,7 @@ CREATE TABLE inventory.stock_adjustment (
     CONSTRAINT ck_stock_adjustment_previous_nonnegative CHECK (previous_quantity >= 0),
     CONSTRAINT ck_stock_adjustment_delta_nonzero CHECK (delta <> 0),
     CONSTRAINT ck_stock_adjustment_result_nonnegative CHECK (resulting_quantity >= 0),
+    CONSTRAINT ck_stock_adjustment_arithmetic CHECK (resulting_quantity = previous_quantity + delta),
     CONSTRAINT ck_stock_adjustment_reason CHECK (reason_code IN
         ('OPENING_BALANCE', 'RECEIPT', 'FOUND_STOCK', 'DAMAGE', 'LOSS', 'COUNT_CORRECTION')),
     CONSTRAINT ck_stock_adjustment_reason_sign CHECK (
