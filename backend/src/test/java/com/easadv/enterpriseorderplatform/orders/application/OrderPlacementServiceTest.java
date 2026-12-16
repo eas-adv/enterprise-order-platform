@@ -7,6 +7,7 @@ import com.easadv.enterpriseorderplatform.customers.application.contract.Custome
 import com.easadv.enterpriseorderplatform.customers.application.contract.OrderCustomerSnapshot;
 import com.easadv.enterpriseorderplatform.identity.application.contract.CustomerIdentityLookup;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservation;
+import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservationRelease;
 import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
 import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,7 @@ class OrderPlacementServiceTest {
     @Mock CustomerOrderDirectory customers;
     @Mock ProductOrderDirectory products;
     @Mock OrderInventoryReservation inventory;
+    @Mock OrderInventoryReservationRelease inventoryRelease;
     @Mock AuditRecorder audit;
 
     private OrderPlacementService service;
@@ -43,7 +45,7 @@ class OrderPlacementServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new OrderPlacementService(store, identities, customers, products, inventory,
+        service = new OrderPlacementService(store, identities, customers, products, inventory, inventoryRelease,
                 audit, new ObjectMapper());
         lenient().when(identities.findCustomerId(issuer, subject)).thenReturn(Optional.of(customerId));
         lenient().when(customers.getOrderEligibleCustomer(customerId)).thenReturn(
