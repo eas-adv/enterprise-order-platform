@@ -190,6 +190,24 @@ class OrderPlacementServiceTest {
     }
 
     @Test
+    void customerMayOnlyUseCustomerRequestCancellationReason() {
+        UUID orderId = UUID.randomUUID();
+        OrderHeaderData header = new OrderHeaderData(orderId, customerId, "Customer Name", "12345678901",
+                OrderStatus.CONFIRMED, FulfillmentMethod.CUSTOMER_COLLECTION, null, "BRL",
+                BigDecimal.ZERO.setScale(2), Instant.now());
+        when(store.findDetail(orderId)).thenReturn(Optional.of(new OrderDetailData(header, List.of())));
+
+        assertThrows(OrderCancellationNotPermittedException.class,
+                () -> service.cancel(issuer, subject, orderId, true, false,
+                        OrderCancellationReason.DUPLICATE_ORDER, null));
+        assertThrows(OrderCancellationNotPermittedException.class,
+                () -> service.cancel(issuer, subject, orderId, true, false,
+                        OrderCancellationReason.OPERATIONAL_ISSUE, null));
+        verify(store, never()).cancelConfirmedOrder(any(), anyString(), any(), anyString(), anyString(), any());
+        verify(inventoryRelease, never()).releaseOrderReservations(any());
+    }
+
+    @Test
     void customerCannotCancelAnotherCustomersOrder() {
         UUID orderId = UUID.randomUUID();
         UUID otherCustomer = UUID.randomUUID();
