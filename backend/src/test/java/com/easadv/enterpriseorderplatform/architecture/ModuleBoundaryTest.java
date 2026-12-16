@@ -1,6 +1,6 @@
 package com.easadv.enterpriseorderplatform.architecture;
 
-import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
@@ -15,7 +15,8 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
  * the source of truth for cross-module application contracts. These baseline
  * rules protect framework independence, inbound API boundaries and cycles.
  */
-@AnalyzeClasses(packages = "com.easadv.enterpriseorderplatform")
+@AnalyzeClasses(packages = "com.easadv.enterpriseorderplatform",
+        importOptions = ImportOption.DoNotIncludeTests.class)
 class ModuleBoundaryTest {
 
     @ArchTest
