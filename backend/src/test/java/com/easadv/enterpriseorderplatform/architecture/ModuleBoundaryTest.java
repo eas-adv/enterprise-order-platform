@@ -33,6 +33,13 @@ class ModuleBoundaryTest {
                     .resideInAnyPackage("..infrastructure..");
 
     @ArchTest
+    static final ArchRule inventory_may_use_only_catalog_application_contracts =
+            noClasses()
+                    .that().resideInAnyPackage("..inventory..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage("..catalog.api..", "..catalog.domain..", "..catalog.infrastructure..");
+
+    @ArchTest
     static final ArchRule business_modules_must_be_free_of_cycles =
             slices()
                     .matching("com.easadv.enterpriseorderplatform.(*)..")
