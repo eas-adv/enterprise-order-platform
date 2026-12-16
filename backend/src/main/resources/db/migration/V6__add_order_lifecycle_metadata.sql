@@ -33,6 +33,7 @@ ALTER TABLE orders.order_header
                 AND cancelled_at IS NOT NULL
                 AND NULLIF(BTRIM(cancelled_by_issuer), '') IS NOT NULL
                 AND NULLIF(BTRIM(cancelled_by_subject), '') IS NOT NULL
+                AND cancellation_reason IS NOT NULL
                 AND cancellation_reason IN ('CUSTOMER_REQUEST', 'DUPLICATE_ORDER',
                     'OPERATIONAL_ISSUE', 'ADMINISTRATIVE_CORRECTION'))
             OR
