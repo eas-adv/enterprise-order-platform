@@ -60,6 +60,18 @@ This log records actual repository changes and validation evidence for the eight
 - **Implementation commit:** `69ca64b` (`feat(stage-04): implement persistence and security foundations`), containing 15 files, 956 insertions and one deletion. Staged diff validation passed; `git push origin main` succeeded (`069d69a..69ca64b`). Post-push verification showed `HEAD`, `origin/main` and `origin/HEAD` all at `69ca64b`, with a clean `main...origin/main` working tree. Only explicitly scoped Stage 04 paths were staged; `.env` remained excluded.
 - **Closure:** Stage 04 is completed within its approved scope. The live Keycloak-issued-token/API round trip and integrated realm-claim-to-HTTP authorization remain explicit evidence gaps; they are not represented as verified. No business-domain implementation or Stage 05 work has started.
 
+## Stage 05 — MVP domain and business capabilities
+
+- **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`.
+- **Status:** Planning approved; implementation not started.
+- **Plan:** [Stage 05 — Domain and MVP](stage-05-domain-mvp.md).
+- **Planning actions:** aligned the implementation plan to the eight-stage construction roadmap; documented work packages 5.0–5.7; recorded the approved commercial baseline, architecture constraints, critical acceptance scenarios and explicit exclusions; registered design decisions that must close before affected implementation; added Stage 05 acceptance rows.
+- **Audit contract proposal:** Audit owns append-only records and publishes a narrow application recording contract; producer modules call it from their application layer in the same transaction. The dependency matrix and executable ArchUnit rules must be updated before implementation of this integration.
+- **Open design closures for Stage 5.0:** identity-to-customer mapping lifecycle; direct-delivery address capture/snapshot semantics; exact adjustment/cancellation reason codes; canonical idempotency representation/hash/replay behavior; auditable opening-stock operation; notification attempt/outcome scope; customer lifecycle/eligibility; complete module dependency enforcement.
+- **Repository boundary:** planning/documentation only. No business source code, commercial tables, domain migrations, Angular files or runtime configuration were changed. Ubuntu was not used or modified.
+- **Next gate:** complete Stage 5.0 design closure and record required ADR/architecture updates. Only then request authorization for the first implementation slice.
+- **Validation:** documentation contents and cross-links must be read back from GitHub; no application build or business behavior is claimed by this planning record.
+
 ## Stage status
 
 | Stage | Name | Status |
@@ -68,7 +80,7 @@ This log records actual repository changes and validation evidence for the eight
 | 02 | Development infrastructure | Completed — local runtime validated |
 | 03 | Backend architecture and module structure | Completed — ArchUnit tests passed; local checkout clean |
 | 04 | Persistence and security | Completed — implementation commit `69ca64b` published; local checkout clean and synchronized |
-| 05 | MVP domain and business capabilities | Not started |
+| 05 | MVP domain and business capabilities | Planning approved; implementation not started |
 | 06 | Angular frontend | Not started |
 | 07 | Tests, integration and quality | Not started |
 | 08 | Automation and production-readiness preparation | Not started |
