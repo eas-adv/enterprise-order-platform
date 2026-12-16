@@ -1,6 +1,6 @@
 # Stage 5.3 — Inventory Design and Implementation Specification
 
-- **Status:** Design approved; core implementation, narrow Catalog read contract, and expanded concurrency/audit/API/database acceptance tests published to main; local clean verification pending.
+- **Status:** Implemented and locally verified on 2026-12-16; JDK 25.0.5.1 `./mvnw -B clean verify` passed all 101 tests (0 failures, errors or skips), including 24 Inventory integration tests using PostgreSQL 19 Testcontainers. Verified commit: `55774eb73d264694677df6844555dbbbfdf8c2f1`.
 - **Authorization:** User approved the complete consolidated Stage 5.3 package on 2026-12-16.
 - **Repository/branch:** `eas-adv/enterprise-order-platform`, `main`.
 - **Predecessors:** Stage 5.1 Customers and Stage 5.2 Catalog implemented and locally verified.
@@ -183,7 +183,7 @@ PostgreSQL 19 Testcontainers:
 
 Stage 5.3 is complete only after all approved implementation and tests are published, user runs JDK 25 `./mvnw -B clean verify` successfully with PostgreSQL 19 Testcontainers, test evidence is recorded, and local main/origin/main are synchronized and clean.
 
-## 11. Implementation progress (not yet verified)
+## 11. Implementation and verification evidence
 
 Published initial implementation slice:
 - Flyway V4 creates stock_balance, append-only stock_adjustment, unique-per-order reservation headers and product reservation lines, with constraints and indexes.
@@ -192,6 +192,6 @@ Published initial implementation slice:
 - JDBC adapter uses safe insert-if-absent, deterministic UUID row locking, SELECT FOR UPDATE, conditional reservation-state updates and a transaction-scoped advisory lock per order.
 - REST endpoints expose individual balance lookup, paginated product balances, opening balance and manual adjustment with role restrictions and Problem Details. Read queries use Catalog's narrow read-only application contract and a bulk Inventory balance lookup.
 - Unit tests and PostgreSQL integration tests cover domain invariants, opening prerequisite, adjustments, reservation lifecycle, duplicate order batch, multi-product rollback, audit-failure rollback and competing reservations. New query-service tests cover unknown-versus-zero stock, UUID-only Catalog page composition, bulk balance mapping and page/sort validation; MockMvc integration tests cover paginated reads and 404 for unknown Catalog products.
-- The first expanded local run executed 101 tests: 99 passed and two HTTP error-contract assertions failed because the global CustomerExceptionHandler took precedence over the Inventory-specific advice. InventoryExceptionHandler is now explicitly ordered at `HIGHEST_PRECEDENCE` in commit `10fa020`; a full rerun is required before treating this coverage as passing.
-Additional acceptance coverage has now been published: concurrent opening attempts; adjustment-versus-reservation; consume-versus-release; reverse-order concurrent multi-product reservations; audit-failure rollback for opening, reservation, consumption and release (in addition to adjustment); HTTP invalid reason/sign/zero/enum handling and pagination/sort validation; database balance constraints; and append-only mutation rejection. Malformed JSON/enum values now map to the inventory RFC 9457 error contract. These tests and the handler change are published in commits `8e4c58b`, `3012c6a` and `c3513f7`.
-- Remaining work: execute the expanded suite on JDK 25 with PostgreSQL 19 Testcontainers; resolve any test or implementation defects found; inspect the complete architecture dependency boundary; record final evidence and synchronize a clean local `main`. Publication is not treated as verification.
+- The expanded first run executed 101 tests: 99 passed and two HTTP error-contract assertions failed because the global CustomerExceptionHandler took precedence over the Inventory-specific advice. The customer advice was then scoped to `CustomerController` in commit `55774eb`, removing the cross-module exception-handler collision.
+- Final local verification completed on JDK 25.0.5.1 with `./mvnw -B clean verify`: **101 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS; 58.314 seconds**. Inventory integration: 24/24 passed. This included coordinated concurrent opening, adjustment/reservation and consume/release races; reverse-order multi-product locking; audit-failure rollback for opening, adjustment, reservation, consumption and release; append-only mutation rejection; DB constraints; invalid request/enum handling; pagination/sort and Problem Details. ArchUnit module boundary tests: 4/4 passed.
+- The local command verified the working tree was clean and HEAD matched `55774eb73d264694677df6844555dbbbfdf8c2f1` before running Maven. Stage 5.3 implementation and local verification criteria are therefore satisfied. The broader full dependency matrix and live Keycloak-issued-token/API round trip remain later-stage items, not blockers for this Inventory stage.
