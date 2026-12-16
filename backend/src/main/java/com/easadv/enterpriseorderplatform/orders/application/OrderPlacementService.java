@@ -156,8 +156,8 @@ public class OrderPlacementService {
 
     @Transactional(readOnly = true)
     public void assertCustomerOwnsOrder(UUID orderId, String issuer, String subject) {
-        OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
         UUID customerId = resolveCustomer(issuer, subject);
+        OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
         if (!customerId.equals(detail.header().customerId())) throw new OrderNotFoundException();
     }
 
