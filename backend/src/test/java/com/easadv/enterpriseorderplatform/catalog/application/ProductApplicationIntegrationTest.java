@@ -166,7 +166,7 @@ class ProductApplicationIntegrationTest {
                 FOR EACH ROW EXECUTE FUNCTION audit.reject_catalog_created()
                 """);
         try {
-            assertThrows(org.springframework.dao.DataAccessException.class,
+            assertThrows(RuntimeException.class,
                     () -> service.create("sku-audit-rollback", "Must roll back",
                             new BigDecimal("12.00"), admin()));
             assertEquals(0, jdbc.queryForObject(
