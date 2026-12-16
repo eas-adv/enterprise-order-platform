@@ -178,6 +178,16 @@ public class JdbcOrderStore implements OrderStore {
                 """, Timestamp.from(startedAt), issuer, subject, Timestamp.from(startedAt), orderId) == 1;
     }
 
+    @Override
+    public boolean completeProcessingOrder(UUID orderId, String issuer, String subject, Instant completedAt) {
+        return jdbc.update("""
+                UPDATE orders.order_header
+                SET status = 'COMPLETED',
+                    updated_at = ?
+                WHERE id = ? AND status = 'PROCESSING'
+                """, Timestamp.from(completedAt), orderId) == 1;
+    }
+
     private OrderListItem mapListItem(UUID id, String status, String method, String total,
                                       String currency, Instant createdAt) {
         return new OrderListItem(id, OrderStatus.valueOf(status), FulfillmentMethod.valueOf(method),
