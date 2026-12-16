@@ -20,8 +20,12 @@ public class InventoryQueryService {
         this.catalog = catalog;
     }
 
-    public StockBalanceSnapshot getAvailability(UUID productId) {
+    public void requireProductExists(UUID productId) {
         if (!catalog.exists(productId)) throw new UnknownInventoryProductException();
+    }
+
+    public StockBalanceSnapshot getAvailability(UUID productId) {
+        requireProductExists(productId);
         var balance = inventory.findBalance(productId);
         return new StockBalanceSnapshot(productId, balance.onHand(), balance.reserved(), balance.available());
     }
