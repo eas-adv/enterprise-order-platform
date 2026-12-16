@@ -26,3 +26,11 @@ Order creation requires Idempotency-Key, scoped by authenticated customer and op
 
 ## Authorization and OpenAPI
 Enforce roles and resource ownership server-side. Generate OpenAPI from implementation; do not maintain speculative YAML before endpoints exist. Prefer additive compatible contract changes and document externally visible business errors. Implementation conventions are in [API conventions](../api/conventions.md).
+
+
+## Stage 5.4 order placement contract
+
+- POST /api/orders requires CUSTOMER and Idempotency-Key; GET order resources permit CUSTOMER (owner only), FULFILLMENT_OPERATOR and ADMINISTRATOR.
+- Idempotency-Key is scoped by resolved customer UUID and CREATE_ORDER. Canonicalization v1 sorts unique product UUID lines, normalizes UUID strings, includes fulfillment/address and excludes server-derived prices. Same hash replays exact original status/body; mismatch is 409.
+- Browser CORS allowlists must include Idempotency-Key in allowed request headers. Keep origins explicit and credentials disabled for the bearer-token API.
+- Orders query scope is derived server-side. A CUSTOMER cannot widen visibility by supplying a customer UUID filter.
