@@ -1,0 +1,196 @@
+# Stage 05 — MVP Domain and Business Capabilities
+
+- **Status:** Planning approved; implementation not started.
+- **Repository:** eas-adv/enterprise-order-platform
+- **Branch:** main
+- **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
+- **Scope:** backend business capabilities only. Angular browser workflows remain Stage 06; broad cross-cutting quality/delivery automation remains Stage 07/08 as defined by the eight-stage roadmap.
+
+## 1. Objective
+
+Implement one coherent order-management MVP through vertical slices, preserving the accepted modular-monolith, PostgreSQL, transaction, security, API and testing decisions. Stage 05 is complete only when the principal commercial workflow is implemented, integrated and supported by reproducible evidence—not when packages, tables or endpoints merely exist.
+
+## 2. Approved commercial baseline
+
+The following existing business decisions remain in force and are not reopened by this stage:
+
+| Decision | MVP rule |
+|---|---|
+| Customer types | Individual and legal entity (`both`) |
+| Tax treatment | Final commercial prices include applicable taxes (`included`) |
+| Freight | Excluded |
+| Discounts | Excluded |
+| Inventory adjustments | Audited |
+| Payment | None; neither integration nor manual payment registration |
+| Currency | BRL, explicitly represented |
+| Warehouse | One logical warehouse |
+| Fulfillment | Customer collection or direct delivery |
+| Partial fulfillment / returns | Excluded |
+| Reservation expiry | No automatic expiry |
+| Messaging/cache infrastructure | No Redis, RabbitMQ or broker in MVP |
+
+Canonical details remain in requirements, ADRs and architecture documents linked below.
+
+## 3. Architecture and implementation constraints
+
+- Keep one Maven/Spring Boot deployable modular monolith; do not create Maven subprojects or microservices.
+- Preserve module ownership and communicate across modules only through published application contracts.
+- Keep domain packages independent of Spring and JPA; never expose JPA entities, repositories or infrastructure types through contracts.
+- Use one PostgreSQL application database, eight module-owned schemas and one global forward-only Flyway migration sequence. Keycloak's database remains separate.
+- Use JPA for ordinary aggregate persistence and explicit SQL/locking/conditional updates for concurrency-critical inventory and state transitions.
+- Orders coordinates placement, customer/catalog validation, inventory reservation, idempotency and required success audit facts in one transaction.
+- Processing coordinates order-state transition and reservation consumption through Orders and Inventory contracts in one transaction.
+- Required success audit facts participate in the business transaction. Audit records are append-only.
+- Notifications must not roll back or invalidate committed commercial operations. No external provider or broker is introduced in this stage absent a separately approved decision.
+- Derive actor/customer identity from the validated security context and identity mapping; never trust a client-supplied owner ID.
+- Use REST under `/api`, DTOs, RFC 9457 Problem Details, explicit pagination/sort allowlists, decimal-string money with currency, integer quantities and UTC timestamps.
+- Add tests with each vertical slice. Use PostgreSQL 19 Testcontainers for persistence, rollback, locking and concurrency evidence.
+- Keep repository code and documentation in English. Do not commit secrets or personal data.
+
+## 4. Stage 5 work packages
+
+### 5.0 — Domain design and contract closure
+
+No business implementation starts until this package is reviewed and closed.
+
+1. Reconcile the eight-stage roadmap with the older nine-phase implementation plan; the eight-stage roadmap is the execution authority.
+2. Define module contracts and dependency enforcement, including the audit write path.
+3. Close the identity-to-customer mapping lifecycle and ownership-resolution rules.
+4. Close fulfillment address semantics, including when an address is required and which immutable snapshot is retained.
+5. Approve standardized inventory-adjustment and cancellation reason codes.
+6. Define canonical order-request normalization and idempotency hashing/replay behavior.
+7. Define initial-stock registration as an auditable operation.
+8. Define notification scope and failure isolation without introducing external delivery infrastructure.
+9. Map each requirement to module owner, API/use case, migration, tests and acceptance evidence.
+
+**Audit integration direction proposed for implementation:** Audit owns its append-only records and publishes a narrow application recording contract. Business modules that must record a success fact call that contract from their application layer inside the existing transaction. Audit does not depend on business-module internals; producers depend only on the published Audit contract. Update the dependency matrix and ArchUnit rules accordingly before implementing the integration. Do not write audit tables directly from other modules.
+
+**Identity mapping baseline:** external identity is keyed by issuer + subject and resolves to an internal actor/customer association. Customers remains owner of the commercial profile; Identity owns the external-subject mapping and actor resolution. A customer request must fail closed when no valid mapping exists. Resource ownership is always checked in the backend.
+
+**Fulfillment address proposal:** CUSTOMER_COLLECTION does not require a delivery address. DIRECT_DELIVERY requires a complete delivery address by the point the order is accepted for processing; preserve the exact address used by the order/fulfillment as an immutable snapshot. The design must specify whether it is captured at placement or before processing and ensure the chosen point cannot leave an unfulfillable accepted order.
+
+**Idempotency proposal:** normalize the request into a canonical representation before hashing; include all business-significant placement fields (including fulfillment method and any delivery-address snapshot), sort line items by product identifier, and reject duplicate product identifiers rather than silently merging them. Same customer + operation + key + same canonical request replays the original response; same scope/key with a different canonical request returns 409. Concurrent duplicates are protected by a database uniqueness constraint and transaction-safe handling.
+
+**Initial-stock proposal:** create opening balances through an explicit audited adjustment/stock-in operation, never by silently inserting a balance without an actor, timestamp and reason. The approved reason taxonomy must include an opening-balance category.
+
+**Reason-code decision:** use controlled, stable reason codes for inventory adjustments and cancellation; optional notes remain supplemental and do not replace the code. Exact code sets and descriptions must be listed in the Stage 5.0 decision record before those operations are implemented.
+
+### 5.1 — Customers
+
+- Individual and legal-entity profiles with required fields and local CPF/CNPJ check-digit validation.
+- Normalize tax identifiers and enforce uniqueness across active and inactive records at the database boundary.
+- Define profile lifecycle and customer eligibility for ordering.
+- Publish stable customer query/eligibility contracts.
+- Preserve customer commercial-name and tax-identifier snapshots in orders.
+- Add domain, validation, persistence, API and authorization tests.
+
+### 5.2 — Catalog
+
+- Product identity, unique SKU, description, active/inactive lifecycle.
+- Explicit BRL price using decimal types and NUMERIC(19,2); no floating point.
+- Only active products are eligible for new orders.
+- Publish product eligibility and current-price query contracts.
+- Order lines preserve immutable description, SKU, unit-price and currency snapshots.
+- Add domain, uniqueness, persistence, API and snapshot tests.
+
+### 5.3 — Inventory
+
+- One logical warehouse; track on-hand, reserved and available quantities.
+- Enforce on-hand >= 0, reserved >= 0, reserved <= on-hand, available = on-hand - reserved.
+- Audited manual adjustments require authorized INVENTORY_OPERATOR or ADMINISTRATOR, standardized reason and optional note.
+- Adjustments record previous quantity, delta, resulting quantity, actor and timestamp; they never mutate reserved directly or reduce on-hand below reserved.
+- Implement reservation, consumption and release contracts with only RESERVED -> CONSUMED or RESERVED -> RELEASED transitions.
+- Use deterministic product-ID lock ordering and PostgreSQL row locking/conditional updates.
+- Add Testcontainers tests for invariants, insufficient stock, adjustment below reserved, and concurrent contention.
+
+### 5.4 — Orders
+
+- Authenticated, mapped customer places one or more product lines with positive integer quantities.
+- Validate customer eligibility, active product and current price.
+- Persist CONFIRMED order and immutable customer/product/price snapshots; do not persist PENDING or REJECTED orders.
+- Reserve all requested stock atomically; failure leaves no order, reservation, success audit or successful idempotency result.
+- Persist scoped idempotency key, canonical request hash and replay representation.
+- Publish customer-scoped order queries and enforce owner/operator authorization.
+- Add rollback, multi-item atomicity, idempotency replay/conflict and concurrent duplicate tests.
+
+### 5.5 — Order lifecycle and processing
+
+- Enforce only CONFIRMED -> PROCESSING, CONFIRMED -> CANCELLED and PROCESSING -> COMPLETED.
+- Cancellation is allowed only from CONFIRMED, by owner or authorized operator, with standardized category and optional note; cancellation and reservation release are atomic.
+- Fulfillment methods are CUSTOMER_COLLECTION and DIRECT_DELIVERY.
+- Picking, packing and preparation remain PROCESSING; COMPLETED means actual collection or delivery.
+- Completion records method, timestamp, responsible actor and optional proof reference.
+- Completion and reservation consumption are atomic; partial fulfillment and returns remain excluded.
+- Add transition, authorization, race and failure rollback tests.
+
+### 5.6 — Audit, security and integration closure
+
+- Persist append-only audit facts for material business operations and security-relevant administrative actions.
+- Verify audit writes share the relevant transaction for required success facts.
+- Enforce role permissions and resource ownership server-side.
+- Verify customer isolation, inventory operator permissions, fulfillment operator permissions and administrator restrictions.
+- Ensure safe logs exclude CPF/CNPJ, tokens, credentials and secrets.
+- Ensure notification failures cannot change committed commercial state; external delivery remains deferred.
+- Enforce the approved cross-module dependency matrix with ArchUnit positive and negative tests.
+
+### 5.7 — Stage acceptance and closure
+
+- Run the complete backend verification on JDK 25.
+- Run the complete Flyway chain against clean PostgreSQL 19 Testcontainers.
+- Execute deterministic transaction/concurrency scenarios.
+- Validate API success/error contracts, authorization, ownership and audit evidence.
+- Review migrations, module contracts, dependency rules, logs and documentation.
+- Update acceptance matrix with evidence-based statuses, Stage 5 report and execution log.
+- Publish the implementation and documentation to `main`; user synchronizes Ubuntu and confirms clean, matching HEAD/origin before Stage 05 is closed.
+
+## 5. Critical acceptance scenarios
+
+| Scenario | Required result | Evidence |
+|---|---|---|
+| Duplicate normalized CPF/CNPJ across active/inactive customers | Database rejects duplicate | PostgreSQL uniqueness test |
+| Inactive product in new order | Rejected; no side effects | Application/API integration test |
+| Two customers compete for final units | No overselling | Coordinated concurrent PostgreSQL test |
+| Multi-item order has one insufficient item | Entire placement rolls back | Testcontainers rollback test |
+| Adjustment would reduce on-hand below reserved | Rejected; balance unchanged | Domain + PostgreSQL test |
+| Same idempotency key and canonical request | Original result replayed | API + persistence test |
+| Same key with different canonical request | HTTP 409; no second effect | API integration test |
+| Concurrent same-key requests | One order and one reservation set | Unique constraint + race test |
+| Customer requests another customer's order | Not visible / denied | Security integration test |
+| Cancellation races with processing | Exactly one valid transition; stock consistent | Coordinated race test |
+| Completion races with another transition | Stock consumed at most once | Conditional-update test |
+| Audit persistence fails during required success operation | Commercial operation rolls back | Fault-injection integration test |
+| Notification delivery fails after commit | Commercial result remains committed | Failure-isolation test |
+| Direct delivery lacks required address | Cannot proceed to accepted/fulfillable state | Domain/application test |
+| Collection fulfillment has no address | Allowed | Domain/application test |
+| Completion before actual collection/delivery | Rejected | Processing transition test |
+
+## 6. Explicit exclusions
+
+- Angular workspace, browser OIDC login, UI screens and frontend workflows (Stage 06).
+- Payment integration or manual payment registration.
+- Freight, discounts, tax engine, fiscal documents and external CPF/CNPJ registry checks.
+- Multiple warehouses, partial fulfillment, returns/restoration and automatic reservation expiry.
+- Redis, RabbitMQ, distributed services and transactional outbox absent a new accepted requirement/ADR.
+- External email/SMS provider selection and delivery integration.
+- Production OIDC provider, production TLS, secret rotation, retention/anonymization policy and cloud deployment.
+- Broad CI/security scanning/production-readiness work assigned to later roadmap stages.
+
+## 7. Authoritative sources
+
+- [Business requirements](../requirements/business-requirements.md)
+- [Business rules](../requirements/business-rules.md)
+- [Functional requirements](../requirements/functional-requirements.md)
+- [Domain model](../architecture/domain-model.md)
+- [Module boundaries](../architecture/module-boundaries.md)
+- [Persistence and transactions](../architecture/persistence-and-transactions.md)
+- [API contracts](../architecture/api-contracts.md)
+- [Security architecture](../architecture/security-architecture.md)
+- [API conventions](../api/conventions.md)
+- ADRs 0001–0011
+- [Acceptance matrix](acceptance-matrix.md)
+
+## 8. Governance and completion rule
+
+Stage 5.0 must close design decisions and record any required ADR before implementation of the affected behavior. A proposal in this plan is not silently treated as an already accepted business rule until its decision is recorded. Any change to accepted commercial rules requires explicit approval and updates to the source requirements, ADRs, tests and acceptance matrix.
+
+Stage 05 remains **Planning approved / implementation not started** until the user authorizes the first implementation slice after Stage 5.0 design closure. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
