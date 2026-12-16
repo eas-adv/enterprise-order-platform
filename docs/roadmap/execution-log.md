@@ -114,7 +114,7 @@ This log records actual repository changes and validation evidence for the eight
 | 02 | Development infrastructure | Completed — local runtime validated |
 | 03 | Backend architecture and module structure | Completed — ArchUnit tests passed; local checkout clean |
 | 04 | Persistence and security | Completed — implementation commit `69ca64b` published; local checkout clean and synchronized |
-| 05 | MVP domain and business capabilities | Stage 5.0 design closed; Stage 5.1 Customers and Stage 5.2 Catalog implemented and locally verified; Stage 5.3 Inventory not started |
+| 05 | MVP domain and business capabilities | Stage 5.0 design closed; Stage 5.1 Customers and Stage 5.2 Catalog implemented and locally verified; Stage 5.3 Inventory design approved and implementation authorized |
 | 06 | Angular frontend | Not started |
 | 07 | Tests, integration and quality | Not started |
 | 08 | Automation and production-readiness preparation | Not started |
