@@ -96,6 +96,7 @@ class CustomerApplicationIntegrationTest {
   assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",Integer.class,c.id()));
  }
  @Test void auditFailureRollsBackCustomerProvisioningAndIdentityLink() {
+  int auditBefore=jdbc.queryForObject("SELECT COUNT(*) FROM audit.audit_record",Integer.class);
   rejectAuditInserts();
   try {
    assertThrows(RuntimeException.class,
@@ -104,8 +105,8 @@ class CustomerApplicationIntegrationTest {
     "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='96385274128'",Integer.class));
    assertEquals(0,jdbc.queryForObject(
     "SELECT COUNT(*) FROM identity.customer_identity_link WHERE subject='customer-audit-failure'",Integer.class));
-   assertEquals(0,jdbc.queryForObject(
-    "SELECT COUNT(*) FROM audit.audit_record WHERE action='CUSTOMER_PROVISIONED'",Integer.class));
+   assertEquals(auditBefore,jdbc.queryForObject(
+    "SELECT COUNT(*) FROM audit.audit_record",Integer.class));
   } finally { removeAuditFailure(); }
  }
  @Test void auditFailureRollsBackCustomerProfileAndLifecycleChanges() {
