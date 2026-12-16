@@ -3,6 +3,8 @@ package com.easadv.enterpriseorderplatform.orders.api;
 import com.easadv.enterpriseorderplatform.orders.application.OrderIdempotencyConflictException;
 import com.easadv.enterpriseorderplatform.orders.application.OrderNotFoundException;
 import com.easadv.enterpriseorderplatform.orders.application.OrderPlacementException;
+import com.easadv.enterpriseorderplatform.orders.application.OrderLifecycleConflictException;
+import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservationReleaseException;
 import com.easadv.enterpriseorderplatform.orders.application.OrderAccessDeniedException;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryConflictException;
 import com.easadv.enterpriseorderplatform.customers.application.contract.OrderCustomerUnavailableException;
@@ -28,6 +30,11 @@ public class OrderExceptionHandler {
     @ExceptionHandler(OrderIdempotencyConflictException.class)
     ResponseEntity<ProblemDetail> conflict(OrderIdempotencyConflictException exception) {
         return problem(HttpStatus.CONFLICT, "idempotency-conflict", exception.getMessage());
+    }
+    @ExceptionHandler({OrderLifecycleConflictException.class, OrderInventoryReservationReleaseException.class})
+    ResponseEntity<ProblemDetail> lifecycleConflict(RuntimeException exception) {
+        return problem(HttpStatus.CONFLICT, "order-lifecycle-conflict",
+                "Order cannot be cancelled in its current state or its reservation cannot be released");
     }
     @ExceptionHandler(OrderInventoryConflictException.class)
     ResponseEntity<ProblemDetail> inventory(OrderInventoryConflictException exception) {
