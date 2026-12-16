@@ -327,6 +327,25 @@ class OrdersInventoryContractIntegrationTest {
     }
 
     @Test
+    void completionEvidenceCanBeReadByOwningCustomerAndHidesOtherCustomers() {
+        inventory.openBalance(PRODUCT_ID, 5, "completion evidence ownership opening balance");
+        orders.place(ISSUER, SUBJECT, "processing-completion-read-key", collection(1));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        processing.start(orderId, ISSUER, "fulfillment-operator-read");
+        processing.complete(orderId, ISSUER, "fulfillment-operator-read", "proof://collection/456");
+
+        var evidence = processing.getCompletion(orderId, ISSUER, SUBJECT, true);
+        assertEquals("CUSTOMER_COLLECTION", evidence.fulfillmentMethod());
+        assertEquals("proof://collection/456", evidence.proofReference());
+        assertNotNull(evidence.completedAt());
+
+        UUID anotherCustomer = UUID.fromString("10000000-0000-0000-0000-000000000099");
+        when(identities.findCustomerId(ISSUER, "another-customer")).thenReturn(Optional.of(anotherCustomer));
+        assertThrows(com.easadv.enterpriseorderplatform.orders.application.contract.OrderCompletionOwnershipException.class,
+                () -> processing.getCompletion(orderId, ISSUER, "another-customer", true));
+    }
+
+    @Test
     void completionAuditFailureRollsBackOrderStockAndCompletionRecord() {
         inventory.openBalance(PRODUCT_ID, 5, "completion rollback opening balance");
         orders.place(ISSUER, SUBJECT, "processing-complete-audit-failure-key", collection(2));
