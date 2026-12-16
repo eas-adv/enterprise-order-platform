@@ -178,6 +178,45 @@ class ProductApplicationIntegrationTest {
         }
     }
 
+
+    @Test
+    void auditFailureRollsBackProductUpdateAndStatusChange() {
+        var product = service.create("sku-audit-update", "Original description",
+                new BigDecimal("10.00"), admin());
+        jdbc.execute("""
+                CREATE OR REPLACE FUNCTION audit.reject_catalog_changes() RETURNS trigger
+                LANGUAGE plpgsql AS $func$
+                BEGIN
+                    RAISE EXCEPTION 'simulated catalog audit failure';
+                END;
+                $func$
+                """);
+        jdbc.execute("""
+                CREATE TRIGGER trg_test_reject_catalog_changes
+                BEFORE INSERT ON audit.audit_record
+                FOR EACH ROW EXECUTE FUNCTION audit.reject_catalog_changes()
+                """);
+        try {
+            assertThrows(RuntimeException.class,
+                    () -> service.update(product.id(), "sku-audit-updated", "Changed description",
+                            new BigDecimal("22.00"), admin()));
+            var unchanged = service.getById(product.id());
+            assertEquals("SKU-AUDIT-UPDATE", unchanged.sku());
+            assertEquals("Original description", unchanged.description());
+            assertEquals(new BigDecimal("10.00"), unchanged.price());
+
+            assertThrows(RuntimeException.class,
+                    () -> service.changeStatus(product.id(), ProductStatus.INACTIVE, admin()));
+            assertEquals(ProductStatus.ACTIVE, service.getById(product.id()).status());
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",
+                    Integer.class, product.id()));
+        } finally {
+            jdbc.execute("DROP TRIGGER IF EXISTS trg_test_reject_catalog_changes ON audit.audit_record");
+            jdbc.execute("DROP FUNCTION IF EXISTS audit.reject_catalog_changes()");
+        }
+    }
+
     @Test
     void administratorCanCreateProductAndPriceIsSerializedAsDecimalString() throws Exception {
         String body = """
