@@ -29,7 +29,6 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.math.BigDecimal;
-import java.net.URI;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -85,7 +84,7 @@ class OrdersInventoryContractIntegrationTest {
 
         Jwt jwt = Jwt.withTokenValue("integration-test-token")
                 .header("alg", "none")
-                .issuer(URI.create(ISSUER))
+                .issuer(ISSUER)
                 .subject(SUBJECT)
                 .build();
         SecurityContextHolder.getContext().setAuthentication(
