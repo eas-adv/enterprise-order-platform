@@ -19,7 +19,7 @@ Technical reference — CNPJ alphanumeric: [Receita Federal overview](https://ww
 2. SKU is required, trimmed, uppercased with Locale.ROOT, 1–64 characters, and unique across active and inactive products. SKU may be changed only if the normalized value remains unique.
 3. Description is required, trimmed, non-blank and at most 1,000 characters.
 4. Product status is ACTIVE or INACTIVE. New products start ACTIVE; only ACTIVE products are eligible for new orders. Administrators may activate/deactivate products. Activation does not create stock or imply availability.
-5. Price is nonnegative and represented with BigDecimal; PostgreSQL stores NUMERIC(19,2). Values with more than two fractional digits are rejected, never silently rounded. The initial currency is BRL and explicitly represented.
+5. Price is the final commercial price including applicable taxes; freight and discounts are excluded. It is nonnegative and represented with BigDecimal; PostgreSQL stores NUMERIC(19,2). Values with more than two fractional digits are rejected, never silently rounded. The initial currency is BRL and explicitly represented.
 6. API money values are decimal strings with a separate currency field; never use floating-point JSON numbers.
 7. Price and product description/SKU changes never mutate historical order-line snapshots.
 8. Catalog owns product identity and commercial data; Inventory alone owns stock and Orders owns order-line snapshots. Catalog publishes an application contract for eligible product/current-price lookup.
