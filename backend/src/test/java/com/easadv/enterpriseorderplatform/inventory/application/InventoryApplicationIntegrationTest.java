@@ -309,4 +309,309 @@ class InventoryApplicationIntegrationTest {
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("inventory-product-not-found"));
     }
+
+
+    @Test
+    void concurrentOpeningAttemptsCreateExactlyOneOpeningMovement() throws Exception {
+        UUID productId = product();
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Callable<Boolean> open = () -> {
+                start.await();
+                try {
+                    inventory.openBalance(productId, 5, "Concurrent opening");
+                    return true;
+                } catch (IllegalStateException expected) {
+                    return false;
+                }
+            };
+            Future<Boolean> first = pool.submit(open);
+            Future<Boolean> second = pool.submit(open);
+            start.countDown();
+            int successes = (first.get(20, TimeUnit.SECONDS) ? 1 : 0)
+                    + (second.get(20, TimeUnit.SECONDS) ? 1 : 0);
+            assertEquals(1, successes);
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM inventory.stock_adjustment
+                    WHERE product_id=? AND reason_code='OPENING_BALANCE'
+                    """, Integer.class, productId));
+            assertEquals(1, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM audit.audit_record
+                    WHERE aggregate_id=? AND action='STOCK_OPENING_BALANCE_CREATED'
+                    """, Integer.class, productId));
+            assertTrue(inventory.getAvailability(productId).onHand() == 5);
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void adjustmentRacingReservationPreservesBalanceInvariants() throws Exception {
+        UUID productId = product();
+        inventory.openBalance(productId, 10, null);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> adjustment = pool.submit(() -> {
+                start.await();
+                try {
+                    inventory.adjust(new StockAdjustmentCommand(
+                            productId, -6, StockAdjustmentReason.DAMAGE, "Concurrent damage"));
+                    return true;
+                } catch (InsufficientAvailableStockException expected) {
+                    return false;
+                }
+            });
+            Future<Boolean> reservation = pool.submit(() -> {
+                start.await();
+                try {
+                    inventory.reserveForOrder(UUID.randomUUID(),
+                            List.of(new StockReservationLine(productId, 7)));
+                    return true;
+                } catch (InsufficientAvailableStockException expected) {
+                    return false;
+                }
+            });
+            start.countDown();
+            boolean adjustmentWon = adjustment.get(20, TimeUnit.SECONDS);
+            boolean reservationWon = reservation.get(20, TimeUnit.SECONDS);
+            assertNotEquals(adjustmentWon, reservationWon);
+            StockBalanceSnapshot balance = inventory.getAvailability(productId);
+            if (adjustmentWon) {
+                assertEquals(new StockBalanceSnapshot(productId, 4, 0, 4), balance);
+            } else {
+                assertEquals(new StockBalanceSnapshot(productId, 10, 7, 3), balance);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void consumeRacingReleaseAllowsExactlyOneTerminalTransition() throws Exception {
+        UUID productId = product();
+        inventory.openBalance(productId, 10, null);
+        UUID orderId = UUID.randomUUID();
+        inventory.reserveForOrder(orderId, List.of(new StockReservationLine(productId, 7)));
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<Boolean> consume = pool.submit(() -> {
+                start.await();
+                try {
+                    inventory.consumeOrderReservations(orderId);
+                    return true;
+                } catch (IllegalStateException expected) {
+                    return false;
+                }
+            });
+            Future<Boolean> release = pool.submit(() -> {
+                start.await();
+                try {
+                    inventory.releaseOrderReservations(orderId);
+                    return true;
+                } catch (IllegalStateException expected) {
+                    return false;
+                }
+            });
+            start.countDown();
+            boolean consumed = consume.get(20, TimeUnit.SECONDS);
+            boolean released = release.get(20, TimeUnit.SECONDS);
+            assertNotEquals(consumed, released);
+            String status = jdbc.queryForObject(
+                    "SELECT status FROM inventory.stock_reservation WHERE order_id=?",
+                    String.class, orderId);
+            assertEquals(consumed ? "CONSUMED" : "RELEASED", status);
+            assertEquals(consumed
+                    ? new StockBalanceSnapshot(productId, 3, 0, 3)
+                    : new StockBalanceSnapshot(productId, 10, 0, 10),
+                    inventory.getAvailability(productId));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void concurrentMultiProductReservationsUseDeterministicLockOrder() throws Exception {
+        UUID firstProduct = product();
+        UUID secondProduct = product();
+        inventory.openBalance(firstProduct, 10, null);
+        inventory.openBalance(secondProduct, 10, null);
+        CountDownLatch start = new CountDownLatch(1);
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        try {
+            Future<?> forward = pool.submit(() -> {
+                start.await();
+                inventory.reserveForOrder(UUID.randomUUID(), List.of(
+                        new StockReservationLine(firstProduct, 4),
+                        new StockReservationLine(secondProduct, 4)));
+                return null;
+            });
+            Future<?> reverse = pool.submit(() -> {
+                start.await();
+                inventory.reserveForOrder(UUID.randomUUID(), List.of(
+                        new StockReservationLine(secondProduct, 4),
+                        new StockReservationLine(firstProduct, 4)));
+                return null;
+            });
+            start.countDown();
+            forward.get(20, TimeUnit.SECONDS);
+            reverse.get(20, TimeUnit.SECONDS);
+            assertEquals(new StockBalanceSnapshot(firstProduct, 10, 8, 2),
+                    inventory.getAvailability(firstProduct));
+            assertEquals(new StockBalanceSnapshot(secondProduct, 10, 8, 2),
+                    inventory.getAvailability(secondProduct));
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    @Test
+    void auditFailureRollsBackOpeningMovementAndBalance() {
+        UUID productId = product();
+        installInventoryAuditFailure("STOCK_OPENING_BALANCE_CREATED");
+        try {
+            assertThrows(RuntimeException.class, () -> inventory.openBalance(productId, 12, null));
+            assertEquals(new StockBalanceSnapshot(productId, 0, 0, 0), inventory.getAvailability(productId));
+            assertEquals(0, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM inventory.stock_adjustment WHERE product_id=?
+                    """, Integer.class, productId));
+            assertEquals(0, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM audit.audit_record
+                    WHERE aggregate_id=? AND action='STOCK_OPENING_BALANCE_CREATED'
+                    """, Integer.class, productId));
+        } finally {
+            removeInventoryAuditFailure();
+        }
+    }
+
+    @Test
+    void auditFailureRollsBackReservationAndEveryReservedQuantity() {
+        UUID productId = product();
+        inventory.openBalance(productId, 10, null);
+        UUID orderId = UUID.randomUUID();
+        installInventoryAuditFailure("STOCK_RESERVED");
+        try {
+            assertThrows(RuntimeException.class, () -> inventory.reserveForOrder(orderId,
+                    List.of(new StockReservationLine(productId, 4))));
+            assertEquals(new StockBalanceSnapshot(productId, 10, 0, 10), inventory.getAvailability(productId));
+            assertEquals(0, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM inventory.stock_reservation WHERE order_id=?
+                    """, Integer.class, orderId));
+            assertEquals(0, jdbc.queryForObject("""
+                    SELECT COUNT(*) FROM audit.audit_record
+                    WHERE action='STOCK_RESERVED' AND details LIKE ?
+                    """, Integer.class, "%orderId=" + orderId + "%"));
+        } finally {
+            removeInventoryAuditFailure();
+        }
+    }
+
+    @Test
+    void auditFailureRollsBackConsumptionAndKeepsReservationReserved() {
+        UUID productId = product();
+        inventory.openBalance(productId, 10, null);
+        UUID orderId = UUID.randomUUID();
+        inventory.reserveForOrder(orderId, List.of(new StockReservationLine(productId, 4)));
+        installInventoryAuditFailure("STOCK_RESERVATION_CONSUMED");
+        try {
+            assertThrows(RuntimeException.class, () -> inventory.consumeOrderReservations(orderId));
+            assertEquals(new StockBalanceSnapshot(productId, 10, 4, 6), inventory.getAvailability(productId));
+            assertEquals("RESERVED", jdbc.queryForObject(
+                    "SELECT status FROM inventory.stock_reservation WHERE order_id=?",
+                    String.class, orderId));
+        } finally {
+            removeInventoryAuditFailure();
+        }
+    }
+
+    @Test
+    void auditFailureRollsBackReleaseAndKeepsReservationReserved() {
+        UUID productId = product();
+        inventory.openBalance(productId, 10, null);
+        UUID orderId = UUID.randomUUID();
+        inventory.reserveForOrder(orderId, List.of(new StockReservationLine(productId, 4)));
+        installInventoryAuditFailure("STOCK_RESERVATION_RELEASED");
+        try {
+            assertThrows(RuntimeException.class, () -> inventory.releaseOrderReservations(orderId));
+            assertEquals(new StockBalanceSnapshot(productId, 10, 4, 6), inventory.getAvailability(productId));
+            assertEquals("RESERVED", jdbc.queryForObject(
+                    "SELECT status FROM inventory.stock_reservation WHERE order_id=?",
+                    String.class, orderId));
+        } finally {
+            removeInventoryAuditFailure();
+        }
+    }
+
+    @Test
+    void inventoryApiRejectsInvalidAdjustmentSignsAndZeroWithProblemDetails() throws Exception {
+        UUID productId = product();
+        inventory.openBalance(productId, 10, null);
+        var operator = jwt().jwt(token -> token.claim("iss", ISSUER).subject("operator-validation"))
+                .authorities(new SimpleGrantedAuthority("ROLE_INVENTORY_OPERATOR"));
+
+        for (String body : List.of(
+                "{\"delta\":0,\"reasonCode\":\"COUNT_CORRECTION\"}",
+                "{\"delta\":2,\"reasonCode\":\"DAMAGE\"}",
+                "{\"delta\":-2,\"reasonCode\":\"RECEIPT\"}",
+                "{\"delta\":1,\"reasonCode\":\"OPENING_BALANCE\"}",
+                "{\"delta\":1,\"reasonCode\":\"NOT_A_REASON\"}")) {
+            mockMvc.perform(post("/api/inventory/products/{id}/adjustments", productId)
+                            .with(operator)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("invalid-inventory-request"))
+                    .andExpect(jsonPath("$.status").value(400));
+        }
+
+        mockMvc.perform(post("/api/inventory/products/{id}/opening-balance", productId)
+                        .with(operator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"quantity\":0}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid-inventory-request"));
+        assertEquals(new StockBalanceSnapshot(productId, 10, 0, 10), inventory.getAvailability(productId));
+    }
+
+    @Test
+    void stockAdjustmentHistoryIsAppendOnlyAtDatabaseLevel() {
+        UUID productId = product();
+        inventory.openBalance(productId, 5, null);
+        assertThrows(RuntimeException.class, () -> jdbc.update("""
+                UPDATE inventory.stock_adjustment SET note='tampered' WHERE product_id=?
+                """, productId));
+        assertThrows(RuntimeException.class, () -> jdbc.update("""
+                DELETE FROM inventory.stock_adjustment WHERE product_id=?
+                """, productId));
+        assertEquals(1, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM inventory.stock_adjustment WHERE product_id=?
+                """, Integer.class, productId));
+    }
+
+    private void installInventoryAuditFailure(String action) {
+        jdbc.execute("""
+                CREATE OR REPLACE FUNCTION audit.reject_inventory_operation() RETURNS trigger
+                LANGUAGE plpgsql AS $func$
+                BEGIN
+                    IF NEW.action = '%s' THEN
+                        RAISE EXCEPTION 'simulated inventory audit failure';
+                    END IF;
+                    RETURN NEW;
+                END;
+                $func$
+                """.formatted(action));
+        jdbc.execute("""
+                CREATE TRIGGER trg_test_reject_inventory_operation
+                BEFORE INSERT ON audit.audit_record
+                FOR EACH ROW EXECUTE FUNCTION audit.reject_inventory_operation()
+                """);
+    }
+
+    private void removeInventoryAuditFailure() {
+        jdbc.execute("DROP TRIGGER IF EXISTS trg_test_reject_inventory_operation ON audit.audit_record");
+        jdbc.execute("DROP FUNCTION IF EXISTS audit.reject_inventory_operation()");
+    }
+
 }
