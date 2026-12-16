@@ -34,3 +34,18 @@ Enforce roles and resource ownership server-side. Generate OpenAPI from implemen
 - Idempotency-Key is scoped by resolved customer UUID and CREATE_ORDER. Canonicalization v1 sorts unique product UUID lines, normalizes UUID strings, includes fulfillment/address and excludes server-derived prices. Same hash replays exact original status/body; mismatch is 409.
 - Browser CORS allowlists must include Idempotency-Key in allowed request headers. Keep origins explicit and credentials disabled for the bearer-token API.
 - Orders query scope is derived server-side. A CUSTOMER cannot widen visibility by supplying a customer UUID filter.
+
+
+## Stage 5.5 order cancellation contract
+
+- `POST /api/orders/{orderId}/cancellation` accepts a mandatory approved reason code and an optional trimmed note (maximum 500 characters); it returns 204 on success.
+- `CUSTOMER` may cancel only its own order with `CUSTOMER_REQUEST`; `FULFILLMENT_OPERATOR` may use `CUSTOMER_REQUEST`, `DUPLICATE_ORDER` or `OPERATIONAL_ISSUE`; `ADMINISTRATOR` may use all four approved reasons.
+- Cancellation is valid only from `CONFIRMED`. The server derives actor issuer+subject from the validated JWT. Client-supplied actor/customer identifiers are not accepted.
+- Orders conditionally changes `CONFIRMED -> CANCELLED`, then invokes Inventory's published release contract and records `ORDER_CANCELLED` in the same transaction. Reservation release and both audit facts must commit or roll back with the order.
+- Repeated/competing cancellation returns 409; a customer requesting another customer's order receives 404 under the ownership-hiding policy. Errors use RFC 9457 Problem Details.
+
+## Stage 5.5 processing contracts (approved design)
+
+- `POST /api/processing/orders/{orderId}/start` is restricted to `FULFILLMENT_OPERATOR` and `ADMINISTRATOR`; it conditionally changes `CONFIRMED -> PROCESSING` and records actor/time.
+- `POST /api/processing/orders/{orderId}/completion` records actual collection/delivery, conditionally changes `PROCESSING -> COMPLETED`, consumes the full reservation and persists immutable evidence atomically. Optional proof reference is opaque and limited to 512 characters; file upload is excluded.
+- `GET /api/processing/orders/{orderId}/completion` is owner/operations scoped. No partial fulfillment or intermediate statuses are exposed.
