@@ -47,9 +47,7 @@ The immutable fulfillment method and delivery snapshot are read from Orders; the
 Proposed read endpoint: `GET /api/processing/orders/{orderId}/completion`, available to the owning customer and authorized operations roles.
 
 ## Persistence
-Next global Flyway migration: V6.
-- `orders.order_header`: add processing-start actor/time and cancellation actor/time/reason/note fields, with checks enforcing state/metadata consistency.
-- `processing.fulfillment_completion`: immutable UUID, unique order UUID FK, fulfillment method, completed_at, actor issuer+subject, optional proof reference and created_at.
+Next global Flyway migration: V6 adds processing-start actor/time, cancellation actor/time/reason/note and `updated_at` to `orders.order_header`, with checks enforcing state/metadata consistency. The later completion increment adds the `processing.fulfillment_completion` table in the next global migration (V7), containing immutable UUID, unique order UUID FK, fulfillment method, completed_at, actor issuer+subject, optional proof reference and created_at.
 - Audit remains append-only in its existing schema.
 
 ## Published contracts
@@ -76,3 +74,16 @@ Run complete PostgreSQL 19 Testcontainers suite, security, transaction, concurre
 
 ## Explicit exclusions
 Payments; partial fulfillment; returns; inventory restoration after completion; order reopening; geolocation/tracking; delivery-provider integration; courier applications; proof file uploads; notifications; extra intermediate states; multiple warehouses; automatic reservation expiry; Redis, broker or outbox.
+
+
+## Increment 5.5.1 — cancellation implementation (published; verification pending)
+
+Published directly to `main`:
+- Inventory's `application.contract.OrderInventoryReservationRelease` and adapter delegate to the existing Inventory application service; reservation transition conflicts are translated through a stable contract exception. Audit failures are not translated to business conflicts.
+- Flyway V6 adds processing-start and cancellation metadata plus `updated_at`, with database checks for actor metadata, valid cancellation reason codes and state consistency.
+- Orders persistence performs a conditional `CONFIRMED -> CANCELLED` update and records cancellation actor, UTC timestamp, reason, note and updated_at.
+- `POST /api/orders/{orderId}/cancellation` implements the approved role/reason matrix, customer ownership, 500-character note limit, Inventory release and `ORDER_CANCELLED` audit in one transaction; success returns 204 and conflicts use RFC 9457.
+- Unit tests cover customer-owner cancellation, cross-customer denial and state conflict. PostgreSQL 19 integration tests exercise real Inventory reservation release and rollback of order plus stock when order audit fails.
+- Flyway integration assertions now expect six migrations.
+
+The first increment is not complete until CI and local JDK 25 `./mvnw -B clean verify` pass. Current published implementation/documentation head at the time of this entry: `739f1076aa54b57034f7db195ff2d484b88e22a3`. The implementation has not yet been declared CI-verified or locally verified.
