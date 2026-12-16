@@ -4,6 +4,8 @@ import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProce
 import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingStartNotFoundException;
 import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingCompleteException;
 import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingCompleteNotFoundException;
+import com.easadv.enterpriseorderplatform.orders.application.contract.OrderCompletionOwnershipException;
+import com.easadv.enterpriseorderplatform.processing.application.FulfillmentCompletionNotFoundException;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservationConsumeException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -39,6 +41,16 @@ public class ProcessingExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Order was not found");
         problem.setTitle(HttpStatus.NOT_FOUND.getReasonPhrase());
         problem.setProperty("code", "order-not-found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+    }
+
+    @ExceptionHandler({OrderProcessingCompleteNotFoundException.class,
+            OrderCompletionOwnershipException.class, FulfillmentCompletionNotFoundException.class})
+    ResponseEntity<ProblemDetail> completionEvidenceMissing(RuntimeException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,
+                "Fulfillment completion was not found");
+        problem.setTitle(HttpStatus.NOT_FOUND.getReasonPhrase());
+        problem.setProperty("code", "fulfillment-completion-not-found");
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
     }
 
