@@ -14,21 +14,20 @@ import com.easadv.enterpriseorderplatform.orders.domain.OrderLineSnapshot;
 import com.easadv.enterpriseorderplatform.orders.domain.OrderStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.sql.Timestamp;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.*;
 
 @Service
 public class OrderPlacementService {
     private static final String OPERATION = "CREATE_ORDER";
-    private final JdbcTemplate jdbc;
+    private final OrderStore store;
     private final CustomerIdentityLookup identities;
     private final CustomerOrderDirectory customers;
     private final ProductOrderDirectory products;
@@ -36,10 +35,10 @@ public class OrderPlacementService {
     private final AuditRecorder audit;
     private final ObjectMapper mapper;
 
-    public OrderPlacementService(JdbcTemplate jdbc, CustomerIdentityLookup identities,
+    public OrderPlacementService(OrderStore store, CustomerIdentityLookup identities,
             CustomerOrderDirectory customers, ProductOrderDirectory products,
             OrderInventoryReservation inventory, AuditRecorder audit, ObjectMapper mapper) {
-        this.jdbc = jdbc;
+        this.store = store;
         this.identities = identities;
         this.customers = customers;
         this.products = products;
@@ -49,35 +48,24 @@ public class OrderPlacementService {
     }
 
     @Transactional
-    public String place(String issuer, String subject, String rawKey, PlaceOrderCommand request) {
-        UUID customerId = identities.findCustomerId(issuer, subject)
-                .orElseThrow(OrderAccessDeniedException::new);
+    public String place(String issuer, String subject, String rawKey, PlaceOrderCommand command) {
+        UUID customerId = identities.findCustomerId(issuer, subject).orElseThrow(OrderAccessDeniedException::new);
         String key = normalizeKey(rawKey);
-        NormalizedRequest normalized = normalize(request);
-        byte[] hash = hash(canonicalJson(customerId, normalized));
+        NormalizedRequest normalized = normalize(command);
+        byte[] requestHash = hash(canonicalJson(customerId, normalized));
         UUID orderId = UUID.randomUUID();
         Instant now = Instant.now();
 
-        int claimed = jdbc.update("""
-                INSERT INTO orders.idempotency_record
-                    (id, customer_id, operation, idempotency_key, canonicalization_version,
-                     request_hash, order_id, response_status, response_body, created_at)
-                VALUES (?, ?, ?, ?, 1, ?, ?, NULL, NULL, ?)
-                ON CONFLICT (customer_id, operation, idempotency_key) DO NOTHING
-                """, UUID.randomUUID(), customerId, OPERATION, key, hash, orderId, Timestamp.from(now));
-        if (claimed == 0) {
-            ExistingIdempotency existing = jdbc.queryForObject("""
-                    SELECT request_hash, response_status, response_body
-                    FROM orders.idempotency_record
-                    WHERE customer_id = ? AND operation = ? AND idempotency_key = ?
-                    """, (rs, row) -> new ExistingIdempotency(rs.getBytes("request_hash"),
-                    (Integer) rs.getObject("response_status"), rs.getString("response_body")),
-                    customerId, OPERATION, key);
-            if (!MessageDigest.isEqual(hash, existing.hash())) throw new OrderIdempotencyConflictException();
-            if (existing.status() == null || existing.body() == null) {
+        if (!store.claimIdempotency(customerId, OPERATION, key, requestHash, orderId, now)) {
+            IdempotencyReplay existing = store.findIdempotency(customerId, OPERATION, key)
+                    .orElseThrow(() -> new IllegalStateException("Idempotency conflict winner was not found"));
+            if (!MessageDigest.isEqual(requestHash, existing.requestHash())) {
+                throw new OrderIdempotencyConflictException();
+            }
+            if (existing.responseStatus() == null || existing.responseBody() == null) {
                 throw new IllegalStateException("Committed idempotency record has no response representation");
             }
-            return existing.body();
+            return existing.responseBody();
         }
 
         OrderCustomerSnapshot customer = customers.getOrderEligibleCustomer(customerId);
@@ -96,29 +84,10 @@ public class OrderPlacementService {
             }
         }
 
-        jdbc.update("""
-                INSERT INTO orders.order_header
-                    (id, customer_id, customer_commercial_name, customer_tax_identifier, status,
-                     fulfillment_method, delivery_postal_code, delivery_street, delivery_number,
-                     delivery_district, delivery_city, delivery_state, delivery_country,
-                     delivery_complement, delivery_recipient, currency, total, created_at)
-                VALUES (?, ?, ?, ?, 'CONFIRMED', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'BRL', ?, ?)
-                """, orderId, customer.id(), customer.commercialName(), customer.taxIdentifier(),
-                normalized.fulfillmentMethod().name(), normalized.address().postalCode(),
-                normalized.address().street(), normalized.address().number(), normalized.address().district(),
-                normalized.address().city(), normalized.address().state(), normalized.address().country(),
-                normalized.address().complement(), normalized.address().recipient(), total, Timestamp.from(now));
-
-        int lineNumber = 1;
-        for (OrderLineSnapshot line : snapshots) {
-            jdbc.update("""
-                    INSERT INTO orders.order_line
-                        (order_id, line_number, product_id, sku_snapshot, description_snapshot,
-                         quantity, unit_price, line_total, currency)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """, orderId, lineNumber++, line.productId(), line.sku(), line.description(),
-                    line.quantity(), line.unitPrice(), line.lineTotal(), line.currency());
-        }
+        OrderAddressView address = addressView(normalized.address());
+        store.saveOrder(new OrderHeaderData(orderId, customer.id(), customer.commercialName(),
+                customer.taxIdentifier(), OrderStatus.CONFIRMED, normalized.fulfillmentMethod(),
+                address, "BRL", total, now), snapshots);
 
         inventory.reserveForOrder(orderId, reservationLines);
         audit.record(new AuditEvent(issuer, subject, "ORDER_CREATED", "ORDER", orderId, now,
@@ -126,81 +95,51 @@ public class OrderPlacementService {
                         + ";total=" + total.toPlainString() + ";currency=BRL"));
 
         OrderCreatedView response = new OrderCreatedView(orderId, customer.id(), customer.commercialName(),
-                OrderStatus.CONFIRMED, normalized.fulfillmentMethod(), addressResponse(normalized.address()), total.toPlainString(), "BRL", now,
+                OrderStatus.CONFIRMED, normalized.fulfillmentMethod(), address, total.toPlainString(), "BRL", now,
                 snapshots.stream().map(line -> new OrderLineView(line.productId(), line.sku(),
                         line.description(), line.quantity(), line.unitPrice().toPlainString(),
                         line.lineTotal().toPlainString(), line.currency())).toList());
         String body;
-        try { body = mapper.writeValueAsString(response); }
-        catch (JsonProcessingException exception) { throw new IllegalStateException("Could not serialize order response", exception); }
-        jdbc.update("""
-                UPDATE orders.idempotency_record
-                SET response_status = 201, response_body = ?
-                WHERE customer_id = ? AND operation = ? AND idempotency_key = ?
-                """, body, customerId, OPERATION, key);
+        try {
+            body = mapper.writeValueAsString(response);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Could not serialize order response", exception);
+        }
+        store.completeIdempotency(customerId, OPERATION, key, 201, body);
         return body;
     }
 
     @Transactional(readOnly = true)
     public OrderPageView list(String issuer, String subject, boolean customerRole,
-                                  int page, int size, String sort, String direction) {
+                              int page, int size, String sort, String direction) {
         validatePage(page, size);
-        String sortColumn = switch (sort == null ? "createdAt" : sort) {
-            case "createdAt" -> "created_at";
-            case "total" -> "total";
-            case "status" -> "status";
-            default -> throw new OrderPlacementException("Unsupported order sort field");
-        };
-        if (direction == null || !(direction.equalsIgnoreCase("asc") || direction.equalsIgnoreCase("desc"))) throw new OrderPlacementException("Unsupported order sort direction");
-        String sortDirection = "asc".equalsIgnoreCase(direction) ? "ASC" : "DESC";
+        String normalizedSort = sort == null ? "createdAt" : sort;
+        if (!Set.of("createdAt", "total", "status").contains(normalizedSort)) {
+            throw new OrderPlacementException("Unsupported order sort field");
+        }
+        String normalizedDirection = direction == null ? "" : direction.toLowerCase(Locale.ROOT);
+        if (!Set.of("asc", "desc").contains(normalizedDirection)) {
+            throw new OrderPlacementException("Unsupported order sort direction");
+        }
         UUID customerId = customerRole ? resolveCustomer(issuer, subject) : null;
-        String where = customerId == null ? "" : " WHERE customer_id = ?";
-        Long count = customerId == null
-                ? jdbc.queryForObject("SELECT COUNT(*) FROM orders.order_header", Long.class)
-                : jdbc.queryForObject("SELECT COUNT(*) FROM orders.order_header WHERE customer_id = ?", Long.class, customerId);
-        List<OrderSummaryView> rows = customerId == null
-                ? jdbc.query("SELECT id,status,fulfillment_method,total,currency,created_at FROM orders.order_header ORDER BY "
-                    + sortColumn + " " + sortDirection + " LIMIT ? OFFSET ?", (rs, n) ->
-                    new OrderSummaryView(rs.getObject("id", UUID.class), OrderStatus.valueOf(rs.getString("status")),
-                    FulfillmentMethod.valueOf(rs.getString("fulfillment_method")), rs.getBigDecimal("total").toPlainString(),
-                    rs.getString("currency"), rs.getTimestamp("created_at").toInstant()), size, (long) page * size)
-                : jdbc.query("SELECT id,status,fulfillment_method,total,currency,created_at FROM orders.order_header"
-                    + where + " ORDER BY " + sortColumn + " " + sortDirection + " LIMIT ? OFFSET ?", (rs, n) ->
-                    new OrderSummaryView(rs.getObject("id", UUID.class), OrderStatus.valueOf(rs.getString("status")),
-                    FulfillmentMethod.valueOf(rs.getString("fulfillment_method")), rs.getBigDecimal("total").toPlainString(),
-                    rs.getString("currency"), rs.getTimestamp("created_at").toInstant()), customerId, size, (long) page * size);
-        int pages = (int) Math.ceil(count / (double) size);
-        return new OrderPageView(rows, page, size, count, pages);
+        OrderPageData data = store.findPage(new OrderQuery(customerId, page, size,
+                normalizedSort, normalizedDirection));
+        return new OrderPageView(data.content().stream().map(item -> new OrderSummaryView(
+                item.id(), item.status(), item.fulfillmentMethod(), item.total(), item.currency(),
+                item.createdAt())).toList(), page, size, data.totalElements(), data.totalPages());
     }
 
     @Transactional(readOnly = true)
     public OrderDetailView get(String issuer, String subject, boolean customerRole, UUID orderId) {
         UUID customerId = customerRole ? resolveCustomer(issuer, subject) : null;
-        List<OrderHeader> found = jdbc.query("""
-                SELECT id, customer_id, customer_commercial_name, status, fulfillment_method,
-                       delivery_postal_code, delivery_street, delivery_number, delivery_district,
-                       delivery_city, delivery_state, delivery_country, delivery_complement, delivery_recipient,
-                       total, currency, created_at
-                FROM orders.order_header WHERE id = ?
-                """, (rs, n) -> new OrderHeader(rs.getObject("id", UUID.class),
-                rs.getObject("customer_id", UUID.class), rs.getString("customer_commercial_name"),
-                OrderStatus.valueOf(rs.getString("status")), FulfillmentMethod.valueOf(rs.getString("fulfillment_method")),
-                rs.getString("delivery_postal_code") == null ? null : new OrderAddressView(rs.getString("delivery_postal_code"), rs.getString("delivery_street"), rs.getString("delivery_number"), rs.getString("delivery_district"), rs.getString("delivery_city"), rs.getString("delivery_state"), rs.getString("delivery_country"), rs.getString("delivery_complement"), rs.getString("delivery_recipient")),
-                rs.getBigDecimal("total").toPlainString(), rs.getString("currency"),
-                rs.getTimestamp("created_at").toInstant()), orderId);
-        if (found.isEmpty() || (customerId != null && !customerId.equals(found.getFirst().customerId()))) {
+        OrderDetailData data = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
+        OrderHeaderData header = data.header();
+        if (customerId != null && !customerId.equals(header.customerId())) {
             throw new OrderNotFoundException();
         }
-        OrderHeader header = found.getFirst();
-        List<OrderLineView> lines = jdbc.query("""
-                SELECT product_id, sku_snapshot, description_snapshot, quantity, unit_price, line_total, currency
-                FROM orders.order_line WHERE order_id = ? ORDER BY line_number
-                """, (rs, n) -> new OrderLineView(rs.getObject("product_id", UUID.class),
-                rs.getString("sku_snapshot"), rs.getString("description_snapshot"), rs.getLong("quantity"),
-                rs.getBigDecimal("unit_price").toPlainString(), rs.getBigDecimal("line_total").toPlainString(),
-                rs.getString("currency")), orderId);
-        return new OrderDetailView(header.id(), header.customerId(), header.customerName(), header.status(),
-                header.fulfillment(), header.address(), header.total(), header.currency(), header.createdAt(), lines);
+        return new OrderDetailView(header.id(), header.customerId(), header.customerCommercialName(),
+                header.status(), header.fulfillmentMethod(), header.deliveryAddress(),
+                header.total().toPlainString(), header.currency(), header.createdAt(), data.lines());
     }
 
     private UUID resolveCustomer(String issuer, String subject) {
@@ -262,25 +201,35 @@ public class OrderPlacementService {
         address.put("complement", request.address().complement());
         address.put("recipient", request.address().recipient());
         root.put("deliveryAddress", request.fulfillmentMethod() == FulfillmentMethod.DIRECT_DELIVERY ? address : null);
-        try { return mapper.writeValueAsString(root); }
-        catch (JsonProcessingException exception) { throw new IllegalStateException("Could not canonicalize request", exception); }
+        try {
+            return mapper.writeValueAsString(root);
+        } catch (JsonProcessingException exception) {
+            throw new IllegalStateException("Could not canonicalize request", exception);
+        }
     }
 
     private byte[] hash(String canonical) {
-        try { return MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
-        catch (NoSuchAlgorithmException exception) { throw new IllegalStateException("SHA-256 is unavailable", exception); }
+        try {
+            return MessageDigest.getInstance("SHA-256").digest(canonical.getBytes(StandardCharsets.UTF_8));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
     }
 
     private String normalizeKey(String raw) {
         if (raw == null) throw new OrderPlacementException("Idempotency-Key is required");
         String key = raw.trim();
-        if (!key.matches("[\\x21-\\x7E]{1,128}")) throw new OrderPlacementException("Idempotency-Key must contain 1–128 printable ASCII characters");
+        if (!key.matches("[\\x21-\\x7E]{1,128}")) {
+            throw new OrderPlacementException("Idempotency-Key must contain 1–128 printable ASCII characters");
+        }
         return key;
     }
 
-    private OrderAddressView addressResponse(NormalizedAddress address) {
+    private OrderAddressView addressView(NormalizedAddress address) {
         if (address.postalCode() == null) return null;
-        return new OrderAddressView(address.postalCode(), address.street(), address.number(), address.district(), address.city(), address.state(), address.country(), address.complement(), address.recipient());
+        return new OrderAddressView(address.postalCode(), address.street(), address.number(),
+                address.district(), address.city(), address.state(), address.country(),
+                address.complement(), address.recipient());
     }
 
     private String required(String value) {
@@ -294,11 +243,9 @@ public class OrderPlacementService {
 
     private record NormalizedLine(UUID productId, long quantity) {}
     private record NormalizedAddress(String postalCode, String street, String number, String district,
-                                     String city, String state, String country, String complement, String recipient) {
-        static NormalizedAddress empty() { return new NormalizedAddress(null,null,null,null,null,null,null,null,null); }
+            String city, String state, String country, String complement, String recipient) {
+        static NormalizedAddress empty() { return new NormalizedAddress(null, null, null, null, null, null, null, null, null); }
     }
-    private record NormalizedRequest(FulfillmentMethod fulfillmentMethod, List<NormalizedLine> lines, NormalizedAddress address) {}
-    private record ExistingIdempotency(byte[] hash, Integer status, String body) {}
-    private record OrderHeader(UUID id, UUID customerId, String customerName, OrderStatus status,
-                               FulfillmentMethod fulfillment, OrderAddressView address, String total, String currency, Instant createdAt) {}
+    private record NormalizedRequest(FulfillmentMethod fulfillmentMethod, List<NormalizedLine> lines,
+                                     NormalizedAddress address) {}
 }
