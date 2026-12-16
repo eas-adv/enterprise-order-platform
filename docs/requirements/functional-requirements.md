@@ -11,11 +11,11 @@ Stable IDs are used by the acceptance matrix.
 - **FR-CUS-06:** Customers owns profile lifecycle; order stores commercial-name and tax-identifier snapshots.
 
 ## Catalog
-- **FR-CAT-01:** Product ID and SKU are unique.
-- **FR-CAT-02:** Only active products are eligible for new orders.
-- **FR-CAT-03:** Product price is final commercial price including applicable taxes.
-- **FR-CAT-04:** Initial currency is BRL and explicitly represented.
-- **FR-CAT-05:** Catalog changes do not alter historical order-line descriptions or prices.
+- **FR-CAT-01:** Product ID is a server-generated UUID; SKU is required, trimmed, uppercased with Locale.ROOT, 1–64 characters, and unique across active and inactive products.
+- **FR-CAT-02:** Only ACTIVE products are eligible for new orders; product status is ACTIVE or INACTIVE, new products start ACTIVE, and physical deletion is not supported.
+- **FR-CAT-03:** Description is required, trimmed and limited to 1,000 characters. Administrators may update SKU, description and current price.
+- **FR-CAT-04:** Product price is a nonnegative BigDecimal persisted as NUMERIC(19,2); more than two fractional digits are rejected, not rounded. Initial currency is BRL and explicitly represented; API serializes money as a decimal string.
+- **FR-CAT-05:** Catalog changes do not alter historical order-line SKU, description, unit-price or currency snapshots. Catalog publishes an application contract for active-product/current-price lookup; it does not own stock.
 
 ## Inventory
 - **FR-INV-01:** Support one logical warehouse.
