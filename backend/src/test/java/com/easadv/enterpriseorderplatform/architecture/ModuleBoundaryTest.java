@@ -60,6 +60,20 @@ class ModuleBoundaryTest {
                             "..identity.api..", "..identity.domain..", "..identity.infrastructure..");
 
     @ArchTest
+    static final ArchRule processing_must_use_only_orders_published_contracts =
+            noClasses().that().resideInAnyPackage("..processing..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.easadv.enterpriseorderplatform.orders.application",
+                            "..orders.api..", "..orders.domain..", "..orders.infrastructure..");
+
+    @ArchTest
+    static final ArchRule processing_must_use_only_inventory_published_contracts =
+            noClasses().that().resideInAnyPackage("..processing..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.easadv.enterpriseorderplatform.inventory.application",
+                            "..inventory.api..", "..inventory.domain..", "..inventory.infrastructure..");
+
+    @ArchTest
     static final ArchRule business_modules_must_be_free_of_cycles =
             slices()
                     .matching("com.easadv.enterpriseorderplatform.(*)..")
