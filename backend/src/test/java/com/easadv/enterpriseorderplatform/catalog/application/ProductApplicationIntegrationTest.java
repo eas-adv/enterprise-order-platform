@@ -89,6 +89,20 @@ class ProductApplicationIntegrationTest {
     }
 
     @Test
+    void activeProductContractReturnsCurrentCommercialSnapshot() {
+        var product = service.create("sku-snapshot", "Snapshot description",
+                new BigDecimal("15.75"), admin());
+
+        ProductSnapshot snapshot = service.getOrderEligibleProduct(product.id());
+
+        assertEquals(product.id(), snapshot.productId());
+        assertEquals("SKU-SNAPSHOT", snapshot.sku());
+        assertEquals("Snapshot description", snapshot.description());
+        assertEquals(new BigDecimal("15.75"), snapshot.unitPrice());
+        assertEquals("BRL", snapshot.currency());
+    }
+
+    @Test
     void statusChangeIsAuditedAndIdempotentForSameStatus() {
         var product = service.create("sku-status", "Status product", new BigDecimal("5.00"), admin());
         service.changeStatus(product.id(), ProductStatus.INACTIVE, admin());
@@ -121,14 +135,14 @@ class ProductApplicationIntegrationTest {
     void auditFailureRollsBackProductCreation() {
         jdbc.execute("""
                 CREATE OR REPLACE FUNCTION audit.reject_catalog_created() RETURNS trigger
-                LANGUAGE plpgsql AS $
+                LANGUAGE plpgsql AS $func$
                 BEGIN
                     IF NEW.action = 'PRODUCT_CREATED' THEN
                         RAISE EXCEPTION 'simulated catalog audit failure';
                     END IF;
                     RETURN NEW;
                 END;
-                $
+                $func$
                 """);
         jdbc.execute("""
                 CREATE TRIGGER trg_test_reject_catalog_created
