@@ -9,6 +9,7 @@ public record Customer(UUID id, CustomerType type, String fullName, String legal
   Objects.requireNonNull(createdAt); Objects.requireNonNull(updatedAt);
   taxIdentifier=CustomerTaxIdentifier.normalizeAndValidate(taxIdentifier,type);
   email=required(email,"Email").toLowerCase(java.util.Locale.ROOT);
+  if(!email.matches("^[^\\\\s@]+@[^\\\\s@]+\\\\.[^\\\\s@]+$")) throw new IllegalArgumentException("Email is invalid");
   phone=required(phone,"Phone");
   if(type==CustomerType.INDIVIDUAL) {
    fullName=required(fullName,"Full name");

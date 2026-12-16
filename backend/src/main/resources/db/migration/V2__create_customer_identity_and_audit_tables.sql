@@ -15,7 +15,6 @@ CREATE TABLE identity.customer_identity_link (
  issuer VARCHAR(512) NOT NULL, subject VARCHAR(255) NOT NULL, customer_id UUID NOT NULL,
  created_at TIMESTAMPTZ NOT NULL,
  CONSTRAINT pk_customer_identity_link PRIMARY KEY (issuer,subject),
- CONSTRAINT uq_customer_identity_link_customer UNIQUE (customer_id),
  CONSTRAINT fk_customer_identity_link_customer FOREIGN KEY (customer_id)
   REFERENCES customers.customer_profile(id)
 );

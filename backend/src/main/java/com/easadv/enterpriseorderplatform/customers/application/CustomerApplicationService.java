@@ -9,7 +9,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.UUID;
 @Service @Transactional
-public class CustomerApplicationService {
+public class CustomerApplicationService implements CustomerDirectory {
  private final CustomerJpaRepository customers; private final CustomerIdentityRegistry identities;
  private final AuditRecorder audit; private final String configuredIssuer;
  public CustomerApplicationService(CustomerJpaRepository customers,CustomerIdentityRegistry identities,
@@ -27,6 +27,15 @@ public class CustomerApplicationService {
   audit.record(new AuditEvent(actor.issuer(),actor.subject(),"CUSTOMER_PROVISIONED","CUSTOMER",
    saved.id(),now,"type="+saved.type()+";status=ACTIVE"));
   return saved;
+ }
+ @Override
+ @Transactional(readOnly=true)
+ public CustomerSnapshot getOrderEligibleCustomer(UUID customerId) {
+  Customer customer=customers.findById(customerId).map(CustomerJpaEntity::toDomain)
+   .orElseThrow(CustomerNotFoundException::new);
+  if(customer.status()!=CustomerStatus.ACTIVE) throw new CustomerNotEligibleException();
+  return new CustomerSnapshot(customer.id(),customer.type().name(),customer.commercialName(),
+   customer.taxIdentifier(),true);
  }
  @Transactional(readOnly=true)
  public Customer getOwnProfile(String issuer,String subject) {

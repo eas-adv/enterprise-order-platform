@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -41,6 +42,15 @@ class CustomerApplicationIntegrationTest {
   service.changeStatus(c.id(),CustomerStatus.INACTIVE,admin());
   assertThrows(DataIntegrityViolationException.class,
    ()->service.provision(profile("529.982.247-25"),"customer-subject-3",admin()));
+ }
+ @Test void inactiveCustomerIsNotExposedByOrderEligibilityContract() {
+  var c=service.provision(profile("39053344705"),"customer-subject-5",admin());
+  service.changeStatus(c.id(),CustomerStatus.INACTIVE,admin());
+  assertThrows(CustomerNotEligibleException.class,()->service.getOrderEligibleCustomer(c.id()));
+ }
+ @Test void auditRecordsCannotBeUpdatedOrDeleted() {
+  var c=service.provision(profile("98765432100"),"customer-subject-6",admin());
+  assertThrows(DataAccessException.class,()->jdbc.update("DELETE FROM audit.audit_record WHERE aggregate_id=?",c.id()));
  }
  @Test void unmappedExternalIdentityFailsClosed() {
   assertThrows(UnmappedCustomerIdentityException.class,
