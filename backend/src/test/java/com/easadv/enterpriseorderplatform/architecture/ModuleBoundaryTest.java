@@ -37,7 +37,8 @@ class ModuleBoundaryTest {
             noClasses()
                     .that().resideInAnyPackage("..inventory..")
                     .should().dependOnClassesThat()
-                    .resideInAnyPackage("..catalog.api..", "..catalog.domain..", "..catalog.infrastructure..");
+                    .resideInAnyPackage("com.easadv.enterpriseorderplatform.catalog.application",
+                            "..catalog.api..", "..catalog.domain..", "..catalog.infrastructure..");
 
     @ArchTest
     static final ArchRule business_modules_must_be_free_of_cycles =
