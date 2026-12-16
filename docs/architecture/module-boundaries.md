@@ -26,7 +26,7 @@ All business modules use the same four-layer package convention under `com.easad
 | `domain` | Aggregates, entities, value objects, domain services, domain events and repository ports | Framework-independent; no Spring or JPA dependencies |
 | `infrastructure` | Persistence adapters, ORM entities, external-system adapters and framework integration | Implements application/domain ports; must remain private to its owner |
 
-The `application.contract` package is created only where a module publishes or consumes a stable application boundary. It is not a place for shared convenience DTOs. Contracts express business intent and use stable application types; they must not expose JPA entities, Spring Data repositories, Hibernate proxies, SQL rows or internal tables.
+Customers consumes Identity only through the published `identity.application.contract` ports `CustomerIdentityLookup` and `CustomerIdentityLinker`; Identity's registry implementation remains private. The `application.contract` package is created only where a module publishes or consumes a stable application boundary. It is not a place for shared convenience DTOs. Contracts express business intent and use stable application types; they must not expose JPA entities, Spring Data repositories, Hibernate proxies, SQL rows or internal tables.
 
 ## Packaging and deployment
 All modules are part of one Maven backend application and one deployable artifact. Package names and source layout must preserve module ownership; the initial implementation must not create a Maven subproject or separately deployable service for each business module. The frontend is a separate Angular workspace and is not a backend module.
@@ -87,7 +87,7 @@ Processing owns immutable fulfillment completion evidence and orchestration only
 
 The ArchUnit suite now declares a rule for each of the eight modules against the approved consumer/provider matrix above. A module may reference another module only through that provider's published `application.contract` package. Provider API, domain and infrastructure packages remain private; the provider's application implementation package is also private. Audit's existing `AuditRecorder` and `AuditEvent` recording contract is the documented exception and remains in `audit.application`; Audit API, domain and infrastructure are forbidden to producers.
 
-The executable matrix covers:
+The Customers → Identity integration uses the published lookup and linking ports in `identity.application.contract`; it must not inject or call `identity.application.CustomerIdentityRegistry` directly. The executable matrix covers:
 - identity → audit;
 - customers → identity, audit;
 - catalog → identity, audit;
