@@ -153,6 +153,43 @@ class OrderPlacementServiceTest {
     }
 
     @Test
+    void fulfillmentOperatorMayCancelForOperationalReasonsButNotAdministrativeCorrection() {
+        UUID orderId = UUID.randomUUID();
+        OrderHeaderData header = new OrderHeaderData(orderId, customerId, "Customer Name", "12345678901",
+                OrderStatus.CONFIRMED, FulfillmentMethod.CUSTOMER_COLLECTION, null, "BRL",
+                BigDecimal.ZERO.setScale(2), Instant.now());
+        when(store.findDetail(orderId)).thenReturn(Optional.of(new OrderDetailData(header, List.of())));
+        when(store.cancelConfirmedOrder(eq(orderId), eq("DUPLICATE_ORDER"), isNull(),
+                eq(issuer), eq("fulfillment-operator"), any(Instant.class))).thenReturn(true);
+
+        service.cancel(issuer, "fulfillment-operator", orderId, false, false,
+                OrderCancellationReason.DUPLICATE_ORDER, null);
+
+        verify(inventoryRelease).releaseOrderReservations(orderId);
+        verify(audit).record(argThat(event -> "ORDER_CANCELLED".equals(event.action())));
+        assertThrows(OrderCancellationNotPermittedException.class,
+                () -> service.cancel(issuer, "fulfillment-operator", orderId, false, false,
+                        OrderCancellationReason.ADMINISTRATIVE_CORRECTION, null));
+    }
+
+    @Test
+    void administratorMayUseAdministrativeCancellationReason() {
+        UUID orderId = UUID.randomUUID();
+        OrderHeaderData header = new OrderHeaderData(orderId, customerId, "Customer Name", "12345678901",
+                OrderStatus.CONFIRMED, FulfillmentMethod.CUSTOMER_COLLECTION, null, "BRL",
+                BigDecimal.ZERO.setScale(2), Instant.now());
+        when(store.findDetail(orderId)).thenReturn(Optional.of(new OrderDetailData(header, List.of())));
+        when(store.cancelConfirmedOrder(eq(orderId), eq("ADMINISTRATIVE_CORRECTION"), isNull(),
+                eq(issuer), eq("administrator"), any(Instant.class))).thenReturn(true);
+
+        service.cancel(issuer, "administrator", orderId, false, true,
+                OrderCancellationReason.ADMINISTRATIVE_CORRECTION, null);
+
+        verify(inventoryRelease).releaseOrderReservations(orderId);
+        verify(audit).record(argThat(event -> "ORDER_CANCELLED".equals(event.action())));
+    }
+
+    @Test
     void customerCannotCancelAnotherCustomersOrder() {
         UUID orderId = UUID.randomUUID();
         UUID otherCustomer = UUID.randomUUID();
