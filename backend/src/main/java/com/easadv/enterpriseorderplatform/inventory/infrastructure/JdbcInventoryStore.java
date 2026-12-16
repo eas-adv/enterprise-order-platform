@@ -7,6 +7,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.sql.Timestamp;
 import java.util.*;
 
 @Repository
@@ -82,7 +83,7 @@ public class JdbcInventoryStore implements InventoryStore {
         int changed = jdbc.update("""
                 UPDATE inventory.stock_balance SET on_hand=?,reserved=?,updated_at=?
                 WHERE product_id=?
-                """, balance.onHand(), balance.reserved(), now, productId);
+                """, balance.onHand(), balance.reserved(), Timestamp.from(now), productId);
         if (changed != 1) throw new IllegalStateException("Stock balance update did not affect exactly one row");
     }
 
@@ -94,7 +95,7 @@ public class JdbcInventoryStore implements InventoryStore {
                 (id,product_id,previous_quantity,delta,resulting_quantity,reason_code,note,actor_issuer,actor_subject,occurred_at)
                 VALUES (?,?,?,?,?,?,?,?,?,?)
                 """, id, productId, previous, delta, resulting, reason.name(), note,
-                actor.issuer(), actor.subject(), now);
+                actor.issuer(), actor.subject(), Timestamp.from(now));
     }
 
     @Override
@@ -102,7 +103,7 @@ public class JdbcInventoryStore implements InventoryStore {
         jdbc.update("""
                 INSERT INTO inventory.stock_reservation(id,order_id,status,created_at,updated_at)
                 VALUES (?,?,'RESERVED',?,?)
-                """, reservationId, orderId, now, now);
+                """, reservationId, orderId, Timestamp.from(now), Timestamp.from(now));
         for (var line : lines.entrySet()) {
             jdbc.update("""
                     INSERT INTO inventory.stock_reservation_line(reservation_id,product_id,quantity)
@@ -133,7 +134,7 @@ public class JdbcInventoryStore implements InventoryStore {
         int changed = jdbc.update("""
                 UPDATE inventory.stock_reservation SET status=?,updated_at=?
                 WHERE id=? AND status=?
-                """, next.name(), now, reservationId, expected.name());
+                """, next.name(), Timestamp.from(now), reservationId, expected.name());
         if (changed != 1) throw new IllegalStateException("Reservation state changed concurrently");
     }
 
