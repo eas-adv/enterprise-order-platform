@@ -6,7 +6,6 @@ import com.easadv.enterpriseorderplatform.catalog.application.contract.OrderProd
 import com.easadv.enterpriseorderplatform.catalog.application.contract.ProductOrderDirectory;
 import com.easadv.enterpriseorderplatform.customers.application.contract.CustomerOrderDirectory;
 import com.easadv.enterpriseorderplatform.customers.application.contract.OrderCustomerSnapshot;
-import com.easadv.enterpriseorderplatform.catalog.application.contract.OrderProductUnavailableException;
 import com.easadv.enterpriseorderplatform.identity.application.contract.CustomerIdentityLookup;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservation;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderReservationLine;
@@ -167,7 +166,7 @@ public class OrderPlacementService {
                     rs.getString("currency"), rs.getTimestamp("created_at").toInstant()), size, (long) page * size)
                 : jdbc.query("SELECT id,status,fulfillment_method,total,currency,created_at FROM orders.order_header"
                     + where + " ORDER BY " + sortColumn + " " + sortDirection + " LIMIT ? OFFSET ?", (rs, n) ->
-                    new OrderSummaryResponse(rs.getObject("id", UUID.class), OrderStatus.valueOf(rs.getString("status")),
+                    new OrderSummaryView(rs.getObject("id", UUID.class), OrderStatus.valueOf(rs.getString("status")),
                     FulfillmentMethod.valueOf(rs.getString("fulfillment_method")), rs.getBigDecimal("total").toPlainString(),
                     rs.getString("currency"), rs.getTimestamp("created_at").toInstant()), customerId, size, (long) page * size);
         int pages = (int) Math.ceil(count / (double) size);
@@ -186,7 +185,7 @@ public class OrderPlacementService {
                 """, (rs, n) -> new OrderHeader(rs.getObject("id", UUID.class),
                 rs.getObject("customer_id", UUID.class), rs.getString("customer_commercial_name"),
                 OrderStatus.valueOf(rs.getString("status")), FulfillmentMethod.valueOf(rs.getString("fulfillment_method")),
-                new OrderAddressView(rs.getString("delivery_postal_code"), rs.getString("delivery_street"), rs.getString("delivery_number"), rs.getString("delivery_district"), rs.getString("delivery_city"), rs.getString("delivery_state"), rs.getString("delivery_country"), rs.getString("delivery_complement"), rs.getString("delivery_recipient")),
+                rs.getString("delivery_postal_code") == null ? null : new OrderAddressView(rs.getString("delivery_postal_code"), rs.getString("delivery_street"), rs.getString("delivery_number"), rs.getString("delivery_district"), rs.getString("delivery_city"), rs.getString("delivery_state"), rs.getString("delivery_country"), rs.getString("delivery_complement"), rs.getString("delivery_recipient")),
                 rs.getBigDecimal("total").toPlainString(), rs.getString("currency"),
                 rs.getTimestamp("created_at").toInstant()), orderId);
         if (found.isEmpty() || (customerId != null && !customerId.equals(found.getFirst().customerId()))) {
@@ -196,7 +195,7 @@ public class OrderPlacementService {
         List<OrderLineView> lines = jdbc.query("""
                 SELECT product_id, sku_snapshot, description_snapshot, quantity, unit_price, line_total, currency
                 FROM orders.order_line WHERE order_id = ? ORDER BY line_number
-                """, (rs, n) -> new OrderLineResponse(rs.getObject("product_id", UUID.class),
+                """, (rs, n) -> new OrderLineView(rs.getObject("product_id", UUID.class),
                 rs.getString("sku_snapshot"), rs.getString("description_snapshot"), rs.getLong("quantity"),
                 rs.getBigDecimal("unit_price").toPlainString(), rs.getBigDecimal("line_total").toPlainString(),
                 rs.getString("currency")), orderId);

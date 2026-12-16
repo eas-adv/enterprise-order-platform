@@ -125,6 +125,17 @@ class SecurityHttpIntegrationTest {
     }
 
     @Test
+    void corsMustAllowIdempotencyKeyHeaderForOrderPlacement() throws Exception {
+        mockMvc.perform(options("/api/orders")
+                        .header("Origin", ALLOWED_ORIGIN)
+                        .header("Access-Control-Request-Method", "POST")
+                        .header("Access-Control-Request-Headers", "Authorization,Content-Type,Idempotency-Key"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", ALLOWED_ORIGIN))
+                .andExpect(header().string(org.hamcrest.Matchers.containsString("Access-Control-Allow-Headers"), org.hamcrest.Matchers.containsString("Idempotency-Key")));
+    }
+
+    @Test
     void corsMustRejectUnconfiguredOrigin() throws Exception {
         MockHttpServletRequestBuilder request = options(
                         "/api/security-test/authenticated"

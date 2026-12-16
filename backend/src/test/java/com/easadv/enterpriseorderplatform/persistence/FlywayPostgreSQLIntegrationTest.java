@@ -29,9 +29,9 @@ class FlywayPostgreSQLIntegrationTest {
    Statement s=c.createStatement();ResultSet rs=s.executeQuery("""
     SELECT COUNT(*) FROM information_schema.tables
     WHERE (table_schema,table_name) IN
-    (('customers','customer_profile'),('identity','customer_identity_link'),('audit','audit_record'),('catalog','product'),('inventory','stock_balance'),('inventory','stock_adjustment'),('inventory','stock_reservation'),('inventory','stock_reservation_line'))
+    (('customers','customer_profile'),('identity','customer_identity_link'),('audit','audit_record'),('catalog','product'),('inventory','stock_balance'),('inventory','stock_adjustment'),('inventory','stock_reservation'),('inventory','stock_reservation_line'),('orders','order_header'),('orders','order_line'),('orders','idempotency_record'))
     """)) {
-   rs.next();assertEquals(8,rs.getInt(1),"Customer, identity-link, audit, catalog and Inventory tables must exist");
+   rs.next();assertEquals(11,rs.getInt(1),"Customer, identity, audit, catalog, Inventory and Orders tables must exist");
   }
  }
 }
