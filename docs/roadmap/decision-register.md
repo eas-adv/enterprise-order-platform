@@ -90,3 +90,20 @@ The user approved the complete Stage 5.3 package on 2026-12-16. Canonical specif
 | Concurrency | Safe insert-if-absent, SELECT FOR UPDATE, ascending UUID lock order, conditional transitions and DB constraints |
 
 Persistence uses a unique reservation header per order and product-specific reservation lines, so a terminal reservation cannot be bypassed by creating a second batch.
+
+## Stage 5.4 Orders decisions — approved
+
+The user approved the consolidated Stage 5.4 package on 2026-12-16. Canonical specification: [Stage 5.4 Orders](stage-05-4-orders-design.md).
+
+| Decision | Approved outcome |
+|---|---|
+| Order ownership | Orders owns order aggregate, immutable lines, customer/address snapshots, idempotency and query policy |
+| Identity resolution | JWT issuer + subject resolves customer UUID through Identity contract; customer ID is never client supplied |
+| Eligibility | ACTIVE customer and ACTIVE Catalog products only; server supplies price |
+| Fulfillment | CUSTOMER_COLLECTION has no address; DIRECT_DELIVERY requires complete immutable address snapshot |
+| Placement | New order CONFIRMED; no PENDING/REJECTED persistence |
+| Idempotency | Required Idempotency-Key; customer+CREATE_ORDER scope; canonical v1, SHA-256; exact status/body replay; 409 on payload mismatch; no expiry |
+| Atomicity | Order, lines, Inventory reservation, replay response and success audit in one PostgreSQL transaction |
+| API | POST /api/orders; GET /api/orders; GET /api/orders/{orderId}; customer ownership enforced; operational read roles FULFILLMENT_OPERATOR/ADMINISTRATOR |
+| Persistence | Global Flyway V5; orders schema; no cross-module customer/product foreign keys |
+| Sequencing | Placement and queries in Stage 5.4; cancellation, processing and completion in Stage 5.5 |
