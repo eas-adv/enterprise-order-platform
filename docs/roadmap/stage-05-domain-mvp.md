@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Planning approved; implementation not started.
+- **Status:** Stage 5.0 design closure completed and documented; Stage 5.1 implementation not started.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
@@ -51,7 +51,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 ### 5.0 — Domain design and contract closure
 
-No business implementation starts until this package is reviewed and closed.
+**Status: CLOSED — all nine decision areas approved by the user and recorded in requirements, architecture and ADRs.** Business implementation remains gated on separate authorization for Stage 5.1.
 
 1. Reconcile the eight-stage roadmap with the older nine-phase implementation plan; the eight-stage roadmap is the execution authority.
 2. Define module contracts and dependency enforcement, including the audit write path.
@@ -194,3 +194,19 @@ No business implementation starts until this package is reviewed and closed.
 Stage 5.0 must close design decisions and record any required ADR before implementation of the affected behavior. A proposal in this plan is not silently treated as an already accepted business rule until its decision is recorded. Any change to accepted commercial rules requires explicit approval and updates to the source requirements, ADRs, tests and acceptance matrix.
 
 Stage 05 remains **Planning approved / implementation not started** until the user authorizes the first implementation slice after Stage 5.0 design closure. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
+
+## 9. Stage 5.0 approved decision record
+
+All nine design decisions below were explicitly approved and are binding MVP design rules:
+
+1. **Identity/customer mapping:** exact issuer + subject key; Identity owns mapping, Customers owns profile; one external identity to one customer; administrator-authenticated and audited initial profile/link provisioning; no public self-registration or automatic matching by CPF/CNPJ/email; unmapped identities fail closed; inactive customers cannot order.
+2. **Fulfillment address:** collection requires no address; direct delivery requires a complete address at order placement; immutable snapshot contains CEP, street, number, district, city, UF and country; complement and recipient are optional.
+3. **Inventory adjustment reasons:** OPENING_BALANCE, RECEIPT and FOUND_STOCK positive-only; DAMAGE and LOSS negative-only; COUNT_CORRECTION either sign; record before/delta/after, actor, timestamp and reason.
+4. **Cancellation reasons:** CUSTOMER_REQUEST (owner/operator), DUPLICATE_ORDER (operator), OPERATIONAL_ISSUE (operator), ADMINISTRATIVE_CORRECTION (administrator); customers may use only CUSTOMER_REQUEST; CONFIRMED-only cancellation with atomic release.
+5. **Idempotency v1:** canonical lowercase UUIDs, positive integer quantities, product-ID-sorted lines, duplicate product rejection, fulfillment method and delivery snapshot included, absent/null optional fields equivalent, server-derived prices excluded; SHA-256 over canonical UTF-8; persist version/scope/key/hash/order/original status and response; same request replays, different request returns 409, concurrent duplicates create one order.
+6. **Audit direction:** Audit publishes narrow append-only recording contract; producers depend one-way on that contract and call inside business transaction; Audit has no producer dependencies; no direct audit-table writes; required audit failure rolls back operation.
+7. **Opening stock:** one-time explicit positive OPENING_BALANCE adjustment per product, authorized and audited; subsequent changes use ordinary adjustments.
+8. **Customer lifecycle:** ACTIVE/INACTIVE; inactive cannot order; profile/history retained; CPF/CNPJ unique across both statuses; status changes administrator-only and audited; customer may update permitted own profile data.
+9. **Notifications:** no MVP delivery, provider, broker, outbox, attempt or outcome persistence; Notifications remains extension seam and cannot affect commercial operations.
+
+**Closure boundary:** this records design approval only. It does not claim business code, migrations, API behavior, ArchUnit enforcement, or runtime tests have been implemented. Stage 5.1 remains not started until separately authorized.
