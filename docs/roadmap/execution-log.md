@@ -133,3 +133,16 @@ This log records actual repository changes and validation evidence for the eight
 - **Artifacts:** Stage 5.3 specification; Business Rules; Domain Model; Module Boundaries; Persistence and Transactions; Decision Register; Acceptance Matrix; Stage 05 plan.
 - **Validation boundary:** documentation and design approval only. No Java implementation, Flyway V4, API, Testcontainers behavior or runtime validation is claimed.
 - **Next action:** begin Stage 5.3 implementation on GitHub main, following the approved specification; then synchronize Ubuntu for user-run JDK 25 verification.
+
+## Stage 05.3 — Inventory initial implementation slice
+
+- **Date:** 2026-12-16
+- **Status:** Initial implementation published to main; local JDK 25 compilation and PostgreSQL 19 Testcontainers verification pending.
+- **Specification:** approved [Stage 5.3 Inventory specification](stage-05-3-inventory-design.md).
+- **Published persistence:** Flyway V4 creates stock balance, stock adjustment, reservation header and reservation line tables; balance/reason/state constraints; unique opening-balance index; append-only adjustment trigger; unique order reservation header.
+- **Published domain/application:** balance invariants and exact arithmetic; adjustment reason/sign rules; terminal reservation states; availability/reserve/consume/release contracts; transactional opening, adjustment, multi-line reservation, consumption and release use cases; actor provider derived from validated JWT security context.
+- **Published infrastructure:** JDBC persistence adapter with safe insert-if-absent, deterministic product UUID row locking, SELECT FOR UPDATE, conditional state update and transaction-scoped advisory lock per order.
+- **Published API:** authenticated balance lookup; INVENTORY_OPERATOR/ADMINISTRATOR opening and adjustment endpoints; request DTOs and RFC 9457 Problem Details.
+- **Tests added:** domain unit tests; PostgreSQL 19 Testcontainers integration scenarios for opening, D3 prerequisite, adjustment vs reserved quantity, multi-product reserve, consume/release, one-batch-per-order, insufficient-item rollback, audit-failure rollback and final-unit contention. Flyway and Spring persistence tests now expect V4.
+- **Known incomplete scope:** paginated balance listing, full API authorization/validation tests, concurrent opening race, adjustment/reservation race, consume/release race, and full dependency-matrix ArchUnit enforcement remain. Product existence semantics for balance reads need final boundary review because Inventory must not read Catalog internals.
+- **Validation boundary:** no local Maven run has yet been performed against this commit series. CI repository-documentation validation, if any, is not backend build evidence. Do not mark Stage 5.3 complete until user-run `./mvnw -B clean verify` and all remaining acceptance evidence pass.
