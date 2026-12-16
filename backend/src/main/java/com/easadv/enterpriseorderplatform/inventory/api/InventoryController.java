@@ -1,6 +1,8 @@
 package com.easadv.enterpriseorderplatform.inventory.api;
 
 import com.easadv.enterpriseorderplatform.inventory.application.InventoryApplicationService;
+import com.easadv.enterpriseorderplatform.inventory.application.InventoryQueryService;
+import com.easadv.enterpriseorderplatform.inventory.application.InventoryProductPage;
 import com.easadv.enterpriseorderplatform.inventory.application.StockAdjustmentCommand;
 import com.easadv.enterpriseorderplatform.inventory.application.StockBalanceSnapshot;
 import jakarta.validation.Valid;
@@ -14,14 +16,25 @@ import java.util.UUID;
 @RequestMapping("/api/inventory/products")
 public class InventoryController {
     private final InventoryApplicationService inventory;
+    private final InventoryQueryService queries;
 
-    public InventoryController(InventoryApplicationService inventory) {
+    public InventoryController(InventoryApplicationService inventory, InventoryQueryService queries) {
         this.inventory = inventory;
+        this.queries = queries;
     }
 
     @GetMapping("/{productId}")
     public StockBalanceSnapshot get(@PathVariable UUID productId) {
-        return inventory.getAvailability(productId);
+        return queries.getAvailability(productId);
+    }
+
+    @GetMapping
+    public InventoryProductPage list(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(defaultValue = "sku") String sortBy,
+            @RequestParam(defaultValue = "ASC") String direction) {
+        return queries.list(page, size, sortBy, direction);
     }
 
     @PostMapping("/{productId}/opening-balance")
