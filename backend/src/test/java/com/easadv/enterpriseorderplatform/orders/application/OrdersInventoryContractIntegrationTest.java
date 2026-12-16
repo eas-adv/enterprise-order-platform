@@ -382,7 +382,6 @@ class OrdersInventoryContractIntegrationTest {
             start.countDown();
             String startResult = startFuture.get(20, java.util.concurrent.TimeUnit.SECONDS);
             String cancelResult = cancelFuture.get(20, java.util.concurrent.TimeUnit.SECONDS);
-            assertNotEquals("CONFLICT", startResult + cancelResult);
             assertTrue(startResult.equals("PROCESSING") ^ cancelResult.equals("CANCELLED"));
             String finalStatus = jdbc.queryForObject(
                     "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId);
