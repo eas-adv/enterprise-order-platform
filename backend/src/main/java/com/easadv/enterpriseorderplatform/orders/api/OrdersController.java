@@ -40,10 +40,12 @@ public class OrdersController {
     public ResponseEntity<Void> cancel(@PathVariable UUID orderId,
             @Valid @RequestBody CancelOrderRequest request,
             @AuthenticationPrincipal Jwt jwt, Authentication authentication) {
-        boolean customer = authentication.getAuthorities().stream()
-                .anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"));
         boolean administrator = authentication.getAuthorities().stream()
                 .anyMatch(a -> a.getAuthority().equals("ROLE_ADMINISTRATOR"));
+        boolean operator = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_FULFILLMENT_OPERATOR"));
+        boolean customer = !administrator && !operator && authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"));
         orders.cancel(jwt.getIssuer().toString(), jwt.getSubject(), orderId,
                 customer, administrator, request.reason(), request.note());
         return ResponseEntity.noContent().build();
