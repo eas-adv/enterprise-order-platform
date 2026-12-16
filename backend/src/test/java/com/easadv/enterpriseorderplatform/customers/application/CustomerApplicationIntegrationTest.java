@@ -51,7 +51,7 @@ class CustomerApplicationIntegrationTest {
   var c=service.provision(profile("11144477735"),"customer-subject-2",admin());
   service.changeStatus(c.id(),CustomerStatus.INACTIVE,admin());
   assertThrows(DataIntegrityViolationException.class,
-   ()->service.provision(profile("529.982.247-25"),"customer-subject-3",admin()));
+   ()->service.provision(profile("111.444.777-35"),"customer-subject-3",admin()));
  }
  @Test void inactiveCustomerIsNotExposedByOrderEligibilityContract() {
   var c=service.provision(profile("39053344705"),"customer-subject-5",admin());
@@ -81,6 +81,19 @@ class CustomerApplicationIntegrationTest {
     .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
    .contentType(MediaType.APPLICATION_JSON).content(body))
    .andExpect(status().isForbidden());
+ }
+ @Test void invalidTaxIdentifierReturnsProblemDetail() throws Exception {
+  String body="""
+   {"identitySubject":"invalid-subject","profile":{"type":"INDIVIDUAL","fullName":"Invalid User",
+    "taxIdentifier":"52998224724","email":"invalid@example.com","phone":"11988887777"}}
+   """;
+  mockMvc.perform(post("/api/customers")
+   .with(jwt().jwt(token->token.claim("iss",ISSUER).subject("admin-invalid"))
+    .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
+   .contentType(MediaType.APPLICATION_JSON).content(body))
+   .andExpect(status().isBadRequest())
+   .andExpect(jsonPath("$.status").value(400))
+   .andExpect(jsonPath("$.code").value("invalid-customer"));
  }
  @Test void administratorCanProvisionAndCustomerCanReadOnlyLinkedProfile() throws Exception {
   String body="""
