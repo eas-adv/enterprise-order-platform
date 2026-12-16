@@ -1,7 +1,8 @@
 package com.easadv.enterpriseorderplatform.customers.application;
 import com.easadv.enterpriseorderplatform.audit.application.*;
 import com.easadv.enterpriseorderplatform.customers.domain.*;
-import com.easadv.enterpriseorderplatform.identity.application.CustomerIdentityRegistry;
+import com.easadv.enterpriseorderplatform.identity.application.contract.CustomerIdentityLinker;
+import com.easadv.enterpriseorderplatform.identity.application.contract.CustomerIdentityLookup;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,11 +10,12 @@ import java.time.Instant;
 import java.util.UUID;
 @Service @Transactional
 public class CustomerApplicationService implements CustomerDirectory {
- private final CustomerStore customers; private final CustomerIdentityRegistry identities;
+ private final CustomerStore customers; private final CustomerIdentityLookup identities;
+ private final CustomerIdentityLinker identityLinker;
  private final AuditRecorder audit; private final String configuredIssuer;
- public CustomerApplicationService(CustomerStore customers,CustomerIdentityRegistry identities,
-  AuditRecorder audit,@Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String configuredIssuer) {
-  this.customers=customers;this.identities=identities;this.audit=audit;this.configuredIssuer=configuredIssuer;
+ public CustomerApplicationService(CustomerStore customers,CustomerIdentityLookup identities,
+  CustomerIdentityLinker identityLinker,AuditRecorder audit,@Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String configuredIssuer) {
+  this.customers=customers;this.identities=identities;this.identityLinker=identityLinker;this.audit=audit;this.configuredIssuer=configuredIssuer;
  }
  public Customer provision(CustomerProfileCommand command,String identitySubject,CustomerActor actor) {
   if(identitySubject==null||identitySubject.isBlank())throw new IllegalArgumentException("Identity subject is required");
@@ -22,7 +24,7 @@ public class CustomerApplicationService implements CustomerDirectory {
   Customer customer=Customer.create(UUID.randomUUID(),command.type(),command.fullName(),command.legalName(),
    command.tradeName(),command.taxIdentifier(),command.email(),command.phone(),now);
   Customer saved=customers.save(customer);
-  identities.link(configuredIssuer,identitySubject,saved.id());
+  identityLinker.link(configuredIssuer,identitySubject,saved.id());
   audit.record(new AuditEvent(actor.issuer(),actor.subject(),"CUSTOMER_PROVISIONED","CUSTOMER",
    saved.id(),now,"type="+saved.type()+";status=ACTIVE"));
   return saved;
