@@ -79,7 +79,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 **Status: IN PROGRESS — initial implementation published to main; local JDK 25 / PostgreSQL 19 verification pending.**
 
-- Individual and legal-entity profiles with required fields and local CPF/CNPJ check-digit validation.
+- Individual and legal-entity profiles with required fields, local CPF validation, and support for both legacy numeric and current alphanumeric CNPJ check-digit validation.
 - Normalize tax identifiers and enforce uniqueness across active and inactive records at the database boundary.
 - Implement ACTIVE/INACTIVE lifecycle, customer-owned profile read/update and administrator-only status changes.
 - Administrator-only customer provisioning links an existing OIDC subject to the new profile; no public self-registration or automatic matching.

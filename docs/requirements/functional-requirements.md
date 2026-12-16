@@ -6,7 +6,7 @@ Stable IDs are used by the acceptance matrix.
 - **FR-CUS-01:** Support individual and legal-entity profiles.
 - **FR-CUS-02:** Individual requires full name, CPF, email, phone.
 - **FR-CUS-03:** Legal entity requires legal name, CNPJ, email, phone; trade name is optional.
-- **FR-CUS-04:** Validate CPF/CNPJ locally for format and check digits; no external registry lookup.
+- **FR-CUS-04:** Validate CPF and both legacy numeric and current alphanumeric CNPJ formats locally, including check digits; no external registry lookup.
 - **FR-CUS-05:** Normalized CPF/CNPJ is unique across active and inactive records.
 - **FR-CUS-06:** Customers owns profile lifecycle; order stores commercial-name and tax-identifier snapshots.
 
