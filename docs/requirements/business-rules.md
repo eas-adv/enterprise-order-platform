@@ -63,3 +63,44 @@ Canonical business invariants. Implementations and tests must preserve these rul
 5. Lock inventory rows in deterministic product-ID order; conditional transitions verify expected state and affected row count.
 6. Notification failure cannot invalidate committed commercial operation.
 7. Audit records are append-only. Logs must not expose CPF/CNPJ, tokens, credentials, or secrets.
+
+## Customer identity and lifecycle
+8. External authentication identity is uniquely identified by issuer + subject and is linked to exactly one internal customer.
+9. Identity owns the external-subject mapping; Customers owns the commercial customer profile.
+10. Initial customer profile creation and identity linking are administrator-provisioned operations and must be audited. There is no public self-registration or automatic matching/linking by CPF, CNPJ, or email.
+11. An authenticated identity without a valid customer mapping is denied customer operations. Inactive customers cannot place orders; their records and historical orders remain preserved.
+12. Customer status is ACTIVE or INACTIVE. Status changes are administrator-only and audited. Customers may update their own permitted commercial profile fields.
+
+## Fulfillment address
+1. CUSTOMER_COLLECTION does not require a delivery address.
+2. DIRECT_DELIVERY requires a complete address when the order is placed.
+3. The order stores an immutable address snapshot; later customer-profile edits do not change an existing order's destination.
+4. Address fields: postal code (CEP), street, number, district, city, state (UF), and country are required; complement and recipient are optional.
+
+## Inventory adjustment reasons
+- OPENING_BALANCE — positive delta only; initial stock registration.
+- RECEIPT — positive delta only; received stock.
+- FOUND_STOCK — positive delta only; stock found during operations.
+- DAMAGE — negative delta only; damaged stock.
+- LOSS — negative delta only; missing/lost stock.
+- COUNT_CORRECTION — positive or negative delta; physical-count correction.
+All adjustments record previous quantity, delta, resulting quantity, actor, timestamp, reason code, and optional note. Opening balance is allowed once per product and only through an explicit audited operation. Later stock changes use normal adjustments.
+
+## Cancellation reasons
+- CUSTOMER_REQUEST — order owner or authorized operator; a customer may use only this reason.
+- DUPLICATE_ORDER — authorized operator only.
+- OPERATIONAL_ISSUE — authorized operator only.
+- ADMINISTRATIVE_CORRECTION — administrator only.
+Cancellation is permitted only from CONFIRMED. It and reservation release are atomic. Notes are optional and do not replace the reason code.
+
+## Order idempotency canonicalization
+1. Canonicalization version v1 is applied before hashing.
+2. Normalize UUIDs to lowercase canonical hyphenated representation; quantities are positive integers; sort order lines by product UUID.
+3. Duplicate product UUIDs in one request are rejected with HTTP 400, not merged.
+4. The canonical payload includes customer scope (derived from authenticated identity), operation, fulfillment method, sorted product/quantity lines, and the complete delivery-address snapshot when method is DIRECT_DELIVERY.
+5. An absent optional field and explicit null are equivalent. Server-derived prices/catalog data are excluded from the request hash.
+6. Hash canonical UTF-8 bytes with SHA-256 and persist the canonicalization version with the record.
+7. Same customer + operation + key + hash replays the original HTTP status and response representation. Same scope/key with a different hash returns HTTP 409. Concurrent duplicates produce one order and one reservation set. The key remains associated with the order lifetime.
+
+## Notifications
+No notification delivery is part of the MVP. No email/SMS provider, broker, outbox, notification attempt, or delivery-outcome persistence is required. The Notifications module remains an extension seam only; order placement and completion never depend on it. Any future delivery behavior requires a new approved scope and architecture decision.
