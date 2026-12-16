@@ -286,10 +286,10 @@ class InventoryApplicationIntegrationTest {
                 .getResponse()
                 .getContentAsString();
 
-        assertTrue(pageBody.contains("\\"productId\\":\\"" + first
-                + "\\",\\"onHand\\":8,\\"reserved\\":0,\\"available\\":8"));
-        assertTrue(pageBody.contains("\\"productId\\":\\"" + second
-                + "\\",\\"onHand\\":0,\\"reserved\\":0,\\"available\\":0"));
+        assertTrue(pageBody.contains("\"productId\":\"" + first
+                + "\",\"onHand\":8,\"reserved\":0,\"available\":8"));
+        assertTrue(pageBody.contains("\"productId\":\"" + second
+                + "\",\"onHand\":0,\"reserved\":0,\"available\":0"));
     }
 
     @Test
