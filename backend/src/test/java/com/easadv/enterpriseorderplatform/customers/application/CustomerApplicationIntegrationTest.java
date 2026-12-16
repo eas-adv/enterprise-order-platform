@@ -70,9 +70,13 @@ class CustomerApplicationIntegrationTest {
   service.changeStatus(c.id(),CustomerStatus.INACTIVE,admin());
   assertThrows(CustomerNotEligibleException.class,()->service.getOrderEligibleCustomer(c.id()));
  }
- @Test void auditRecordsCannotBeUpdatedOrDeleted() {
+ @Test void auditRecordsCannotBeUpdatedDeletedOrTruncated() {
   var c=service.provision(profile("98765432100"),"customer-subject-6",admin());
-  assertThrows(DataAccessException.class,()->jdbc.update("DELETE FROM audit.audit_record WHERE aggregate_id=?",c.id()));
+  assertThrows(DataAccessException.class,()->jdbc.update(
+   "UPDATE audit.audit_record SET details='tampered' WHERE aggregate_id=?",c.id()));
+  assertThrows(DataAccessException.class,()->jdbc.update(
+   "DELETE FROM audit.audit_record WHERE aggregate_id=?",c.id()));
+  assertThrows(DataAccessException.class,()->jdbc.execute("TRUNCATE TABLE audit.audit_record"));
  }
  @Test void unmappedExternalIdentityFailsClosed() {
   assertThrows(UnmappedCustomerIdentityException.class,
@@ -82,6 +86,53 @@ class CustomerApplicationIntegrationTest {
   var c=service.provision(profile("45678912364"),"customer-subject-4",admin());
   service.changeStatus(c.id(),CustomerStatus.INACTIVE,admin());
   assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",Integer.class,c.id()));
+ }
+ @Test void auditFailureRollsBackCustomerProvisioningAndIdentityLink() {
+  rejectAuditInserts();
+  try {
+   assertThrows(RuntimeException.class,
+    ()->service.provision(profile("32165498791"),"customer-audit-failure",admin()));
+   assertEquals(0,jdbc.queryForObject(
+    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='32165498791'",Integer.class));
+   assertEquals(0,jdbc.queryForObject(
+    "SELECT COUNT(*) FROM identity.customer_identity_link WHERE subject='customer-audit-failure'",Integer.class));
+   assertEquals(0,jdbc.queryForObject(
+    "SELECT COUNT(*) FROM audit.audit_record WHERE action='CUSTOMER_PROVISIONED'",Integer.class));
+  } finally { removeAuditFailure(); }
+ }
+ @Test void auditFailureRollsBackCustomerProfileAndLifecycleChanges() {
+  var customer=service.provision(profile("32165498783"),"customer-audit-update",admin());
+  rejectAuditInserts();
+  try {
+   var changed=new CustomerProfileCommand(
+    com.easadv.enterpriseorderplatform.customers.domain.CustomerType.INDIVIDUAL,
+    "Changed Name",null,null,"32165498783","changed@example.com","+5511999999998");
+   assertThrows(RuntimeException.class,
+    ()->service.updateOwnProfile(ISSUER,"customer-audit-update",changed));
+   assertEquals("Ana Silva",service.getOwnProfile(ISSUER,"customer-audit-update").commercialName());
+   assertThrows(RuntimeException.class,
+    ()->service.changeStatus(customer.id(),CustomerStatus.INACTIVE,admin()));
+   assertEquals(CustomerStatus.ACTIVE,service.getOwnProfile(ISSUER,"customer-audit-update").status());
+   assertEquals(1,jdbc.queryForObject(
+    "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",Integer.class,customer.id()));
+  } finally { removeAuditFailure(); }
+ }
+ private void rejectAuditInserts() {
+  jdbc.execute("""
+   CREATE OR REPLACE FUNCTION audit.reject_customer_audit() RETURNS trigger
+   LANGUAGE plpgsql AS $func$
+   BEGIN RAISE EXCEPTION 'simulated customer audit failure'; END;
+   $func$
+   """);
+  jdbc.execute("""
+   CREATE TRIGGER trg_test_reject_customer_audit
+   BEFORE INSERT ON audit.audit_record
+   FOR EACH ROW EXECUTE FUNCTION audit.reject_customer_audit()
+   """);
+ }
+ private void removeAuditFailure() {
+  jdbc.execute("DROP TRIGGER IF EXISTS trg_test_reject_customer_audit ON audit.audit_record");
+  jdbc.execute("DROP FUNCTION IF EXISTS audit.reject_customer_audit()");
  }
  @Test void customerRoleCannotProvisionAnotherCustomer() throws Exception {
   String body="""
