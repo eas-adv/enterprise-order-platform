@@ -1,6 +1,6 @@
 # Stage 5.4 — Orders Domain and Implementation Specification
 
-- **Status:** Design approved; initial backend implementation published to main on 2026-12-16; local verification pending.
+- **Status:** Backend implementation published and CI-verified on 2026-12-16; local verification pending.
 - **Approval:** User approved the consolidated Stage 5.4 package on 2026-12-16.
 - **Repository/branch:** `eas-adv/enterprise-order-platform`, `main`.
 - **Predecessors:** Customers, Catalog and Inventory implemented and locally verified.
@@ -79,3 +79,14 @@ Placement service owns the outer `@Transactional` boundary. Provider contracts p
 No cancellation, processing transition, completion, fulfillment proof, payment, notification delivery, partial fulfillment, returns or reservation expiry in Stage 5.4. Full live Keycloak-issued-token/API proof and complete module dependency matrix enforcement remain Stage 5.6.
 
 Stage 5.4 is complete only after implementation is published, the user runs JDK 25 `./mvnw -B clean verify` with PostgreSQL 19 Testcontainers successfully, evidence is recorded, and local `main` is synchronized and clean.
+
+## 10. Implementation and CI evidence
+
+- Implementation commit: `2baed86c4e2329a08187d7a2f0a9c6c920ca17f9`.
+- Global Flyway V5 creates Orders header, line and idempotency tables with relational and business constraints.
+- Orders API, application orchestration, application-owned store port, JDBC infrastructure adapter, published provider contracts and CORS Idempotency-Key allowance are implemented.
+- Orders unit tests: 4/4; OrderLineSnapshot domain tests: 4/4.
+- PostgreSQL 19 Orders application/transaction tests: 6/6, including idempotent replay, payload conflict, inventory failure rollback, audit failure rollback, customer ownership and simultaneous same-key requests.
+- PostgreSQL 19 real Orders→Inventory contract tests: 3/3, including actual stock reservation, insufficient-stock rollback, and rollback of a real Inventory reservation when Orders audit fails.
+- Full backend CI on JDK 25.0.5.1: `./mvnw -B clean verify`, 121 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS. [CI run](https://github.com/eas-adv/enterprise-order-platform/actions/runs/49826112729).
+- CI success does not replace the required local verification. Stage 5.4 remains open until the user synchronizes `main`, runs the same Maven verification locally, and confirms the working tree is clean.
