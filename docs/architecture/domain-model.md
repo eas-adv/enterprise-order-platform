@@ -37,3 +37,12 @@ Use decimal arithmetic and PostgreSQL NUMERIC(19,2); currency is separate (initi
 Order: CONFIRMED → PROCESSING; CONFIRMED → CANCELLED; PROCESSING → COMPLETED.
 Reservation: RESERVED → CONSUMED; RESERVED → RELEASED.
 No transition leaves a terminal state. Invalid transitions are business conflicts.
+
+## Stage 5.0 domain decisions
+- External identity is identified by issuer + subject and maps to exactly one customer. Identity owns the mapping; Customers owns the commercial profile. Initial profile/link provisioning is administrator-only and audited. No self-registration or automatic linking by CPF/CNPJ/email. Unmapped principals are denied customer operations.
+- Customer lifecycle is ACTIVE and INACTIVE only for MVP. Inactive customers cannot place orders; profile and historical records are retained. Status changes are administrator-only and audited.
+- CUSTOMER_COLLECTION has no address requirement. DIRECT_DELIVERY captures a complete address at order placement and stores it as an immutable order snapshot (CEP, street, number, district, city, UF, country; complement and recipient optional).
+- Inventory reasons: OPENING_BALANCE, RECEIPT and FOUND_STOCK are positive-only; DAMAGE and LOSS are negative-only; COUNT_CORRECTION permits either sign. Opening balance is a one-time explicit audited operation per product.
+- Cancellation reasons: CUSTOMER_REQUEST (owner/operator), DUPLICATE_ORDER (operator), OPERATIONAL_ISSUE (operator), ADMINISTRATIVE_CORRECTION (administrator). Customers may submit only CUSTOMER_REQUEST; cancellation only from CONFIRMED.
+- Idempotency v1: normalize UUIDs, positive integer quantities, sort lines by product UUID, reject duplicate product lines, include fulfillment method and delivery-address snapshot, treat absent optional values and null as equivalent, and exclude server-derived prices. SHA-256 over canonical UTF-8; persist version, scope, key, hash, order reference, original status and replay representation.
+- Notifications: no runtime delivery or attempt/outcome persistence in MVP; Notifications remains an extension seam.
