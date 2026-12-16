@@ -15,12 +15,17 @@ Technical reference — CNPJ alphanumeric: [Receita Federal overview](https://ww
 8. Customers owns customer profile lifecycle.
 
 ## Catalog and price
-1. Product ID and SKU are unique; only active products can be ordered.
-2. Price is final commercial price including applicable taxes; initial currency BRL and explicit.
-3. Discounts and freight are excluded; no tax engine or fiscal documents.
-4. Historical order-line description, SKU, and price snapshots are immutable.
-5. Total = sum(historical unit price × integer quantity).
-6. Use decimal arithmetic with two decimal places; HALF_UP if fractional cents arise at defined boundary. Never use binary floating point.
+1. Product ID is a server-generated UUID; products are not physically deleted in the MVP.
+2. SKU is required, trimmed, uppercased with Locale.ROOT, 1–64 characters, and unique across active and inactive products. SKU may be changed only if the normalized value remains unique.
+3. Description is required, trimmed, non-blank and at most 1,000 characters.
+4. Product status is ACTIVE or INACTIVE. New products start ACTIVE; only ACTIVE products are eligible for new orders. Administrators may activate/deactivate products. Activation does not create stock or imply availability.
+5. Price is nonnegative and represented with BigDecimal; PostgreSQL stores NUMERIC(19,2). Values with more than two fractional digits are rejected, never silently rounded. The initial currency is BRL and explicitly represented.
+6. API money values are decimal strings with a separate currency field; never use floating-point JSON numbers.
+7. Price and product description/SKU changes never mutate historical order-line snapshots.
+8. Catalog owns product identity and commercial data; Inventory alone owns stock and Orders owns order-line snapshots. Catalog publishes an application contract for eligible product/current-price lookup.
+9. Discounts and freight are excluded; no tax engine or fiscal documents.
+10. Total = sum(historical unit price × integer quantity).
+11. Use decimal arithmetic with two decimal places; HALF_UP if fractional cents arise at defined boundary. Never use binary floating point.
 
 ## Inventory
 1. One logical warehouse; Inventory owns stock.
