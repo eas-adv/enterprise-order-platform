@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.inventory.application.contract;
 
 import com.easadv.enterpriseorderplatform.inventory.application.InventoryReservationRelease;
+import com.easadv.enterpriseorderplatform.inventory.application.ReservationTransitionConflictException;
 import org.springframework.stereotype.Component;
 
 import java.util.UUID;
@@ -17,7 +18,7 @@ public class OrderInventoryReservationReleaseAdapter implements OrderInventoryRe
     public void releaseOrderReservations(UUID orderId) {
         try {
             delegate.releaseOrderReservations(orderId);
-        } catch (IllegalArgumentException | IllegalStateException exception) {
+        } catch (ReservationTransitionConflictException exception) {
             throw new OrderInventoryReservationReleaseException();
         }
     }
