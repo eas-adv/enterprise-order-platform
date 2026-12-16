@@ -111,3 +111,19 @@ Cancellation is permitted only from CONFIRMED. It and reservation release are at
 
 ## Notifications
 No notification delivery is part of the MVP. No email/SMS provider, broker, outbox, notification attempt, or delivery-outcome persistence is required. The Notifications module remains an extension seam only; order placement and completion never depend on it. Any future delivery behavior requires a new approved scope and architecture decision.
+
+
+## Inventory implementation decisions — Stage 5.3 approved
+
+1. Quantities use PostgreSQL BIGINT and Java long; all request quantities are integers. Arithmetic overflow fails safely and is never allowed to wrap.
+2. A product without a stock-balance row has on-hand, reserved and available quantities of zero. Reads do not create rows.
+3. OPENING_BALANCE is a prerequisite for every later adjustment and reservation for that product. No receipt, found stock, damage, loss, count correction or reservation is accepted before opening.
+4. One order may have only one reservation batch. A second batch is rejected even after the first is CONSUMED or RELEASED.
+5. Reservation transitions are terminal: RESERVED→CONSUMED or RESERVED→RELEASED only. Repeated/cross-terminal transitions are conflicts without effects.
+6. Adjustment history is append-only and UPDATE/DELETE are rejected by PostgreSQL.
+7. Any authenticated actor may read inventory balances. Only INVENTORY_OPERATOR or ADMINISTRATOR may perform manual opening/adjustment operations.
+8. Every successful material adjustment, reservation, consumption and release records an Audit fact in the same transaction; Audit failure rolls back the operation.
+9. Reservation stores order UUID without an Orders foreign key until Orders exists in Stage 5.4.
+10. Concurrency uses safe insert-if-absent where needed, SELECT FOR UPDATE, ascending product UUID lock order, conditional transitions and database CHECK constraints.
+
+The reservation persistence model uses one unique reservation header per order plus product-specific lines. This enforces the one-batch-per-order rule across all terminal states. A missing balance row is treated as zero; the opening operation materializes it.
