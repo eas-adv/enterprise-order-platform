@@ -1,8 +1,8 @@
 package com.easadv.enterpriseorderplatform.inventory.application;
 
-import com.easadv.enterpriseorderplatform.catalog.application.CatalogInventoryDirectory;
-import com.easadv.enterpriseorderplatform.catalog.application.CatalogProductIdPage;
-import com.easadv.enterpriseorderplatform.catalog.application.ProductPageRequest;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryDirectory;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductIdPage;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductPageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,7 +31,7 @@ public class InventoryQueryService {
     }
 
     public InventoryProductPage list(int page, int size, String sortBy, String direction) {
-        ProductPageRequest request = new ProductPageRequest(page, size, sortBy, direction);
+        CatalogProductPageRequest request = new CatalogProductPageRequest(page, size, sortBy, direction);
         CatalogProductIdPage products = catalog.listProductIds(request);
         var storedBalances = inventory.findBalances(products.content());
         var balances = products.content().stream()
