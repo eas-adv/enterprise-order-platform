@@ -6,8 +6,6 @@ import org.springframework.dao.EmptyResultDataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.Instant;
 import java.util.*;
 
@@ -125,7 +123,7 @@ public class JdbcInventoryStore implements InventoryStore {
         jdbc.query("""
                 SELECT product_id,quantity FROM inventory.stock_reservation_line
                 WHERE reservation_id=? ORDER BY product_id
-                """, rs -> lines.put(rs.getObject("product_id", UUID.class), rs.getLong("quantity")), header.id());
+                """, rs -> { lines.put(rs.getObject("product_id", UUID.class), rs.getLong("quantity")); }, header.id());
         return Optional.of(new ReservationBatch(header.id(), header.status(), lines));
     }
 
