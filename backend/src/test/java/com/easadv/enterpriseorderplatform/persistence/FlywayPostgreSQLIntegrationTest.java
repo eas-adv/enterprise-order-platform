@@ -15,7 +15,7 @@ class FlywayPostgreSQLIntegrationTest {
   Flyway flyway=Flyway.configure().dataSource(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword())
    .locations("classpath:db/migration").load();
   var result=flyway.migrate();
-  assertEquals(5,result.migrationsExecuted,"All global migrations through Orders V5 must execute");
+  assertEquals(6,result.migrationsExecuted,"All global migrations through lifecycle V6 must execute");
   String query="""
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
    ('identity','customers','catalog','inventory','orders','processing','notifications','audit')
