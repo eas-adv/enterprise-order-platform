@@ -154,6 +154,13 @@ public class OrderPlacementService {
         if (!transitioned) throw new OrderLifecycleConflictException();
     }
 
+    @Transactional(readOnly = true)
+    public void assertCustomerOwnsOrder(UUID orderId, String issuer, String subject) {
+        OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
+        UUID customerId = resolveCustomer(issuer, subject);
+        if (!customerId.equals(detail.header().customerId())) throw new OrderNotFoundException();
+    }
+
     @Transactional
     public String completeProcessing(
             UUID orderId, Instant completedAt) {
