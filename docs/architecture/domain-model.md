@@ -47,3 +47,16 @@ No transition leaves a terminal state. Invalid transitions are business conflict
 - Cancellation reasons: CUSTOMER_REQUEST (owner/operator), DUPLICATE_ORDER (operator), OPERATIONAL_ISSUE (operator), ADMINISTRATIVE_CORRECTION (administrator). Customers may submit only CUSTOMER_REQUEST; cancellation only from CONFIRMED.
 - Idempotency v1: normalize UUIDs, positive integer quantities, sort lines by product UUID, reject duplicate product lines, include fulfillment method and delivery-address snapshot, treat absent optional values and null as equivalent, and exclude server-derived prices. SHA-256 over canonical UTF-8; persist version, scope, key, hash, order reference, original status and replay representation.
 - Notifications: no runtime delivery or attempt/outcome persistence in MVP; Notifications remains an extension seam.
+
+
+## Stage 5.3 Inventory decisions
+
+- Inventory owns one logical warehouse and the only mutable stock balance. For each product, onHand and reserved are BIGINT/Java long; available is derived as onHand - reserved and is not stored independently.
+- Invariants: onHand >= 0; reserved >= 0; reserved <= onHand. A missing balance row reads as zero and does not get created by queries.
+- OPENING_BALANCE is required before any subsequent adjustment or reservation and is allowed once per product. Reason/sign rules remain OPENING_BALANCE, RECEIPT, FOUND_STOCK positive-only; DAMAGE and LOSS negative-only; COUNT_CORRECTION either sign; zero delta is never allowed.
+- A manual adjustment changes onHand only and cannot reduce it below reserved. Only INVENTORY_OPERATOR or ADMINISTRATOR may adjust; actor, reason, timestamp and optional note are recorded.
+- Each order has at most one reservation batch for its lifetime, represented by one header and product lines. The batch has RESERVED, CONSUMED or RELEASED state; only RESERVED→CONSUMED and RESERVED→RELEASED are valid.
+- Reservation increases reserved; consumption decreases onHand and reserved equally; release decreases reserved only. All multi-product operations are atomic.
+- Inventory publishes availability, reserve, consume and release application contracts. Orders consumes reserve/release; Processing consumes consume. No other module mutates Inventory persistence.
+- All successful material stock operations are audited in the same transaction. Adjustment history is append-only.
+- Multiple warehouses, lots, expiry, transfers, partial fulfillment, returns and automatic reservation expiry are excluded from MVP.
