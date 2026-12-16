@@ -98,3 +98,10 @@ The executable matrix covers:
 - audit → no other module.
 
 For every consumer, undeclared provider dependencies are rejected across the complete provider package. For declared providers, direct dependencies on implementation layers are rejected. Existing framework-independence, API/infrastructure isolation, application/API separation and cycle checks remain active. The source-level enforcement is implemented; final compile/test evidence is intentionally deferred to the single consolidated Stage 5.6 verification after all six increments, under the agreed CI quota policy.
+
+
+## Notifications MVP runtime isolation
+
+Notifications is an extension seam only in the MVP. Its source package currently contains package descriptors only; it has no runtime service, Spring component, controller, event listener, scheduler, outbox, broker client, email/SMS adapter or delivery worker. The backend Maven dependency set contains no messaging or mail delivery integration.
+
+The executable architecture matrix forbids every core business module (Identity, Customers, Catalog, Inventory, Orders, Processing and Audit) from depending on Notifications. A component-scanning test also asserts that the Notifications package contributes no runtime Spring components. The only dependency direction reserved for a future Notifications implementation is Notifications → Customers/Orders published contracts; it is not activated in this MVP.
