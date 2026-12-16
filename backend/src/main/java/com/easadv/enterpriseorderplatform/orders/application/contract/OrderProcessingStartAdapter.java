@@ -15,9 +15,9 @@ public class OrderProcessingStartAdapter implements OrderProcessingStart {
     }
 
     @Override
-    public void startProcessing(UUID orderId, String actorIssuer, String actorSubject) {
+    public void startProcessing(UUID orderId, String actorIssuer, String actorSubject, java.time.Instant startedAt) {
         try {
-            orders.startProcessing(orderId, actorIssuer, actorSubject);
+            orders.startProcessing(orderId, actorIssuer, actorSubject, startedAt);
         } catch (OrderLifecycleConflictException exception) {
             throw new OrderProcessingStartException();
         }
