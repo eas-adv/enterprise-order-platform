@@ -156,12 +156,14 @@ public class OrderPlacementService {
             throw new OrderPlacementException("Cancellation note cannot exceed 500 characters");
         }
         if (!administratorRole && reason == OrderCancellationReason.ADMINISTRATIVE_CORRECTION) {
-            throw new OrderAccessDeniedException();
+            throw new OrderCancellationNotPermittedException();
         }
         OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
         boolean customerActor = customerRole && !administratorRole;
         if (customerActor) {
-            if (reason != OrderCancellationReason.CUSTOMER_REQUEST) throw new OrderAccessDeniedException();
+            if (reason != OrderCancellationReason.CUSTOMER_REQUEST) {
+                throw new OrderCancellationNotPermittedException();
+            }
             UUID customerId = resolveCustomer(issuer, subject);
             if (!customerId.equals(detail.header().customerId())) throw new OrderNotFoundException();
         }
