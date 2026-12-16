@@ -63,12 +63,12 @@ This log records actual repository changes and validation evidence for the eight
 ## Stage 05 — MVP domain and business capabilities
 
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`.
-- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implemented and locally verified; Stage 5.2 Catalog awaits separate authorization.
+- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implemented and locally verified; Stage 5.2 Catalog approved and implementation in progress.
 - **Plan:** [Stage 05 — Domain and MVP](stage-05-domain-mvp.md).
 - **Planning actions:** aligned the implementation plan to the eight-stage construction roadmap; documented work packages 5.0–5.7; recorded the approved commercial baseline, architecture constraints, critical acceptance scenarios and explicit exclusions; added Stage 05 acceptance rows.
 - **Stage 5.0 closure:** all nine design decision areas were explicitly approved and recorded in requirements, architecture and ADRs. See the Stage 05.0 record below.
 - **Stage 5.1 evidence:** Customers vertical slice passed local JDK 25 `./mvnw -B clean verify` with PostgreSQL 19 Testcontainers: 46 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS. See the detailed Stage 05.1 record below.
-- **Remaining Stage 05 scope:** Catalog, Inventory, Orders, Processing, full cross-module dependency enforcement, integrated security/ownership evidence and Stage 5.7 acceptance/closure remain open. Each next work package is gated by its own authorization where specified.
+- **Remaining Stage 05 scope:** Catalog implementation/verification, Inventory, Orders, Processing, full cross-module dependency enforcement, integrated security/ownership evidence and Stage 5.7 acceptance/closure remain open. Each next work package is gated by its own authorization where specified.
 - **Repository boundary:** implementation and documentation are published directly to `main`; local Ubuntu validation is performed by the user after synchronization. No Stage 06 frontend work is claimed.
 - **Validation boundary:** Stage 5.1 success does not mean Stage 05 as a whole is complete. Stage 05 closes only after the principal commercial workflow and all required acceptance evidence are complete.
 ## Stage 05.0 — Domain design and contract closure
@@ -94,6 +94,16 @@ This log records actual repository changes and validation evidence for the eight
 - **Known non-fatal warnings:** Flyway reports PostgreSQL 19 is newer than its latest verified PostgreSQL major 18; Mockito/Byte Buddy dynamically attached an agent. Maven Wrapper 3.10.3 versus ADR 0003's Maven 3.9.x line remains unresolved.
 - **Limitations:** no live Keycloak-issued-token-to-customer API round trip yet; full ArchUnit dependency-matrix enforcement remains assigned to Stage 5.6. No catalog, inventory, order or frontend behavior is claimed. Stage 5.1 verification does not close Stage 5.6 or Stage 5.7.
 - **Next gate:** Stage 5.1 is complete within its stated scope. Stage 5.2 (Catalog) requires separate user authorization.
+## Stage 05.2 — Catalog
+
+- **Date:** 2026-12-16
+- **Status:** Design approved; implementation in progress; no local build or runtime verification claimed yet.
+- **Authorization:** user explicitly approved the consolidated Catalog decision package and authorized advancement.
+- **Specification:** [Stage 5.2 Catalog Domain and Implementation Specification](stage-05-2-catalog-design.md).
+- **Approved rules:** server UUID; normalized unique SKU across all statuses; required bounded description; nonnegative BRL price using BigDecimal/NUMERIC(19,2) with excess scale rejected; ACTIVE/INACTIVE lifecycle; authenticated reads; administrator-only writes; same-transaction Audit facts; published product eligibility/current-price contract.
+- **Implementation boundary:** Catalog owns product identity and commercial data only. Inventory owns stock. Orders will own immutable order-line snapshots. Categories, brands, media, variants, barcode, promotions, discounts, freight, tax/fiscal logic and multiple currencies remain excluded.
+- **Next evidence gate:** complete Catalog vertical slice, publish to main, user synchronizes Ubuntu, then run JDK 25 clean Maven verification with PostgreSQL 19 Testcontainers. Stage 5.2 is not complete until the local result and synchronized HEAD are confirmed.
+
 ## Stage status
 
 | Stage | Name | Status |
