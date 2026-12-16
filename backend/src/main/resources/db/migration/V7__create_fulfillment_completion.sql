@@ -1,5 +1,6 @@
 CREATE TABLE processing.fulfillment_completion (
-    order_id UUID PRIMARY KEY REFERENCES orders.order_header(id),
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    order_id UUID NOT NULL UNIQUE REFERENCES orders.order_header(id),
     fulfillment_method VARCHAR(32) NOT NULL
         CHECK (fulfillment_method IN ('CUSTOMER_COLLECTION', 'DIRECT_DELIVERY')),
     completed_at TIMESTAMPTZ NOT NULL,
