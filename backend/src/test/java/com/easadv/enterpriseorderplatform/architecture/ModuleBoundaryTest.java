@@ -34,6 +34,11 @@ class ModuleBoundaryTest {
                     .resideInAnyPackage("..infrastructure..");
 
     @ArchTest
+    static final ArchRule application_must_not_depend_on_http_api =
+            noClasses().that().resideInAnyPackage("..application..")
+                    .should().dependOnClassesThat().resideInAnyPackage("..api..");
+
+    @ArchTest
     static final ArchRule inventory_may_use_only_catalog_application_contracts =
             noClasses()
                     .that().resideInAnyPackage("..inventory..")

@@ -106,8 +106,8 @@ class OrdersPostgreSQLIntegrationTest {
 
     @Test
     void inventoryFailureRollsBackOrderAndIdempotencyClaim() {
-        doThrow(new OrderInventoryConflictException())
-                .when(inventory).reserveForOrder(any(UUID.class), anyList());
+        when(inventory.reserveForOrder(any(UUID.class), anyList()))
+                .thenThrow(new OrderInventoryConflictException());
 
         assertThrows(OrderInventoryConflictException.class,
                 () -> orders.place(ISSUER, SUBJECT, "pg-rollback-stock", collection(1L)));

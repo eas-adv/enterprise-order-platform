@@ -11,6 +11,9 @@ import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -48,6 +51,11 @@ public class OrderExceptionHandler {
     @ExceptionHandler(ArithmeticException.class)
     ResponseEntity<ProblemDetail> arithmetic(ArithmeticException exception) {
         return problem(HttpStatus.BAD_REQUEST, "order-total-out-of-range", "Order amounts exceed supported precision");
+    }
+    @ExceptionHandler({MethodArgumentNotValidException.class, HttpMessageNotReadableException.class,
+            MissingRequestHeaderException.class})
+    ResponseEntity<ProblemDetail> malformed(Exception exception) {
+        return problem(HttpStatus.BAD_REQUEST, "invalid-order-request", "The order request is malformed or incomplete");
     }
     private ResponseEntity<ProblemDetail> problem(HttpStatus status, String code, String detail) {
         ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);

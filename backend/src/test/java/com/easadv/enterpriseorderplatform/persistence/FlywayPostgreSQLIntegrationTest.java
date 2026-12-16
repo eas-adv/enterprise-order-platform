@@ -11,7 +11,7 @@ class FlywayPostgreSQLIntegrationTest {
  private static final String POSTGRES_IMAGE="postgres:19.0-alpine3.25";
  @Container private static final PostgreSQLContainer POSTGRES=new PostgreSQLContainer(POSTGRES_IMAGE)
   .withDatabaseName("enterprise_order_platform").withUsername("eop_test").withPassword("eop_test_password");
- @Test void shouldCreateAllModuleSchemasAndInventoryTablesOnPostgreSQL19() throws Exception {
+ @Test void shouldCreateAllModuleSchemasAndOrdersTablesOnPostgreSQL19() throws Exception {
   Flyway flyway=Flyway.configure().dataSource(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword())
    .locations("classpath:db/migration").load();
   var result=flyway.migrate();
