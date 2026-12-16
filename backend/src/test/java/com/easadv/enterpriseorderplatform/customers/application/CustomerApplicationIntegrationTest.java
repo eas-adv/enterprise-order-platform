@@ -45,6 +45,14 @@ class CustomerApplicationIntegrationTest {
   assertEquals(CustomerStatus.ACTIVE,c.status());
   assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM identity.customer_identity_link WHERE customer_id=?",Integer.class,c.id()));
   assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",Integer.class,c.id()));
+  assertEquals("CUSTOMER_PROVISIONED",jdbc.queryForObject(
+   "SELECT action FROM audit.audit_record WHERE aggregate_id=?",String.class,c.id()));
+  assertEquals(ISSUER,jdbc.queryForObject(
+   "SELECT actor_issuer FROM audit.audit_record WHERE aggregate_id=?",String.class,c.id()));
+  assertEquals("admin-subject",jdbc.queryForObject(
+   "SELECT actor_subject FROM audit.audit_record WHERE aggregate_id=?",String.class,c.id()));
+  assertTrue(jdbc.queryForObject(
+   "SELECT occurred_at IS NOT NULL FROM audit.audit_record WHERE aggregate_id=?",Boolean.class,c.id()));
   assertEquals(c.id(),service.getOwnProfile(ISSUER,"customer-subject-1").id());
  }
  @Test void taxIdentifierUniquenessIncludesInactiveCustomers() {
