@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure and implementation increments 5.1–5.5 are complete and locally verified. The consolidated Stage 5.5 verification passed on 2026-12-16: 155 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`; executable JAR packaged. Stage 5.6 (cross-cutting audit/security/integration closure) and 5.7 (final Stage 05 acceptance) remain pending. The one consolidated GitHub Actions run remains deferred under the approved quota policy; workflow is manual-dispatch-only.
+- **Status:** Stage 5.0 design closure and implementation increments 5.1–5.5 are complete and locally verified. The consolidated Stage 5.5 verification passed on 2026-12-16: 155 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`; executable JAR packaged. Stage 5.6 is in execution: increment 5.6.1 (complete ArchUnit dependency-matrix enforcement) is implemented in source and documented, pending the consolidated local build after increments 5.6.1–5.6.6; increments 5.6.2–5.6.6 and Stage 5.7 remain pending. The one consolidated GitHub Actions run remains deferred under the approved quota policy; workflow is manual-dispatch-only.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
@@ -237,3 +237,15 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 
 
 **Stage 5.3 authorization:** The user approved the consolidated Inventory design package on 2026-12-16. The binding design and decisions are recorded in [Stage 5.3 Inventory specification](stage-05-3-inventory-design.md). Implementation is authorized but has not started.
+
+### 5.6.1 — Complete executable module dependency matrix
+
+**Status:** Implemented on `main`; final compile/test verification is deferred to the consolidated Stage 5.6 build after all six increments.
+
+- Replaced the partial provider-specific ArchUnit checks with an explicit executable rule for each of the eight modules.
+- Enforced all approved consumer/provider edges from `docs/architecture/module-boundaries.md`.
+- Rejected undeclared module dependencies and direct imports of provider API, domain, infrastructure and application implementation packages.
+- Preserved the existing framework-independence, API/infrastructure, application/API and no-cycle guardrails.
+- Documented the Audit contract's current package location (`audit.application`) as the deliberate exception; producer access to Audit API/domain/infrastructure remains prohibited.
+- No production behavior, schema, migration, API or runtime configuration changed.
+- **Evidence boundary:** source changes are published; no Maven build or CI run has been performed for this increment. Consolidated verification remains scheduled after 5.6.6.
