@@ -49,6 +49,14 @@ class ModuleBoundaryTest {
                     .resideInAnyPackage("..api..");
 
     @ArchTest
+    static final ArchRule application_layers_must_not_reference_logging_apis =
+            noClasses()
+                    .that().resideInAnyPackage("..application..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage("org.slf4j..", "org.apache.logging.log4j..",
+                            "java.util.logging..");
+
+    @ArchTest
     static final ArchRule identity_must_follow_dependency_matrix =
             dependencyMatrixRule("identity", "audit");
 
