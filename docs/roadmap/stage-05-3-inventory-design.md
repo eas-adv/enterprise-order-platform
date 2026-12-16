@@ -1,6 +1,6 @@
 # Stage 5.3 — Inventory Design and Implementation Specification
 
-- **Status:** Design approved; initial implementation slice published to main; local compilation and Testcontainers verification pending.
+- **Status:** Design approved; core implementation and the narrow Catalog read contract published to main; local compilation and expanded acceptance verification pending.
 - **Authorization:** User approved the complete consolidated Stage 5.3 package on 2026-12-16.
 - **Repository/branch:** `eas-adv/enterprise-order-platform`, `main`.
 - **Predecessors:** Stage 5.1 Customers and Stage 5.2 Catalog implemented and locally verified.
@@ -44,7 +44,7 @@ Invariants:
 
 All quantities and deltas use signed Java `long` / PostgreSQL `BIGINT`. Positive request quantities must be greater than zero. Arithmetic overflow must fail safely; use exact arithmetic (e.g. `Math.addExact`) and translate overflow to a stable business validation/conflict response. Database CHECK constraints are the final guard.
 
-A missing balance row represents zero. A read does not create a row. The opening-balance operation creates the row atomically. D3 means no RECEIPT, FOUND_STOCK, DAMAGE, LOSS, COUNT_CORRECTION or reservation is accepted before opening. A product's existence is validated by FK to `catalog.product`; Inventory does not own product lifecycle or commercial data.
+A missing balance row represents zero. A read does not create a row. The opening-balance operation creates the row atomically. D3 means no RECEIPT, FOUND_STOCK, DAMAGE, LOSS, COUNT_CORRECTION or reservation is accepted before opening. A product's existence is validated by FK to `catalog.product` and the narrow read-only `CatalogInventoryDirectory` application contract; Inventory does not own product lifecycle or commercial data. The contract exposes only existence and paginated UUIDs/page metadata, never Catalog domain or persistence types.
 
 ## 4. Persistence design and global migrations
 
@@ -151,8 +151,8 @@ For a reservation batch, record one batch-level audit fact containing the order 
 
 ## 9. REST API and authorization
 
-- GET `/api/inventory/products/{productId}`: any authenticated actor; returns productId, onHand, reserved, available. Missing balance returns zeros if Catalog product exists; unknown product returns 404.
-- GET `/api/inventory/products`: authenticated, paginated (default 20, max 100), explicit sort allowlist; returns products with zero balances where no opening balance exists. Do not expose arbitrary database sort properties.
+- GET `/api/inventory/products/{productId}`: any authenticated actor; first checks existence through `CatalogInventoryDirectory`, then returns productId, onHand, reserved, available. Missing balance returns zeros if Catalog product exists; unknown product returns 404.
+- GET `/api/inventory/products`: authenticated, paginated (default 20, max 100), explicit Catalog sort allowlist; obtains only product UUIDs/page metadata through `CatalogInventoryDirectory` and composes balances in one bulk Inventory query. Products without opening balances are returned with zero balances. Do not expose arbitrary database sort properties.
 - POST opening-balance and adjustments routes above: INVENTORY_OPERATOR or ADMINISTRATOR.
 - Internal reservation/consumption/release are application contracts, not public REST endpoints in this stage.
 - Use request/response DTOs and RFC 9457 Problem Details: 400 invalid quantities/reason/sign; 401 unauthenticated; 403 role denied; 404 unknown product; 409 insufficient stock, missing opening balance, duplicate opening/batch, or invalid reservation transition.
@@ -190,6 +190,6 @@ Published initial implementation slice:
 - Domain primitives enforce balance invariants, exact arithmetic, reason/sign rules and terminal reservation transitions.
 - Application contracts expose availability, reserve, consume and release. InventoryApplicationService implements opening, adjustment, atomic multi-line reservation, consumption and release under REQUIRED transactions; Audit facts are recorded synchronously.
 - JDBC adapter uses safe insert-if-absent, deterministic UUID row locking, SELECT FOR UPDATE, conditional reservation-state updates and a transaction-scoped advisory lock per order.
-- REST endpoints currently expose balance lookup, opening balance and manual adjustment with role restrictions and Problem Details.
+- REST endpoints expose individual balance lookup, paginated product balances, opening balance and manual adjustment with role restrictions and Problem Details. Read queries use Catalog's narrow read-only application contract and a bulk Inventory balance lookup.
 - Unit tests and PostgreSQL integration tests cover domain invariants, opening prerequisite, adjustments, reservation lifecycle, duplicate order batch, multi-product rollback, audit-failure rollback and competing reservations.
-- Remaining work includes paginated balance listing, broader API authorization/validation coverage, additional coordinated races (adjustment vs reservation; consume vs release; concurrent opening), full migration/runtime verification, architecture boundary enforcement and documentation closure. The current code is not represented as locally compiled or verified.
+- Remaining work includes API authorization/validation tests for the paginated listing and 404 behavior, broader API coverage, additional coordinated races (adjustment vs reservation; consume vs release; concurrent opening), full migration/runtime verification, complete architecture dependency enforcement and documentation closure. The current code is not represented as locally compiled or verified.
