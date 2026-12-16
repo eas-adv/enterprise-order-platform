@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implementation and local verification completed; Stage 5.2 awaits separate authorization.
+- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implementation and local verification completed; Stage 5.2 Catalog design approved and implementation in progress.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
@@ -90,6 +90,8 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 **Stage 5.1 verification evidence (2026-12-16):** `./mvnw -B clean verify` completed with `BUILD SUCCESS` on OpenJDK 25.0.5.1 and Docker Engine 29.10.2. Surefire: 46 tests, 0 failures, 0 errors, 0 skipped. Customers domain (5), CPF/CNPJ (8), Customers PostgreSQL/MockMvc integration (10), persistence context (1), Flyway PostgreSQL (1), JWT decoder (5), role converter (3), audience validator (3), HTTP security (7), and module boundaries (3) all passed. PostgreSQL 19.0 Testcontainers started successfully; Flyway migrations and Spring Boot JAR packaging completed. The alphanumeric CNPJ `00.000.000/E08G-12` was normalized and its database uniqueness verified. This is local automated verification, not a live Keycloak-issued-token-to-customer API round trip. Full ArchUnit dependency-matrix enforcement remains assigned to 5.6. Known non-fatal warnings: Flyway's latest verified PostgreSQL major is 18; Mockito/Byte Buddy dynamically attached an agent. Maven Wrapper 3.10.3 versus ADR 0003's Maven 3.9.x line remains unresolved.
 
 ### 5.2 — Catalog
+
+**Status: APPROVED — implementation in progress.** The complete decision package is recorded in [Stage 5.2 Catalog specification](stage-05-2-catalog-design.md). The approved rules include server UUID, normalized unique SKU (1–64), required description (1–1,000), nonnegative BRL NUMERIC(19,2) price with excess precision rejected, ACTIVE/INACTIVE lifecycle, administrator-only writes, authenticated reads, same-transaction Audit facts and a published product eligibility/current-price contract.
 
 - Product identity, unique SKU, description, active/inactive lifecycle.
 - Explicit BRL price using decimal types and NUMERIC(19,2); no floating point.
@@ -198,7 +200,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 Stage 5.0 must close design decisions and record any required ADR before implementation of the affected behavior. A proposal in this plan is not silently treated as an already accepted business rule until its decision is recorded. Any change to accepted commercial rules requires explicit approval and updates to the source requirements, ADRs, tests and acceptance matrix.
 
-Stage 5.0 design is closed. Stage 5.1 implementation began after explicit user authorization on 2026-12-16. Stage 5.1 Customers implementation and local automated verification are complete. Stage 5.2 Catalog requires separate authorization. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
+Stage 5.0 design is closed. Stage 5.1 implementation began after explicit user authorization on 2026-12-16. Stage 5.1 Customers implementation and local automated verification are complete. Stage 5.2 Catalog was explicitly authorized on 2026-12-16; implementation and local verification are in progress. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
 
 ## 9. Stage 5.0 approved decision record
 
