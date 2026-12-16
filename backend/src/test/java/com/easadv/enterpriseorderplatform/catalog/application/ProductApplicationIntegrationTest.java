@@ -223,6 +223,28 @@ class ProductApplicationIntegrationTest {
     }
 
     @Test
+    void administratorCanDeactivateAndReactivateProductThroughApi() throws Exception {
+        var product = service.create("api-status-sku", "API status product",
+                new BigDecimal("8.00"), admin());
+
+        mockMvc.perform(patch("/api/products/{id}/status", product.id())
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("admin-api"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"INACTIVE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("INACTIVE"));
+
+        mockMvc.perform(patch("/api/products/{id}/status", product.id())
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("admin-api"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
     void rejectsExcessivePriceScaleAtHttpBoundary() throws Exception {
         String body = """
                 {"sku":"precision-sku","description":"Precision product","price":"1.234"}
