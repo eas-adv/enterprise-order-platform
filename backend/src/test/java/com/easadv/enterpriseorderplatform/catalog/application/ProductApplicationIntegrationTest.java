@@ -80,6 +80,22 @@ class ProductApplicationIntegrationTest {
     }
 
     @Test
+    void productCommercialUpdateIsPersistedAndAudited() {
+        var product = service.create("sku-before-update", "Before update",
+                new BigDecimal("10.00"), admin());
+
+        var updated = service.update(product.id(), " sku-after-update ", "After update",
+                new BigDecimal("25.50"), admin());
+
+        assertEquals("SKU-AFTER-UPDATE", updated.sku());
+        assertEquals("After update", updated.description());
+        assertEquals(new BigDecimal("25.50"), updated.price());
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",
+                Integer.class, product.id()));
+    }
+
+    @Test
     void inactiveProductIsNotEligibleForNewOrders() {
         var product = service.create("sku-inactive", "Inactive product", new BigDecimal("5.00"), admin());
         service.changeStatus(product.id(), ProductStatus.INACTIVE, admin());
