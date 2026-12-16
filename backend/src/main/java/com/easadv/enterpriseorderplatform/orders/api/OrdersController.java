@@ -52,7 +52,7 @@ public class OrdersController {
     @GetMapping("/{orderId}")
     @PreAuthorize("hasAnyRole('CUSTOMER','FULFILLMENT_OPERATOR','ADMINISTRATOR')")
     public OrderResponse get(@PathVariable UUID orderId, @AuthenticationPrincipal Jwt jwt, Authentication authentication) {
-        boolean customer = jwt.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"));
+        boolean customer = authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"));
         OrderDetailView v = orders.get(jwt.getIssuer().toString(), jwt.getSubject(), customer, orderId);
         DeliveryAddressResponse address = v.deliveryAddress() == null ? null : new DeliveryAddressResponse(
                 v.deliveryAddress().postalCode(), v.deliveryAddress().street(), v.deliveryAddress().number(),
