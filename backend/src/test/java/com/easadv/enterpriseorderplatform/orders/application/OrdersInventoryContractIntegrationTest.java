@@ -208,6 +208,22 @@ class OrdersInventoryContractIntegrationTest {
     }
 
     @Test
+    void cancelledOrderCannotStartProcessingAgain() {
+        inventory.openBalance(PRODUCT_ID, 5, "cancelled start rejection opening balance");
+        orders.place(ISSUER, SUBJECT, "cancelled-start-rejection-key", collection(1));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        orders.cancel(ISSUER, SUBJECT, orderId, true, false,
+                OrderCancellationReason.CUSTOMER_REQUEST, null);
+
+        assertThrows(com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingStartException.class,
+                () -> processing.start(orderId, ISSUER, "fulfillment-operator-after-cancel"));
+        assertEquals("CANCELLED", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("RELEASED", jdbc.queryForObject(
+                "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId));
+    }
+
+    @Test
     void processingStartTransitionsOrderAndPreservesInventoryReservation() {
         inventory.openBalance(PRODUCT_ID, 5, "processing start opening balance");
         orders.place(ISSUER, SUBJECT, "processing-start-key", collection(3));
@@ -294,6 +310,23 @@ class OrdersInventoryContractIntegrationTest {
             start.countDown();
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void confirmedOrderCannotSkipDirectlyToCompletion() {
+        inventory.openBalance(PRODUCT_ID, 5, "confirmed completion rejection opening balance");
+        orders.place(ISSUER, SUBJECT, "confirmed-completion-rejection-key", collection(1));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+
+        assertThrows(com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingCompleteException.class,
+                () -> processing.complete(orderId, ISSUER, "fulfillment-operator-premature", null));
+
+        assertEquals("CONFIRMED", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("RESERVED", jdbc.queryForObject(
+                "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM processing.fulfillment_completion WHERE order_id = ?", Integer.class, orderId));
     }
 
     @Test
