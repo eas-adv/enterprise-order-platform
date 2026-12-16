@@ -165,7 +165,14 @@ class KeycloakEndToEndIntegrationTest {
                 HttpResponse.BodyHandlers.ofString());
 
         assertTrue(loginResponse.statusCode() == 302 || loginResponse.statusCode() == 303,
-                "Keycloak must redirect after successful interactive login: " + loginResponse.body());
+                "Keycloak must redirect after successful interactive login. "
+                        + "authorizationUri=" + authorizationUri
+                        + "; formAction=" + action
+                        + "; cookies=" + cookies.getCookieStore().getCookies().stream()
+                                .map(cookie -> cookie.getName() + "@" + cookie.getDomain()
+                                        + cookie.getPath() + ";secure=" + cookie.getSecure())
+                                .toList()
+                        + "; response=" + loginResponse.body());
         String callbackLocation = loginResponse.headers().firstValue("Location")
                 .orElseThrow(() -> new AssertionError("Keycloak did not return the authorization callback"));
         Map<String, String> callback = queryParameters(URI.create(callbackLocation));
