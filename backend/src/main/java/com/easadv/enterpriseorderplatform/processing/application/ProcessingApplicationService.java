@@ -4,6 +4,7 @@ import com.easadv.enterpriseorderplatform.audit.application.AuditEvent;
 import com.easadv.enterpriseorderplatform.audit.application.AuditRecorder;
 import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingStart;
 import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingComplete;
+import com.easadv.enterpriseorderplatform.orders.application.contract.OrderCompletionOwnership;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservationConsume;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,15 +16,18 @@ import java.util.UUID;
 public class ProcessingApplicationService {
     private final OrderProcessingStart orders;
     private final OrderProcessingComplete orderCompletion;
+    private final OrderCompletionOwnership ownership;
     private final OrderInventoryReservationConsume inventory;
     private final FulfillmentCompletionStore completions;
     private final AuditRecorder audit;
 
     public ProcessingApplicationService(OrderProcessingStart orders, OrderProcessingComplete orderCompletion,
+                                         OrderCompletionOwnership ownership,
                                          OrderInventoryReservationConsume inventory,
                                          FulfillmentCompletionStore completions, AuditRecorder audit) {
         this.orders = orders;
         this.orderCompletion = orderCompletion;
+        this.ownership = ownership;
         this.inventory = inventory;
         this.completions = completions;
         this.audit = audit;
@@ -52,6 +56,13 @@ public class ProcessingApplicationService {
                 "ORDER", orderId, completedAt,
                 "fulfillmentMethod=" + fulfillmentMethod
                         + (proofReference == null ? "" : ";proofReference=" + proofReference)));
+    }
+
+    @Transactional(readOnly = true)
+    public FulfillmentCompletionData getCompletion(UUID orderId, String actorIssuer,
+                                                   String actorSubject, boolean customerRole) {
+        if (customerRole) ownership.assertCustomerOwnsOrder(orderId, actorIssuer, actorSubject);
+        return completions.find(orderId).orElseThrow(FulfillmentCompletionNotFoundException::new);
     }
 
 }
