@@ -1,6 +1,8 @@
 package com.easadv.enterpriseorderplatform.inventory.application;
 
 import com.easadv.enterpriseorderplatform.catalog.application.ProductApplicationService;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryDirectory;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductPageRequest;
 import com.easadv.enterpriseorderplatform.audit.application.AuditRecorder;
 import com.easadv.enterpriseorderplatform.inventory.domain.StockAdjustmentReason;
 import com.easadv.enterpriseorderplatform.inventory.domain.InsufficientAvailableStockException;
@@ -64,6 +66,7 @@ class InventoryApplicationIntegrationTest {
 
     @Autowired InventoryApplicationService inventory;
     @Autowired ProductApplicationService products;
+    @Autowired CatalogInventoryDirectory catalogInventory;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mockMvc;
 
@@ -257,9 +260,12 @@ class InventoryApplicationIntegrationTest {
     }
     @Test
     void inventoryProductListIsAuthenticatedPaginatedAndIncludesZeroBalances() throws Exception {
+        long existingProducts = catalogInventory.listProductIds(
+                new CatalogProductPageRequest(0, 100, "sku", "ASC")).totalElements();
         UUID first = product();
         UUID second = product();
         inventory.openBalance(first, 8, null);
+        long expectedTotal = existingProducts + 2;
 
         mockMvc.perform(get("/api/inventory/products?page=0&size=1&sortBy=sku&direction=ASC")
                         .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-list"))
@@ -267,9 +273,19 @@ class InventoryApplicationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.page").value(0))
                 .andExpect(jsonPath("$.size").value(1))
-                .andExpect(jsonPath("$.totalElements").value(2))
-                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.totalElements").value(expectedTotal))
+                .andExpect(jsonPath("$.totalPages").value(expectedTotal))
                 .andExpect(jsonPath("$.content.length()").value(1));
+
+        mockMvc.perform(get("/api/inventory/products?page=0&size=100&sortBy=sku&direction=ASC")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-list-all"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(expectedTotal))
+                .andExpect(jsonPath("$.content[?(@.productId == '" + first + "')].available")
+                        .value(List.of(8)))
+                .andExpect(jsonPath("$.content[?(@.productId == '" + second + "')].available")
+                        .value(List.of(0)));
     }
 
     @Test
