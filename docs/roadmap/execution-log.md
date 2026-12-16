@@ -63,7 +63,7 @@ This log records actual repository changes and validation evidence for the eight
 ## Stage 05 — MVP domain and business capabilities
 
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`.
-- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implemented and locally verified; Stage 5.2 Catalog approved and implementation in progress.
+- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implemented and locally verified; Stage 5.2 Catalog implementation published and locally verified.
 - **Plan:** [Stage 05 — Domain and MVP](stage-05-domain-mvp.md).
 - **Planning actions:** aligned the implementation plan to the eight-stage construction roadmap; documented work packages 5.0–5.7; recorded the approved commercial baseline, architecture constraints, critical acceptance scenarios and explicit exclusions; added Stage 05 acceptance rows.
 - **Stage 5.0 closure:** all nine design decision areas were explicitly approved and recorded in requirements, architecture and ADRs. See the Stage 05.0 record below.
@@ -97,14 +97,14 @@ This log records actual repository changes and validation evidence for the eight
 ## Stage 05.2 — Catalog
 
 - **Date:** 2026-12-16
-- **Status:** Design approved; implementation in progress; no local build or runtime verification claimed yet.
+- **Status:** Implementation published to main and locally verified — JDK 25 clean Maven build and PostgreSQL 19 Testcontainers suite passed on 2026-12-16.
 - **Authorization:** user explicitly approved the consolidated Catalog decision package and authorized advancement.
 - **Specification:** [Stage 5.2 Catalog Domain and Implementation Specification](stage-05-2-catalog-design.md).
 - **Approved rules:** server UUID; normalized unique SKU across all statuses; required bounded description; final nonnegative BRL price using BigDecimal/NUMERIC(19,2) with excess scale rejected; ACTIVE/INACTIVE lifecycle; authenticated reads; administrator-only writes; same-transaction Audit facts; published product eligibility/current-price contract.
 - **Published implementation:** Product domain and lifecycle; ProductStore port and ProductDirectory/ProductSnapshot contract; application service; JPA persistence adapter and Flyway V3; REST create/list/read/update/status endpoints; scoped RFC 9457 exception handling; domain and PostgreSQL/MockMvc integration tests; Flyway and Spring persistence tests updated for migration V3.
 - **Implementation boundary:** Catalog owns product identity and commercial data only. Inventory owns stock. Orders will own immutable order-line snapshots. Categories, brands, media, variants, barcode, promotions, discounts, freight, tax/fiscal logic and multiple currencies remain excluded.
 - **GitHub Actions:** push-triggered CI run 133 completed successfully for commit `212648a`; its only job was Repository validation/documentation checks. It did not compile the backend or execute Java/Testcontainers tests.
-- **Next evidence gate:** user synchronizes Ubuntu, then runs JDK 25 clean Maven verification with PostgreSQL 19 Testcontainers. Stage 5.2 is not complete until the local result and synchronized HEAD are confirmed.
+- **Local verification evidence (2026-12-16):** user synchronized Ubuntu to `e6a6365a3934927ccb642d79b9ed878503bff73d` (matching `origin/main`) and ran `./mvnw -B clean verify` from `backend/` with OpenJDK/Javac 25.0.5.1 and Docker Engine 29.10.2. Testcontainers started `postgres:19.0-alpine3.25`. Surefire reported **66 tests, 0 failures, 0 errors, 0 skipped**; the executable Spring Boot JAR was packaged and Maven returned **BUILD SUCCESS** (49.419 seconds). Test groups: Customer domain 5; CPF/CNPJ 8; Customers integration 10; Product domain 7; Catalog integration 13; persistence context 1; Flyway PostgreSQL 1; JWT decoder 5; Keycloak role converter 3; audience validator 3; HTTP security 7; module boundaries 3. Catalog integration evidence includes normalized SKU uniqueness, lifecycle/eligibility, pagination and sorting, API authorization/validation, audit facts and audit-failure rollback. The run emitted non-fatal Flyway PostgreSQL-19-verification, Mockito/Byte Buddy dynamic-agent and Maven Wrapper/ADR version discrepancy warnings; none caused test/build failure. This is automated local verification with PostgreSQL Testcontainers, not a live Keycloak-issued-token-to-API round trip.
 
 ## Stage status
 
@@ -114,7 +114,7 @@ This log records actual repository changes and validation evidence for the eight
 | 02 | Development infrastructure | Completed — local runtime validated |
 | 03 | Backend architecture and module structure | Completed — ArchUnit tests passed; local checkout clean |
 | 04 | Persistence and security | Completed — implementation commit `69ca64b` published; local checkout clean and synchronized |
-| 05 | MVP domain and business capabilities | Stage 5.0 design closed; Stage 5.1 Customers implemented and locally verified; Stage 5.2 Catalog approved and implementation in progress |
+| 05 | MVP domain and business capabilities | Stage 5.0 design closed; Stage 5.1 Customers and Stage 5.2 Catalog implemented and locally verified; Stage 5.3 Inventory not started |
 | 06 | Angular frontend | Not started |
 | 07 | Tests, integration and quality | Not started |
 | 08 | Automation and production-readiness preparation | Not started |
