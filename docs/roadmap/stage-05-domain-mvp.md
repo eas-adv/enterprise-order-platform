@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure completed; Stage 5.1 implementation in progress; local validation pending.
+- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implementation and local verification completed; Stage 5.2 awaits separate authorization.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
@@ -77,7 +77,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 ### 5.1 — Customers
 
-**Status: IN PROGRESS — initial implementation published to main; local JDK 25 / PostgreSQL 19 verification pending.**
+**Status: IMPLEMENTED AND LOCALLY VERIFIED — initial Customers vertical slice published to main; JDK 25 clean verification passed against PostgreSQL 19 Testcontainers.**
 
 - Individual and legal-entity profiles with required fields, local CPF validation, and support for both legacy numeric and current alphanumeric CNPJ check-digit validation.
 - Normalize tax identifiers and enforce uniqueness across active and inactive records at the database boundary.
@@ -86,6 +86,8 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 - Publish stable customer directory and order-eligibility application contracts; inactive customers are rejected.
 - Preserve customer commercial-name and tax-identifier snapshots in orders.
 - Add domain, validation, persistence, API and authorization tests.
+
+**Stage 5.1 verification evidence (2026-12-16):** `./mvnw -B clean verify` completed with `BUILD SUCCESS` on OpenJDK 25.0.5.1 and Docker Engine 29.10.2. Surefire: 46 tests, 0 failures, 0 errors, 0 skipped. Customers domain (5), CPF/CNPJ (8), Customers PostgreSQL/MockMvc integration (10), persistence context (1), Flyway PostgreSQL (1), JWT decoder (5), role converter (3), audience validator (3), HTTP security (7), and module boundaries (3) all passed. PostgreSQL 19.0 Testcontainers started successfully; Flyway migrations and Spring Boot JAR packaging completed. The alphanumeric CNPJ `00.000.000/E08G-12` was normalized and its database uniqueness verified. This is local automated verification, not a live Keycloak-issued-token-to-customer API round trip. Full ArchUnit dependency-matrix enforcement remains assigned to 5.6. Known non-fatal warnings: Flyway's latest verified PostgreSQL major is 18; Mockito/Byte Buddy dynamically attached an agent. Maven Wrapper 3.10.3 versus ADR 0003's Maven 3.9.x line remains unresolved.
 
 ### 5.2 — Catalog
 
@@ -196,7 +198,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 Stage 5.0 must close design decisions and record any required ADR before implementation of the affected behavior. A proposal in this plan is not silently treated as an already accepted business rule until its decision is recorded. Any change to accepted commercial rules requires explicit approval and updates to the source requirements, ADRs, tests and acceptance matrix.
 
-Stage 5.0 design is closed. Stage 5.1 implementation began after explicit user authorization on 2026-12-16. The current slice is in progress and awaits local validation. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
+Stage 5.0 design is closed. Stage 5.1 implementation began after explicit user authorization on 2026-12-16. Stage 5.1 Customers implementation and local automated verification are complete. Stage 5.2 Catalog requires separate authorization. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
 
 ## 9. Stage 5.0 approved decision record
 
