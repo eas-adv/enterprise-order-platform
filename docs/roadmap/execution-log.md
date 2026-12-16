@@ -168,3 +168,15 @@ This log records actual repository changes and validation evidence for the eight
 - **Later roadmap:** Stage 06 Angular 22 frontend; Stage 07 integrated tests and quality; Stage 08 automation and production-readiness preparation.
 - **CI quota policy:** `.github/workflows/ci.yml` remains manual-dispatch-only. No CI run was triggered for Stage 5.5. One consolidated Actions run remains deferred until the user authorizes the final point after the relevant implementation/validation work.
 - **Known non-blocking alignment items:** Flyway's PostgreSQL 19 support-verification warning (latest verified major 18), Mockito/Byte Buddy dynamic-agent warning, and Maven Wrapper distribution 3.10.3 versus ADR 0003's Maven 3.9.x line discrepancy remain visible and unresolved; do not silently suppress or alter them.
+
+## Stage 05.6.1 — Complete executable module dependency matrix
+
+- **Date:** 2026-12-16
+- **Status:** Source implementation and documentation published to `main`; consolidated local verification pending after Stage 5.6.6.
+- **Scope:** Convert the approved eight-module dependency matrix into executable ArchUnit guardrails without changing production behavior.
+- **Implementation:** Replaced the partial provider-specific checks with a rule for each consumer module (identity, customers, catalog, inventory, orders, processing, notifications and audit). Undeclared provider dependencies are rejected. For declared providers, direct imports of provider API, domain, infrastructure and application implementation packages are rejected; published application contracts remain the only permitted cross-module entry points. Audit's existing `AuditRecorder`/`AuditEvent` contract in `audit.application` is documented as the current package-layout exception.
+- **Preserved rules:** domain framework independence; API isolation from infrastructure; application isolation from HTTP API; absence of module cycles.
+- **Files:** `backend/src/test/java/com/easadv/enterpriseorderplatform/architecture/ModuleBoundaryTest.java`; `docs/architecture/module-boundaries.md`; `docs/roadmap/stage-05-domain-mvp.md`; `docs/roadmap/acceptance-matrix.md`.
+- **Commits:** implementation `bde15bd5cbc5cdef002d78493234e8f343caf32f`; architecture documentation `6624a676e09b75a780f6cdcdeb58ec6a6d2724f6`; Stage 05 roadmap `2025828043de76f6fff0a98607a92bdc3f4f9042`; acceptance matrix `COMMIT_TO_BE_FILLED`.
+- **Verification boundary:** no Maven compilation, test execution or GitHub Actions run was performed for this increment. It will be included in the single consolidated Stage 5.6 local verification after all six increments. Do not treat source publication as build success.
+- **Next:** Stage 5.6.2 — audit append-only behavior, operation coverage and same-transaction rollback acceptance.
