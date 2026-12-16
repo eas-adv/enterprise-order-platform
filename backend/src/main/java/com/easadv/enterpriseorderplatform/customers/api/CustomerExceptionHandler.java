@@ -1,0 +1,25 @@
+package com.easadv.enterpriseorderplatform.customers.api;
+import com.easadv.enterpriseorderplatform.customers.application.*;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.*;
+import org.springframework.web.bind.annotation.*;
+import java.net.URI;
+@RestControllerAdvice
+public class CustomerExceptionHandler {
+ @ExceptionHandler(IllegalArgumentException.class)
+ ResponseEntity<ProblemDetail> invalid(IllegalArgumentException e) { return problem(HttpStatus.BAD_REQUEST,"invalid-customer",e.getMessage()); }
+ @ExceptionHandler(CustomerNotFoundException.class)
+ ResponseEntity<ProblemDetail> missing(CustomerNotFoundException e) { return problem(HttpStatus.NOT_FOUND,"customer-not-found",e.getMessage()); }
+ @ExceptionHandler(UnmappedCustomerIdentityException.class)
+ ResponseEntity<ProblemDetail> unmapped(UnmappedCustomerIdentityException e) { return problem(HttpStatus.FORBIDDEN,"unmapped-customer-identity",e.getMessage()); }
+ @ExceptionHandler(DataIntegrityViolationException.class)
+ ResponseEntity<ProblemDetail> conflict(DataIntegrityViolationException e) {
+  return problem(HttpStatus.CONFLICT,"customer-conflict","A customer tax identifier or identity link already exists");
+ }
+ private ResponseEntity<ProblemDetail> problem(HttpStatus status,String code,String detail) {
+  ProblemDetail body=ProblemDetail.forStatusAndDetail(status,detail);
+  body.setType(URI.create("https://errors.enterprise-order-platform.invalid/"+code));
+  body.setTitle(status.getReasonPhrase());body.setProperty("code",code);
+  return ResponseEntity.status(status).body(body);
+ }
+}
