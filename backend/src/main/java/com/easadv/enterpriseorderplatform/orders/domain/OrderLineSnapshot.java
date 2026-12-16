@@ -9,7 +9,8 @@ public record OrderLineSnapshot(UUID productId, String sku, String description,
                                 BigDecimal lineTotal) {
     public static OrderLineSnapshot create(UUID productId, String sku, String description,
                                            long quantity, BigDecimal unitPrice, String currency) {
-        if (productId == null || sku == null || sku.isBlank() || description == null || description.isBlank()
+        if (productId == null || sku == null || sku.isBlank() || sku.length() > 64
+                || description == null || description.isBlank() || description.length() > 1000
                 || quantity <= 0 || unitPrice == null || unitPrice.signum() < 0) {
             throw new IllegalArgumentException("Invalid order line");
         }
