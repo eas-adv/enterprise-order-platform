@@ -48,4 +48,5 @@ Enforce roles and resource ownership server-side. Generate OpenAPI from implemen
 
 - `POST /api/processing/orders/{orderId}/start` is restricted to `FULFILLMENT_OPERATOR` and `ADMINISTRATOR`; it conditionally changes `CONFIRMED -> PROCESSING` and records actor/time.
 - `POST /api/processing/orders/{orderId}/completion` records actual collection/delivery, conditionally changes `PROCESSING -> COMPLETED`, consumes the full reservation and persists immutable evidence atomically. Optional proof reference is opaque and limited to 512 characters; file upload is excluded.
-- `GET /api/processing/orders/{orderId}/completion` is owner/operations scoped. No partial fulfillment or intermediate statuses are exposed.
+- `GET /api/processing/orders/{orderId}/completion` is owner/operations scoped. Customer ownership is verified through the Orders published contract; operators and administrators may read operational evidence. The response exposes fulfillment method, UTC completion time and optional proof reference, but not internal actor issuer/subject values.
+- Both command endpoints derive actor identity from the validated JWT. Invalid state or unavailable reservation returns 409; missing/invisible completion evidence returns 404.
