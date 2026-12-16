@@ -7,10 +7,14 @@ import com.easadv.enterpriseorderplatform.inventory.domain.InsufficientAvailable
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -23,9 +27,14 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.*;
 
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Testcontainers
 class InventoryApplicationIntegrationTest {
@@ -56,6 +65,7 @@ class InventoryApplicationIntegrationTest {
     @Autowired InventoryApplicationService inventory;
     @Autowired ProductApplicationService products;
     @Autowired JdbcTemplate jdbc;
+    @Autowired MockMvc mockMvc;
 
     private UUID product() {
         return products.create("INV-" + UUID.randomUUID(), "Inventory test product",
@@ -177,6 +187,39 @@ class InventoryApplicationIntegrationTest {
         } finally {
             pool.shutdownNow();
         }
+    }
+
+    @Test
+    void inventoryOperatorCanOpenStockAndCustomerCannotAdjust() throws Exception {
+        UUID productId = product();
+        mockMvc.perform(post("/api/inventory/products/{id}/opening-balance", productId)
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("operator-api"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_INVENTORY_OPERATOR")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\\"quantity\\":12,\\"note\\":\\"Initial count\\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.onHand").value(12))
+                .andExpect(jsonPath("$.reserved").value(0))
+                .andExpect(jsonPath("$.available").value(12));
+
+        UUID anotherProduct = product();
+        mockMvc.perform(post("/api/inventory/products/{id}/opening-balance", anotherProduct)
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-api"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\\"quantity\\":5}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void anyAuthenticatedRoleCanReadBalance() throws Exception {
+        UUID productId = product();
+        mockMvc.perform(get("/api/inventory/products/{id}", productId)
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-api"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.productId").value(productId.toString()))
+                .andExpect(jsonPath("$.available").value(0));
     }
 
     @Test
