@@ -12,7 +12,7 @@ import java.util.UUID;
 
 @Service
 @Transactional
-public class ProductApplicationService implements ProductDirectory {
+public class ProductApplicationService implements ProductDirectory, CatalogInventoryDirectory {
     private final ProductStore products;
     private final AuditRecorder audit;
 
@@ -62,6 +62,20 @@ public class ProductApplicationService implements ProductDirectory {
     @Transactional(readOnly = true)
     public ProductPage list(ProductStatus status, ProductPageRequest request) {
         return products.findPage(status, request);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean exists(UUID productId) {
+        return products.findById(productId).isPresent();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CatalogProductIdPage listProductIds(ProductPageRequest request) {
+        ProductPage page = products.findPage(null, request);
+        return new CatalogProductIdPage(page.content().stream().map(Product::id).toList(),
+                page.page(), page.size(), page.totalElements(), page.totalPages());
     }
 
     @Override
