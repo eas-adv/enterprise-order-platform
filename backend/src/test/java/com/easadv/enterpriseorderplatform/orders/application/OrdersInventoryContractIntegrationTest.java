@@ -286,8 +286,9 @@ class OrdersInventoryContractIntegrationTest {
                     second.get(20, java.util.concurrent.TimeUnit.SECONDS));
             assertEquals("PROCESSING", jdbc.queryForObject(
                     "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
-            assertEquals(1, jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id = ?", Integer.class, orderId));
+            verify(audit, times(1)).record(argThat(event ->
+                    "ORDER_PROCESSING_STARTED".equals(event.action())
+                            && orderId.equals(event.aggregateId())));
         } finally {
             start.countDown();
             executor.shutdownNow();
