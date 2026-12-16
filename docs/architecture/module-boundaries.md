@@ -61,3 +61,8 @@ ArchUnit verifies domain framework independence, API isolation from infrastructu
 
 ## Stage 5.0 dependency enforcement
 The Audit dependency is intentionally one-way: producer application layers may call only the published Audit recording contract. Audit has no dependency on any producer. No producer may import Audit persistence/domain implementation or write its tables. ArchUnit must allow the declared producer-to-Audit application-contract dependency and reject all other undeclared cross-module dependencies, including reverse Audit dependencies and direct cross-module persistence access. Positive and negative tests are required.
+
+
+## Stage 5.3 Inventory contract boundary
+
+Inventory publishes application contracts for availability queries, reservation, reservation consumption and release. Orders may call availability/reserve/release; Processing may call consumption. Contracts contain only stable Java values/records (UUID, integer quantities and result types), never Spring, JPA, SQL or infrastructure types. Inventory owns every stock and reservation write. No consumer may access Inventory tables, repositories or infrastructure directly. The synchronous calls participate in the caller's transaction; Audit is invoked only through its published recording contract.
