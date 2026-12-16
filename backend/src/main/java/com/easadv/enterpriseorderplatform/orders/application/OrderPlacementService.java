@@ -156,7 +156,7 @@ public class OrderPlacementService {
 
     @Transactional
     public String completeProcessing(
-            UUID orderId, String issuer, String subject, Instant completedAt) {
+            UUID orderId, Instant completedAt) {
         OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
         boolean transitioned = store.completeProcessingOrder(orderId, issuer, subject, completedAt);
         if (!transitioned) throw new OrderLifecycleConflictException();
