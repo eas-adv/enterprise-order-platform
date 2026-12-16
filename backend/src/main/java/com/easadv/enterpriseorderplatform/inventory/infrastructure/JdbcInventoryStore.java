@@ -24,8 +24,13 @@ public class JdbcInventoryStore implements InventoryStore {
         String placeholders = String.join(",", Collections.nCopies(productIds.size(), "?"));
         String sql = "SELECT product_id,on_hand,reserved FROM inventory.stock_balance WHERE product_id IN (" + placeholders + ")";
         Map<UUID, StockBalance> balances = new HashMap<>();
-        jdbc.query(sql, rs -> balances.put(rs.getObject("product_id", UUID.class),
-                new StockBalance(rs.getLong("on_hand"), rs.getLong("reserved"))), productIds.toArray());
+        jdbc.query(sql, rs -> {
+            while (rs.next()) {
+                balances.put(rs.getObject("product_id", UUID.class),
+                        new StockBalance(rs.getLong("on_hand"), rs.getLong("reserved")));
+            }
+            return null;
+        }, productIds.toArray());
         return Map.copyOf(balances);
     }
 
