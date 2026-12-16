@@ -9,7 +9,7 @@ import java.util.UUID;
 public class CustomerIdentityLinkJpaEntity {
  @Id @Column(nullable=false,length=512) private String issuer;
  @Id @Column(nullable=false,length=255) private String subject;
- @Column(name="customer_id",nullable=false,unique=true) private UUID customerId;
+ @Column(name="customer_id",nullable=false,unique=false) private UUID customerId;
  @Column(name="created_at",nullable=false) private Instant createdAt;
  protected CustomerIdentityLinkJpaEntity() {}
  CustomerIdentityLinkJpaEntity(String issuer,String subject,UUID customerId,Instant createdAt) {
