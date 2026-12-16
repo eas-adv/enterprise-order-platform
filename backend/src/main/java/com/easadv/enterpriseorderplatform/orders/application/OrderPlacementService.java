@@ -149,6 +149,7 @@ public class OrderPlacementService {
 
     @Transactional
     public void startProcessing(UUID orderId, String issuer, String subject, Instant startedAt) {
+        store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
         boolean transitioned = store.startConfirmedOrder(orderId, issuer, subject, startedAt);
         if (!transitioned) throw new OrderLifecycleConflictException();
     }
