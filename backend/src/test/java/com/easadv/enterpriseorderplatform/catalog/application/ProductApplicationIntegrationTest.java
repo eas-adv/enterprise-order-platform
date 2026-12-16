@@ -104,13 +104,17 @@ class ProductApplicationIntegrationTest {
         service.create("sku-page-b", "Page B", new BigDecimal("2.00"), admin());
         service.create("sku-page-a", "Page A", new BigDecimal("1.00"), admin());
 
-        ProductPage page = service.list(ProductStatus.ACTIVE,
+        ProductPage firstPage = service.list(ProductStatus.ACTIVE,
                 new ProductPageRequest(0, 1, "sku", "ASC"));
+        ProductPage secondPage = service.list(ProductStatus.ACTIVE,
+                new ProductPageRequest(1, 1, "sku", "ASC"));
 
-        assertEquals(1, page.content().size());
-        assertEquals(1, page.size());
-        assertTrue(page.totalElements() >= 2);
-        assertEquals("SKU-PAGE-A", page.content().getFirst().sku());
+        assertEquals(1, firstPage.content().size());
+        assertEquals(1, firstPage.size());
+        assertTrue(firstPage.totalElements() >= 2);
+        assertEquals(1, secondPage.content().size());
+        assertTrue(firstPage.content().getFirst().sku()
+                .compareTo(secondPage.content().getFirst().sku()) < 0);
     }
 
     @Test
