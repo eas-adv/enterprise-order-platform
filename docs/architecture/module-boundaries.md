@@ -70,3 +70,12 @@ Inventory publishes application contracts for availability queries, reservation,
 ## Stage 5.4 Orders published-contract boundary
 
 Orders consumes only Identity `application.contract.CustomerIdentityLookup`, Customers `application.contract.CustomerOrderDirectory` and `OrderCustomerSnapshot`, Catalog `application.contract.ProductOrderDirectory` and `OrderProductSnapshot`, Inventory `application.contract.OrderInventoryReservation` and `OrderReservationLine`, and Audit's published `AuditRecorder` / `AuditEvent` recording contract. Provider adapters translate internal exceptions to contract-level outcomes. Orders must not import provider root `application`, API, domain or infrastructure packages. Inventory's own Catalog dependency remains restricted to Catalog's read-only application.contract package.
+
+
+## Stage 5.5 lifecycle contracts
+
+Inventory publishes `OrderInventoryReservationRelease` and the corresponding consumption contract from `inventory.application.contract`. Their adapters delegate to Inventory's own application service; consumers must not import Inventory's application implementation, domain, infrastructure or API packages. Reservation transitions execute synchronously in the caller's transaction and Inventory remains responsible for its own audit facts.
+
+Orders publishes conditional lifecycle commands and read-only order facts for Processing from `orders.application.contract`. Orders owns all commercial order status changes. Processing may coordinate the transition and inventory operation but may not update Orders tables or change order state directly. Orders must not depend on Processing.
+
+Processing owns immutable fulfillment completion evidence and orchestration only. It may depend on Orders, Inventory and Audit published contracts. Audit remains dependency-free. The module dependency matrix is unchanged.
