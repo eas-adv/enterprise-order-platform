@@ -207,3 +207,16 @@ This log records actual repository changes and validation evidence for the eight
 - **Commits:** HTTP role matrix `c55f52950d6a486ff2e140643a0e3572f5a8464b`, administrator route gate `be576596635d6d5ca3bf356b9dc57809cbb69edd`, cancellation rules `8bbafdbbe32d7fe9a0e9b8185f43aceb736e80bf`, customer cancellation restriction `c3d99758fc3cc7a19e638ba4f0303f3644003109`.
 - **Verification boundary:** tests have not yet been compiled or run; no GitHub Actions run was triggered. Live Keycloak-issued-token-to-backend testing remains Stage 5.6.5.
 - **Next:** Stage 5.6.4 — sensitive-data/logging, exception and repository secret review.
+
+## Stage 05.6.4 — Sensitive-data, logging, exception and repository-secret review
+
+- **Date:** 2026-12-16
+- **Status:** Logging/configuration guardrails, privacy test and documentation published to main; consolidated local verification pending after all six Stage 5.6 increments.
+- **Logging controls:** local application package level changed from DEBUG to INFO. Added an ArchUnit rule prohibiting business modules from referencing SLF4J, Log4j, JUL or PrintStream console-output APIs; no safe-logging policy currently exists, so direct application logging is intentionally disallowed rather than risking PII/token disclosure.
+- **Exception review:** CustomerTaxIdentifier returns generic required/invalid messages without embedding the supplied CPF/CNPJ. Added an API integration assertion that the invalid tax identifier response detail is generic. Customer, Product and Inventory exception handlers expose rule messages or generic conflict details; Orders and Processing map ownership, persistence and lifecycle failures to generic Problem Details.
+- **API exposure review:** Customer tax/contact details are returned only to the mapped customer at /api/customers/me or to administrators on provisioning/status operations. Issuer/subject internals are not returned. Order responses exclude CPF/CNPJ; fulfillment completion responses exclude actor issuer/subject; no Audit read API is present.
+- **Secret/configuration review:** tracked tree contains only .env.example among environment files, with placeholders; populated .env* is ignored. Compose and application profiles inject secrets via environment variables. Keycloak realm export has a public PKCE client, Direct Access Grants disabled, no demo users and no client secret. No external secret-scanner or penetration-test result is claimed.
+- **Files:** application-local.yml; ModuleBoundaryTest.java; Customer integration test; security-architecture.md; Stage 05 roadmap and acceptance matrix.
+- **Commits:** local logging 6338ead05bfaec6cea4d60596c90a4c422727820; first logger guard be67f4addccc05668c00ec244a6970bbc034eac6; complete business-module/console guard e3f5ec50156588e17741ad22c01c9578d7720ebd; CPF error privacy test 8a017ecf8ea0c4de6da0c94b6871e81d1b879e43.
+- **Verification boundary:** no Maven build or CI run was performed. The final consolidated verification remains after 5.6.6.
+- **Next:** Stage 5.6.5 — real Keycloak-issued JWT through the live backend HTTP security chain.
