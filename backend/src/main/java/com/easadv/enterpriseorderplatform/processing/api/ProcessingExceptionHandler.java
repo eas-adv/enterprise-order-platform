@@ -5,6 +5,7 @@ import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProce
 import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingCompleteException;
 import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingCompleteNotFoundException;
 import com.easadv.enterpriseorderplatform.orders.application.contract.OrderCompletionOwnershipException;
+import com.easadv.enterpriseorderplatform.orders.application.contract.OrderCompletionIdentityException;
 import com.easadv.enterpriseorderplatform.processing.application.FulfillmentCompletionNotFoundException;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservationConsumeException;
 import org.springframework.http.HttpStatus;
@@ -42,6 +43,15 @@ public class ProcessingExceptionHandler {
         problem.setTitle(HttpStatus.NOT_FOUND.getReasonPhrase());
         problem.setProperty("code", "order-not-found");
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+    }
+
+    @ExceptionHandler(OrderCompletionIdentityException.class)
+    ResponseEntity<ProblemDetail> identityDenied(OrderCompletionIdentityException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN,
+                "Authenticated customer identity is not linked to an active customer");
+        problem.setTitle(HttpStatus.FORBIDDEN.getReasonPhrase());
+        problem.setProperty("code", "customer-identity-unmapped");
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
     }
 
     @ExceptionHandler({OrderCompletionOwnershipException.class, FulfillmentCompletionNotFoundException.class})
