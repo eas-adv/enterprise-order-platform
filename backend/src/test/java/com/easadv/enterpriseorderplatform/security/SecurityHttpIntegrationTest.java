@@ -125,7 +125,7 @@ class SecurityHttpIntegrationTest {
     @Test
     void processingStartMustAllowFulfillmentOperatorRole() throws Exception {
         mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/start")
-                        .with(jwt().jwt(token -> token.issuer(java.net.URI.create("https://issuer.example/realm"))
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
                                 .subject("processing-test-operator"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))))
                 .andExpect(status().isNotFound());
@@ -134,7 +134,7 @@ class SecurityHttpIntegrationTest {
     @Test
     void processingStartMustAllowAdministratorRole() throws Exception {
         mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/start")
-                        .with(jwt().jwt(token -> token.issuer(java.net.URI.create("https://issuer.example/realm"))
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
                                 .subject("processing-test-administrator"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"))))
                 .andExpect(status().isNotFound());
