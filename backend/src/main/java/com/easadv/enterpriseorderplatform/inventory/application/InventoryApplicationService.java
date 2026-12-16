@@ -112,17 +112,31 @@ public class InventoryApplicationService implements InventoryAvailability, Inven
         InventoryActor actor = actors.currentActor();
         Instant now = Instant.now();
         InventoryStore.ReservationBatch batch = store.findReservation(orderId)
-                .orElseThrow(() -> new IllegalStateException("Reservation does not exist"));
+                .orElseThrow(ReservationTransitionConflictException::new);
         List<UUID> productIds = batch.lines().keySet().stream().sorted().toList();
         Map<UUID, StockBalance> balances = store.lockBalances(productIds);
-        ReservationStatus next = consume ? batch.status().consume() : batch.status().release();
+        ReservationStatus next;
+        try {
+            next = consume ? batch.status().consume() : batch.status().release();
+        } catch (IllegalStateException exception) {
+            throw new ReservationTransitionConflictException();
+        }
         for (UUID productId : productIds) {
             StockBalance current = balances.get(productId);
             long quantity = batch.lines().get(productId);
-            StockBalance updated = consume ? current.consume(quantity) : current.release(quantity);
+            StockBalance updated;
+            try {
+                updated = consume ? current.consume(quantity) : current.release(quantity);
+            } catch (IllegalStateException exception) {
+                throw new ReservationTransitionConflictException();
+            }
             store.saveBalance(productId, updated, now);
         }
-        store.updateReservationStatus(batch.id(), batch.status(), next, now);
+        try {
+            store.updateReservationStatus(batch.id(), batch.status(), next, now);
+        } catch (IllegalStateException exception) {
+            throw new ReservationTransitionConflictException();
+        }
         audit.record(new AuditEvent(actor.issuer(), actor.subject(),
                 consume ? "STOCK_RESERVATION_CONSUMED" : "STOCK_RESERVATION_RELEASED",
                 "STOCK_RESERVATION", batch.id(), now, "orderId=" + orderId));
