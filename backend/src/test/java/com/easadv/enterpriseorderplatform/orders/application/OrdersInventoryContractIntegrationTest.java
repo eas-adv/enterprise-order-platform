@@ -327,6 +327,78 @@ class OrdersInventoryContractIntegrationTest {
     }
 
     @Test
+    void cancellationRacingWithProcessingStartAllowsExactlyOneLifecycleTransition() throws Exception {
+        inventory.openBalance(PRODUCT_ID, 5, "lifecycle race opening balance");
+        orders.place(ISSUER, SUBJECT, "cancel-start-race-key", collection(2));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<String> startProcessing = () -> {
+                ready.countDown();
+                if (!start.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to start lifecycle race");
+                }
+                Jwt workerJwt = Jwt.withTokenValue("lifecycle-race-token")
+                        .header("alg", "none").issuer(ISSUER)
+                        .subject("fulfillment-start-race").build();
+                SecurityContextHolder.getContext().setAuthentication(
+                        new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken(
+                                workerJwt, List.of(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))));
+                try {
+                    processing.start(orderId, ISSUER, "fulfillment-start-race");
+                    return "PROCESSING";
+                } catch (com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingStartException conflict) {
+                    return "CONFLICT";
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
+            };
+            java.util.concurrent.Callable<String> cancelOrder = () -> {
+                ready.countDown();
+                if (!start.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to start lifecycle race");
+                }
+                Jwt workerJwt = Jwt.withTokenValue("lifecycle-race-token")
+                        .header("alg", "none").issuer(ISSUER)
+                        .subject("fulfillment-cancel-race").build();
+                SecurityContextHolder.getContext().setAuthentication(
+                        new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken(
+                                workerJwt, List.of(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))));
+                try {
+                    orders.cancel(ISSUER, "fulfillment-cancel-race", orderId, false, false,
+                            OrderCancellationReason.OPERATIONAL_ISSUE, null);
+                    return "CANCELLED";
+                } catch (OrderLifecycleConflictException conflict) {
+                    return "CONFLICT";
+                } finally {
+                    SecurityContextHolder.clearContext();
+                }
+            };
+            var startFuture = executor.submit(startProcessing);
+            var cancelFuture = executor.submit(cancelOrder);
+            assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            start.countDown();
+            String startResult = startFuture.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            String cancelResult = cancelFuture.get(20, java.util.concurrent.TimeUnit.SECONDS);
+            assertNotEquals("CONFLICT", startResult + cancelResult);
+            assertTrue(startResult.equals("PROCESSING") ^ cancelResult.equals("CANCELLED"));
+            String finalStatus = jdbc.queryForObject(
+                    "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId);
+            assertEquals(startResult.equals("PROCESSING") ? "PROCESSING" : "CANCELLED", finalStatus);
+            String reservationStatus = jdbc.queryForObject(
+                    "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId);
+            assertEquals(finalStatus.equals("CANCELLED") ? "RELEASED" : "RESERVED", reservationStatus);
+            assertEquals(finalStatus.equals("CANCELLED") ? 0L : 2L, jdbc.queryForObject(
+                    "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
     void completionEvidenceCanBeReadByOwningCustomerAndHidesOtherCustomers() {
         inventory.openBalance(PRODUCT_ID, 5, "completion evidence ownership opening balance");
         orders.place(ISSUER, SUBJECT, "processing-completion-read-key", collection(1));
