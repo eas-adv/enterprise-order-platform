@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers and Stage 5.2 Catalog implementation and local verification completed; Stage 5.3 Inventory is the next work package.
+- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers and Stage 5.2 Catalog implementation and local verification completed; Stage 5.3 Inventory design approved and implementation authorized, not started.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
@@ -234,3 +234,6 @@ All nine design decisions below were explicitly approved and are binding MVP des
 | NFR-MNT-01..04 | All modules | Published contracts and dependency boundaries | No shared business persistence | ArchUnit allowlist/denylist and cycle tests |
 
 This is a responsibility and evidence map, not a claim that the listed endpoints, migrations or tests already exist. Stage 5.1–5.7 implement and verify these requirements incrementally.
+
+
+**Stage 5.3 authorization:** The user approved the consolidated Inventory design package on 2026-12-16. The binding design and decisions are recorded in [Stage 5.3 Inventory specification](stage-05-3-inventory-design.md). Implementation is authorized but has not started.
