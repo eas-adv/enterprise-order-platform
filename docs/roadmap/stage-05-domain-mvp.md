@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implementation and local verification completed; Stage 5.2 Catalog design approved and implementation in progress.
+- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers and Stage 5.2 Catalog implementation and local verification completed; Stage 5.3 Inventory is the next work package.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
@@ -91,7 +91,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 ### 5.2 — Catalog
 
-**Status: APPROVED — implementation published to main; local verification pending.** The complete decision package is recorded in [Stage 5.2 Catalog specification](stage-05-2-catalog-design.md). The approved rules include server UUID, normalized unique SKU (1–64), required description (1–1,000), nonnegative BRL NUMERIC(19,2) price with excess precision rejected, ACTIVE/INACTIVE lifecycle, administrator-only writes, authenticated reads, same-transaction Audit facts and a published product eligibility/current-price contract.
+**Status: IMPLEMENTED AND LOCALLY VERIFIED — implementation published to main; JDK 25 clean Maven verification passed with PostgreSQL 19 Testcontainers (66 backend tests, 0 failures/errors/skips) on 2026-12-16.** The complete decision package is recorded in [Stage 5.2 Catalog specification](stage-05-2-catalog-design.md). The approved rules include server UUID, normalized unique SKU (1–64), required description (1–1,000), nonnegative BRL NUMERIC(19,2) price with excess precision rejected, ACTIVE/INACTIVE lifecycle, administrator-only writes, authenticated reads, same-transaction Audit facts and a published product eligibility/current-price contract.
 
 - Product identity, unique SKU, description, active/inactive lifecycle.
 - Explicit BRL price using decimal types and NUMERIC(19,2); no floating point.
@@ -200,7 +200,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 Stage 5.0 must close design decisions and record any required ADR before implementation of the affected behavior. A proposal in this plan is not silently treated as an already accepted business rule until its decision is recorded. Any change to accepted commercial rules requires explicit approval and updates to the source requirements, ADRs, tests and acceptance matrix.
 
-Stage 5.0 design is closed. Stage 5.1 implementation began after explicit user authorization on 2026-12-16. Stage 5.1 Customers implementation and local automated verification are complete. Stage 5.2 Catalog was explicitly authorized on 2026-12-16; implementation and local verification are in progress. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
+Stage 5.0 design is closed. Stage 5.1 Customers and Stage 5.2 Catalog were explicitly authorized and their implementation plus local automated verification are complete. Stage 5.3 Inventory is the next separately authorized work package. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
 
 ## 9. Stage 5.0 approved decision record
 
