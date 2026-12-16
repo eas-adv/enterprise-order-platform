@@ -73,7 +73,8 @@ class OrdersInventoryContractIntegrationTest {
     @BeforeEach
     void prepareDatabaseAndJwtActor() {
         jdbc.execute("""
-                TRUNCATE TABLE inventory.stock_reservation_line, inventory.stock_reservation,
+                TRUNCATE TABLE processing.fulfillment_completion,
+                    inventory.stock_reservation_line, inventory.stock_reservation,
                     inventory.stock_adjustment, inventory.stock_balance,
                     orders.order_line, orders.order_header, orders.idempotency_record
                 """);
@@ -293,6 +294,119 @@ class OrdersInventoryContractIntegrationTest {
             start.countDown();
             executor.shutdownNow();
         }
+    }
+
+    @Test
+    void fulfillmentCompletionConsumesReservationAndPersistsImmutableEvidence() {
+        inventory.openBalance(PRODUCT_ID, 5, "completion integration opening balance");
+        orders.place(ISSUER, SUBJECT, "processing-complete-key", collection(3));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        processing.start(orderId, ISSUER, "fulfillment-operator-completer");
+
+        processing.complete(orderId, ISSUER, "fulfillment-operator-completer", "proof://delivery/123");
+
+        assertEquals("COMPLETED", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("CONSUMED", jdbc.queryForObject(
+                "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId));
+        assertEquals(2L, jdbc.queryForObject(
+                "SELECT on_hand FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals(0L, jdbc.queryForObject(
+                "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals("CUSTOMER_COLLECTION", jdbc.queryForObject(
+                "SELECT fulfillment_method FROM processing.fulfillment_completion WHERE order_id = ?",
+                String.class, orderId));
+        assertEquals("proof://delivery/123", jdbc.queryForObject(
+                "SELECT proof_reference FROM processing.fulfillment_completion WHERE order_id = ?",
+                String.class, orderId));
+        assertEquals("fulfillment-operator-completer", jdbc.queryForObject(
+                "SELECT actor_subject FROM processing.fulfillment_completion WHERE order_id = ?",
+                String.class, orderId));
+        verify(audit).record(argThat(event -> "ORDER_COMPLETED".equals(event.action())
+                && orderId.equals(event.aggregateId())));
+    }
+
+    @Test
+    void completionAuditFailureRollsBackOrderStockAndCompletionRecord() {
+        inventory.openBalance(PRODUCT_ID, 5, "completion rollback opening balance");
+        orders.place(ISSUER, SUBJECT, "processing-complete-audit-failure-key", collection(2));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        processing.start(orderId, ISSUER, "fulfillment-operator-rollback");
+        doAnswer(invocation -> {
+            AuditEvent event = invocation.getArgument(0);
+            if ("ORDER_COMPLETED".equals(event.action())) {
+                throw new IllegalStateException("simulated completion audit outage");
+            }
+            return null;
+        }).when(audit).record(any(AuditEvent.class));
+
+        assertThrows(IllegalStateException.class,
+                () -> processing.complete(orderId, ISSUER, "fulfillment-operator-rollback", null));
+
+        assertEquals("PROCESSING", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("RESERVED", jdbc.queryForObject(
+                "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId));
+        assertEquals(2L, jdbc.queryForObject(
+                "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM processing.fulfillment_completion WHERE order_id = ?", Integer.class, orderId));
+    }
+
+    @Test
+    void competingCompletionRequestsAllowExactlyOneTransition() throws Exception {
+        inventory.openBalance(PRODUCT_ID, 5, "completion concurrency opening balance");
+        orders.place(ISSUER, SUBJECT, "processing-complete-race-key", collection(1));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        processing.start(orderId, ISSUER, "fulfillment-operator-race");
+        java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<Boolean> attempt = () -> {
+                ready.countDown();
+                if (!start.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to start competing completion requests");
+                }
+                try {
+                    processing.complete(orderId, ISSUER, Thread.currentThread().getName(), null);
+                    return true;
+                } catch (com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingCompleteException conflict) {
+                    return false;
+                }
+            };
+            var first = executor.submit(attempt);
+            var second = executor.submit(attempt);
+            assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            start.countDown();
+            assertNotEquals(first.get(20, java.util.concurrent.TimeUnit.SECONDS),
+                    second.get(20, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals("COMPLETED", jdbc.queryForObject(
+                    "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM processing.fulfillment_completion WHERE order_id = ?",
+                    Integer.class, orderId));
+            assertEquals(0L, jdbc.queryForObject(
+                    "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void fulfillmentCompletionRecordsCannotBeUpdatedOrDeleted() {
+        inventory.openBalance(PRODUCT_ID, 5, "completion immutability opening balance");
+        orders.place(ISSUER, SUBJECT, "processing-complete-immutable-key", collection(1));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        processing.start(orderId, ISSUER, "fulfillment-operator-immutable");
+        processing.complete(orderId, ISSUER, "fulfillment-operator-immutable", null);
+
+        assertThrows(org.springframework.dao.DataAccessException.class, () ->
+                jdbc.update("UPDATE processing.fulfillment_completion SET proof_reference = 'changed' WHERE order_id = ?",
+                        orderId));
+        assertThrows(org.springframework.dao.DataAccessException.class, () ->
+                jdbc.update("DELETE FROM processing.fulfillment_completion WHERE order_id = ?", orderId));
     }
 
     private PlaceOrderCommand collection(long quantity) {
