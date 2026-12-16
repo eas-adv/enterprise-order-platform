@@ -193,3 +193,17 @@ This log records actual repository changes and validation evidence for the eight
 - **Commits:** migration `c1670b2ca828e90c3e009ffa773a7c670d8ffcf4`; customer audit tests `18e44bb42cc23b1bba8ed7b0bdc4db872dca6193`, `3c8b944c0c6577aeeaa71a34f44bff457d16d6d8`, `43c1f5b17b6de67b43d46da8099b97274fea5174`; Catalog rollback tests `1346ec9931f1033459d9592fb948b491af8b1a63`; migration expectations `06f5c6dd9443ec4cfae55234d7f6347fbff8f159`, `b77ec719c1bdb4d128a9705c92571a707939f8ef`.
 - **Verification boundary:** no Maven build or CI run was performed. The final consolidated JDK 25/PostgreSQL 19 verification remains scheduled after 5.6.6.
 - **Next:** Stage 5.6.3 — role authorization matrix and customer/resource ownership isolation.
+
+
+## Stage 05.6.3 — Role authorization matrix and resource ownership isolation
+
+- **Date:** 2026-12-16
+- **Status:** Role/ownership acceptance tests and architecture documentation published to `main`; consolidated local verification pending after all Stage 5.6 increments.
+- **Role gates added:** route-level negative tests for INVENTORY_OPERATOR against Orders/Processing/Customer administration/Catalog administration; FULFILLMENT_OPERATOR against Inventory/Catalog/Customer administration; CUSTOMER against Inventory and administrative mutations. Administrator tests assert authorized calls pass method security and reach resource lookup (404 for nonexistent IDs rather than 403).
+- **Cancellation rules added:** unit tests for CUSTOMER_REQUEST-only customer cancellation, operational-reason-only fulfillment cancellation, and administrator-only ADMINISTRATIVE_CORRECTION.
+- **Existing ownership evidence reviewed:** PostgreSQL-backed order detail test confirms customer can read own order and a different mapped customer receives not found; completion-evidence integration test confirms owner access and hides evidence from another customer; unmapped CUSTOMER receives forbidden. Identity mapping remains exact issuer+subject and fail-closed.
+- **Documentation:** complete capability matrix added to `docs/architecture/security-architecture.md`; Stage 5.6 roadmap and acceptance row updated.
+- **Files:** `backend/src/test/java/com/easadv/enterpriseorderplatform/security/SecurityHttpIntegrationTest.java`; `backend/src/test/java/com/easadv/enterpriseorderplatform/orders/application/OrderPlacementServiceTest.java`; security architecture and Stage 05 roadmap documents.
+- **Commits:** HTTP role matrix `c55f52950d6a486ff2e140643a0e3572f5a8464b`, administrator route gate `be576596635d6d5ca3bf356b9dc57809cbb69edd`, cancellation rules `8bbafdbbe32d7fe9a0e9b8185f43aceb736e80bf`, customer cancellation restriction `c3d99758fc3cc7a19e638ba4f0303f3644003109`.
+- **Verification boundary:** tests have not yet been compiled or run; no GitHub Actions run was triggered. Live Keycloak-issued-token-to-backend testing remains Stage 5.6.5.
+- **Next:** Stage 5.6.4 — sensitive-data/logging, exception and repository secret review.
