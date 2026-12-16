@@ -16,4 +16,5 @@ public interface OrderStore {
     void completeIdempotency(UUID customerId, String operation, String key, int status, String body);
     OrderPageData findPage(OrderQuery query);
     Optional<OrderDetailData> findDetail(UUID orderId);
+    boolean cancelConfirmedOrder(UUID orderId, String reason, String note, String issuer, String subject, Instant cancelledAt);
 }
