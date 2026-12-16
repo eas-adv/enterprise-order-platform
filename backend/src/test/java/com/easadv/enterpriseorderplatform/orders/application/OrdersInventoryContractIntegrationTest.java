@@ -11,6 +11,7 @@ import com.easadv.enterpriseorderplatform.inventory.application.InventoryApplica
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryConflictException;
 import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
 import com.easadv.enterpriseorderplatform.orders.domain.OrderCancellationReason;
+import com.easadv.enterpriseorderplatform.processing.application.ProcessingApplicationService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,6 +63,7 @@ class OrdersInventoryContractIntegrationTest {
 
     @Autowired OrderPlacementService orders;
     @Autowired InventoryApplicationService inventory;
+    @Autowired ProcessingApplicationService processing;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean CustomerIdentityLookup identities;
     @MockitoBean CustomerOrderDirectory customers;
@@ -202,6 +204,94 @@ class OrdersInventoryContractIntegrationTest {
                 "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
         assertEquals(3L, jdbc.queryForObject(
                 "SELECT on_hand - reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+    }
+
+    @Test
+    void processingStartTransitionsOrderAndPreservesInventoryReservation() {
+        inventory.openBalance(PRODUCT_ID, 5, "processing start opening balance");
+        orders.place(ISSUER, SUBJECT, "processing-start-key", collection(3));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+
+        processing.start(orderId, ISSUER, "fulfillment-operator-1");
+
+        assertEquals("PROCESSING", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertNotNull(jdbc.queryForObject(
+                "SELECT processing_started_at FROM orders.order_header WHERE id = ?", java.sql.Timestamp.class, orderId));
+        assertEquals(ISSUER, jdbc.queryForObject(
+                "SELECT processing_started_by_issuer FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("fulfillment-operator-1", jdbc.queryForObject(
+                "SELECT processing_started_by_subject FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("RESERVED", jdbc.queryForObject(
+                "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId));
+        assertEquals(3L, jdbc.queryForObject(
+                "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        verify(audit).record(argThat(event -> "ORDER_PROCESSING_STARTED".equals(event.action())
+                && orderId.equals(event.aggregateId())
+                && "fulfillment-operator-1".equals(event.actorSubject())));
+    }
+
+    @Test
+    void processingStartAuditFailureRollsBackOrderTransition() {
+        inventory.openBalance(PRODUCT_ID, 5, "processing start rollback opening balance");
+        orders.place(ISSUER, SUBJECT, "processing-start-audit-failure-key", collection(2));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        doAnswer(invocation -> {
+            AuditEvent event = invocation.getArgument(0);
+            if ("ORDER_PROCESSING_STARTED".equals(event.action())) {
+                throw new IllegalStateException("simulated processing audit outage");
+            }
+            return null;
+        }).when(audit).record(any(AuditEvent.class));
+
+        assertThrows(IllegalStateException.class,
+                () -> processing.start(orderId, ISSUER, "fulfillment-operator-2"));
+
+        assertEquals("CONFIRMED", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertNull(jdbc.queryForObject(
+                "SELECT processing_started_at FROM orders.order_header WHERE id = ?", java.sql.Timestamp.class, orderId));
+        assertEquals("RESERVED", jdbc.queryForObject(
+                "SELECT status FROM inventory.stock_reservation WHERE order_id = ?", String.class, orderId));
+        assertEquals(2L, jdbc.queryForObject(
+                "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+    }
+
+    @Test
+    void competingProcessingStartRequestsAllowExactlyOneTransition() throws Exception {
+        inventory.openBalance(PRODUCT_ID, 5, "processing start concurrency opening balance");
+        orders.place(ISSUER, SUBJECT, "processing-start-race-key", collection(1));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        java.util.concurrent.CountDownLatch ready = new java.util.concurrent.CountDownLatch(2);
+        java.util.concurrent.CountDownLatch start = new java.util.concurrent.CountDownLatch(1);
+        java.util.concurrent.ExecutorService executor = java.util.concurrent.Executors.newFixedThreadPool(2);
+        try {
+            java.util.concurrent.Callable<Boolean> attempt = () -> {
+                ready.countDown();
+                if (!start.await(10, java.util.concurrent.TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Timed out waiting to start competing requests");
+                }
+                try {
+                    processing.start(orderId, ISSUER, Thread.currentThread().getName());
+                    return true;
+                } catch (com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingStartException conflict) {
+                    return false;
+                }
+            };
+            var first = executor.submit(attempt);
+            var second = executor.submit(attempt);
+            assertTrue(ready.await(10, java.util.concurrent.TimeUnit.SECONDS));
+            start.countDown();
+            assertNotEquals(first.get(20, java.util.concurrent.TimeUnit.SECONDS),
+                    second.get(20, java.util.concurrent.TimeUnit.SECONDS));
+            assertEquals("PROCESSING", jdbc.queryForObject(
+                    "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id = ?", Integer.class, orderId));
+        } finally {
+            start.countDown();
+            executor.shutdownNow();
+        }
     }
 
     private PlaceOrderCommand collection(long quantity) {
