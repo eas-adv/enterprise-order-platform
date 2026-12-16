@@ -255,4 +255,38 @@ class InventoryApplicationIntegrationTest {
             jdbc.execute("DROP FUNCTION IF EXISTS audit.reject_inventory_adjustment()");
         }
     }
+    @Test
+    void inventoryProductListIsAuthenticatedPaginatedAndIncludesZeroBalances() throws Exception {
+        UUID first = product();
+        UUID second = product();
+        inventory.openBalance(first, 8, null);
+
+        mockMvc.perform(get("/api/inventory/products?page=0&size=1&sortBy=sku&direction=ASC")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-list"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").value(2))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.content.length()").value(1));
+    }
+
+    @Test
+    void unknownCatalogProductReturnsNotFoundForReadAndOpening() throws Exception {
+        UUID unknown = UUID.randomUUID();
+        mockMvc.perform(get("/api/inventory/products/{id}", unknown)
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-unknown"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("inventory-product-not-found"));
+
+        mockMvc.perform(post("/api/inventory/products/{id}/opening-balance", unknown)
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("operator-unknown"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_INVENTORY_OPERATOR")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\\"quantity\\":5}"))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("inventory-product-not-found"));
+    }
 }
