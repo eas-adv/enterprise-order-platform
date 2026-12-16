@@ -19,6 +19,17 @@ public class JdbcInventoryStore implements InventoryStore {
     }
 
     @Override
+    public Map<UUID, StockBalance> findBalances(List<UUID> productIds) {
+        if (productIds.isEmpty()) return Map.of();
+        String placeholders = String.join(",", Collections.nCopies(productIds.size(), "?"));
+        String sql = "SELECT product_id,on_hand,reserved FROM inventory.stock_balance WHERE product_id IN (" + placeholders + ")";
+        Map<UUID, StockBalance> balances = new HashMap<>();
+        jdbc.query(sql, rs -> balances.put(rs.getObject("product_id", UUID.class),
+                new StockBalance(rs.getLong("on_hand"), rs.getLong("reserved"))), productIds.toArray());
+        return Map.copyOf(balances);
+    }
+
+    @Override
     public void lockOrder(UUID orderId) {
         jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?::text, 0))", rs -> { while (rs.next()) { /* acquire transaction-scoped lock */ } }, orderId);
     }
