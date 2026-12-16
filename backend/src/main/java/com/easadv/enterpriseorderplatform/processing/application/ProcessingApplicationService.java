@@ -51,7 +51,7 @@ public class ProcessingApplicationService {
                 actorIssuer, actorSubject, proofReference);
         audit.record(new AuditEvent(actorIssuer, actorSubject, "ORDER_COMPLETED",
                 "ORDER", orderId, completedAt,
-                "fulfillmentMethod=" + fulfillmentMethod.name()
+                "fulfillmentMethod=" + fulfillmentMethod
                         + (proofReference == null ? "" : ";proofReference=" + proofReference)));
     }
 
