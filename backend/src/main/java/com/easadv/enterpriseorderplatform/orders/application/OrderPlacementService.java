@@ -8,6 +8,8 @@ import com.easadv.enterpriseorderplatform.customers.application.contract.Custome
 import com.easadv.enterpriseorderplatform.customers.application.contract.OrderCustomerSnapshot;
 import com.easadv.enterpriseorderplatform.identity.application.contract.CustomerIdentityLookup;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservation;
+import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservationRelease;
+import com.easadv.enterpriseorderplatform.orders.domain.OrderCancellationReason;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderReservationLine;
 import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
 import com.easadv.enterpriseorderplatform.orders.domain.OrderLineSnapshot;
@@ -32,17 +34,20 @@ public class OrderPlacementService {
     private final CustomerOrderDirectory customers;
     private final ProductOrderDirectory products;
     private final OrderInventoryReservation inventory;
+    private final OrderInventoryReservationRelease inventoryRelease;
     private final AuditRecorder audit;
     private final ObjectMapper mapper;
 
     public OrderPlacementService(OrderStore store, CustomerIdentityLookup identities,
             CustomerOrderDirectory customers, ProductOrderDirectory products,
-            OrderInventoryReservation inventory, AuditRecorder audit, ObjectMapper mapper) {
+            OrderInventoryReservation inventory, OrderInventoryReservationRelease inventoryRelease,
+            AuditRecorder audit, ObjectMapper mapper) {
         this.store = store;
         this.identities = identities;
         this.customers = customers;
         this.products = products;
         this.inventory = inventory;
+        this.inventoryRelease = inventoryRelease;
         this.audit = audit;
         this.mapper = mapper;
     }
@@ -140,6 +145,33 @@ public class OrderPlacementService {
         return new OrderDetailView(header.id(), header.customerId(), header.customerCommercialName(),
                 header.status(), header.fulfillmentMethod(), header.deliveryAddress(),
                 header.total().toPlainString(), header.currency(), header.createdAt(), data.lines());
+    }
+
+    @Transactional
+    public void cancel(String issuer, String subject, UUID orderId, boolean customerRole,
+                       boolean administratorRole, OrderCancellationReason reason, String rawNote) {
+        if (reason == null) throw new OrderPlacementException("Cancellation reason is required");
+        String note = rawNote == null || rawNote.isBlank() ? null : rawNote.trim();
+        if (note != null && note.length() > 500) {
+            throw new OrderPlacementException("Cancellation note cannot exceed 500 characters");
+        }
+        if (!administratorRole && reason == OrderCancellationReason.ADMINISTRATIVE_CORRECTION) {
+            throw new OrderAccessDeniedException();
+        }
+        OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
+        boolean customerActor = customerRole && !administratorRole;
+        if (customerActor) {
+            if (reason != OrderCancellationReason.CUSTOMER_REQUEST) throw new OrderAccessDeniedException();
+            UUID customerId = resolveCustomer(issuer, subject);
+            if (!customerId.equals(detail.header().customerId())) throw new OrderNotFoundException();
+        }
+        Instant now = Instant.now();
+        boolean transitioned = store.cancelConfirmedOrder(orderId, reason.name(), note, issuer, subject, now);
+        if (!transitioned) throw new OrderLifecycleConflictException();
+
+        inventoryRelease.releaseOrderReservations(orderId);
+        audit.record(new AuditEvent(issuer, subject, "ORDER_CANCELLED", "ORDER", orderId, now,
+                "reason=" + reason.name()));
     }
 
     private UUID resolveCustomer(String issuer, String subject) {
