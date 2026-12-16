@@ -16,3 +16,6 @@ Production identity provider remains replaceable and deferred. Backend authoriza
 
 ## Revisit when
 Production identity provider, threat model, regulatory environment, or authentication client requirements change materially.
+
+## Stage 5.0 clarification — Customer provisioning
+The external principal is the exact (issuer, subject) pair and maps uniquely to one internal customer. Identity owns this mapping; Customers owns the commercial profile and ACTIVE/INACTIVE lifecycle. Initial profile creation/linking is administrator-authenticated and audited. Public self-registration and automatic linking by CPF, CNPJ or email are excluded. An unmapped principal fails closed; an INACTIVE customer cannot place orders. Customer ownership is derived server-side from the validated mapping and never trusted from request data.
