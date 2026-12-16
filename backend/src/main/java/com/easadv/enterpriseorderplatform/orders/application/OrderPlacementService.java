@@ -158,7 +158,7 @@ public class OrderPlacementService {
     public String completeProcessing(
             UUID orderId, Instant completedAt) {
         OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
-        boolean transitioned = store.completeProcessingOrder(orderId, issuer, subject, completedAt);
+        boolean transitioned = store.completeProcessingOrder(orderId, completedAt);
         if (!transitioned) throw new OrderLifecycleConflictException();
         return detail.header().fulfillmentMethod().name();
     }
