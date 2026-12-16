@@ -146,3 +146,15 @@ This log records actual repository changes and validation evidence for the eight
 - **Tests added:** domain unit tests; PostgreSQL 19 Testcontainers integration scenarios for opening, D3 prerequisite, adjustment vs reserved quantity, multi-product reserve, consume/release, one-batch-per-order, insufficient-item rollback, audit-failure rollback and final-unit contention. Flyway and Spring persistence tests now expect V4.
 - **Known incomplete scope:** paginated balance listing, full API authorization/validation tests, concurrent opening race, adjustment/reservation race, consume/release race, and full dependency-matrix ArchUnit enforcement remain. Product existence semantics for balance reads need final boundary review because Inventory must not read Catalog internals.
 - **Validation boundary:** no local Maven run has yet been performed against this commit series. CI repository-documentation validation, if any, is not backend build evidence. Do not mark Stage 5.3 complete until user-run `./mvnw -B clean verify` and all remaining acceptance evidence pass.
+
+
+## Stage 05.5 — Processing, fulfillment and cancellation (consolidated local verification)
+
+- **Date:** 2026-12-16
+- **Status:** All implementation increments 5.5.1–5.5.4 published to `main`; consolidated local automated verification passed. Final documentation synchronization to the user's local checkout is pending.
+- **Approved scope delivered:** conditional lifecycle `CONFIRMED -> PROCESSING -> COMPLETED` and `CONFIRMED -> CANCELLED`; role/reason/ownership-controlled cancellation; atomic reservation release/consumption; immutable fulfillment completion evidence; actor/time/proof reference; same-transaction audit; owner/operations evidence read; cross-module race, rollback, state-machine and security acceptance tests.
+- **Final corrections:** migration integration expectation updated to seven migrations through V7; Orders PostgreSQL test reset includes `processing.fulfillment_completion` before truncating referenced order rows; completion evidence ownership resolves issuer+subject customer mapping before querying order evidence so an unmapped CUSTOMER is denied with 403.
+- **Local verification evidence (2026-12-16):** user synchronized implementation fixes and ran `./mvnw -B clean verify` on Java 25.0.5.1. Maven returned **BUILD SUCCESS**; **155 tests, 0 failures, 0 errors, 0 skipped**. PostgreSQL 19 Testcontainers suites, HTTP security, module-boundary checks and executable JAR packaging all passed.
+- **CI policy:** no Stage 5.5 GitHub Actions run was triggered. Workflow remains manual-dispatch-only; one consolidated CI run remains deferred to conserve GitHub Actions Free quota.
+- **Non-fatal warning:** Flyway reports PostgreSQL 19 is newer than its latest verified PostgreSQL major version 18. No failing test or build issue remains from this warning.
+- **Closure gate:** after the final documentation commits are synchronized locally, verify `HEAD == origin/main` and a clean working tree before formally closing Stage 5.5.
