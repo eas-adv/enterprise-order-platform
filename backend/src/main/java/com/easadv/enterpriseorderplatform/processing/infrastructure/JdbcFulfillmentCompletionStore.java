@@ -6,6 +6,8 @@ import org.springframework.stereotype.Repository;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class JdbcFulfillmentCompletionStore implements FulfillmentCompletionStore {
@@ -25,4 +27,16 @@ public class JdbcFulfillmentCompletionStore implements FulfillmentCompletionStor
                 """, orderId, fulfillmentMethod, Timestamp.from(completedAt),
                 actorIssuer, actorSubject, proofReference);
     }
+    @Override
+    public Optional<com.easadv.enterpriseorderplatform.processing.application.FulfillmentCompletionData> find(UUID orderId) {
+        List<com.easadv.enterpriseorderplatform.processing.application.FulfillmentCompletionData> rows = jdbc.query("""
+                SELECT fulfillment_method, completed_at, proof_reference
+                FROM processing.fulfillment_completion
+                WHERE order_id = ?
+                """, (rs, row) -> new com.easadv.enterpriseorderplatform.processing.application.FulfillmentCompletionData(
+                rs.getString("fulfillment_method"), rs.getTimestamp("completed_at").toInstant(),
+                rs.getString("proof_reference")), orderId);
+        return rows.stream().findFirst();
+    }
+
 }
