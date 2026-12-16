@@ -91,7 +91,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 ### 5.2 — Catalog
 
-**Status: APPROVED — implementation in progress.** The complete decision package is recorded in [Stage 5.2 Catalog specification](stage-05-2-catalog-design.md). The approved rules include server UUID, normalized unique SKU (1–64), required description (1–1,000), nonnegative BRL NUMERIC(19,2) price with excess precision rejected, ACTIVE/INACTIVE lifecycle, administrator-only writes, authenticated reads, same-transaction Audit facts and a published product eligibility/current-price contract.
+**Status: APPROVED — implementation published to main; local verification pending.** The complete decision package is recorded in [Stage 5.2 Catalog specification](stage-05-2-catalog-design.md). The approved rules include server UUID, normalized unique SKU (1–64), required description (1–1,000), nonnegative BRL NUMERIC(19,2) price with excess precision rejected, ACTIVE/INACTIVE lifecycle, administrator-only writes, authenticated reads, same-transaction Audit facts and a published product eligibility/current-price contract.
 
 - Product identity, unique SKU, description, active/inactive lifecycle.
 - Explicit BRL price using decimal types and NUMERIC(19,2); no floating point.
