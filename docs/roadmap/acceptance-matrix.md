@@ -25,7 +25,7 @@ This matrix links approved requirements and architecture decisions to their impl
 | ST-04-S02 | Stage 04 plan; ADR 0007 | Stateless API; JWT issuer/signature/expiry/audience validation; role conversion and method authorization | RSA/JWKS decoder tests; HTTP security tests; runtime smoke checks | Partially verified — decoder and HTTP/role tests pass separately; no live Keycloak-issued token round trip or integrated realm-claim-to-HTTP authorization test |
 | ST-04-S03 | Stage 04 plan | Explicit CORS allowlist; health anonymous; API protected | Automated HTTP tests and live curl preflights | Verified locally — allowed origin HTTP 200; disallowed origin HTTP 403; unauthenticated API HTTP 401; health HTTP 200 |
 | ST-04-B01 | Stage 04 plan | JDK 25 clean Maven verification and runtime smoke checks | ./mvnw -B clean verify; Compose/backend/database/OIDC checks | Verified — 23 tests, 0 failures/errors/skips; BUILD SUCCESS; runtime checks recorded in Stage 04 report; implementation commit `69ca64b` published to main and local checkout confirmed clean/synchronized |
-| ST-05-00 | Stage 05 plan; business rules; ADR 0004/0006/0009 | Domain decisions, module contracts, identity mapping, audit direction, address semantics, reason codes and idempotency canonicalization closed before affected implementation | Approved Stage 5.0 decision record and updated ADR/architecture docs | Planning approved — implementation not started |
+| ST-05-00 | Stage 05 plan; business rules; ADR 0004/0006/0007/0009 | All nine design areas approved and recorded: audit direction, identity/customer provisioning, address snapshot, reason codes, idempotency v1, opening stock, customer lifecycle and notification deferral | Approved decision record; updated requirements, architecture and ADRs read back from GitHub | Verified — design closure only (2026-12-16); no implementation claimed |
 | ST-05-01 | FR-CUS-01..06; business rules; Customers module | Individual/entity lifecycle, required fields, local CPF/CNPJ validation, normalized uniqueness across active/inactive records, eligibility and order snapshots | Domain, API, PostgreSQL uniqueness and authorization tests | Not started |
 | ST-05-02 | FR-CAT-01..05; Catalog module | Unique product/SKU, active-only ordering, explicit BRL price and immutable order snapshots | Domain, API, persistence and order integration tests | Not started |
 | ST-05-03 | FR-INV-01..06; FR-RES-01..03; Inventory module | Stock invariants, audited adjustments, atomic reservation/consumption/release, no oversell | PostgreSQL Testcontainers locking, invariant and concurrency tests | Not started |
@@ -70,3 +70,15 @@ This matrix links approved requirements and architecture decisions to their impl
 | Redis, RabbitMQ, transactional outbox | Not included absent a durable external publication requirement | Deferred |
 | Kubernetes, microservices, production cloud topology | Not included | Deferred |
 | Production OIDC provider, retention/anonymization, production secrets/key rotation | Decide before production | Deferred |
+
+### Stage 5.0 design-closure evidence
+| Decision area | Acceptance criterion | Documentation evidence | Status |
+|---|---|---|---|
+| Identity/customer mapping | Issuer+subject mapping, administrator-only audited provisioning, fail-closed behavior, no auto-link/self-registration, inactive-order denial | Business Rules; Security Architecture; ADR 0007 | Verified — design only |
+| Fulfillment address | Direct-delivery address required and snapshotted at placement; collection optional | Business Rules; Domain Model; ADR 0006 | Verified — design only |
+| Inventory/cancellation reasons | Exact stable codes and actor/sign applicability recorded | Business Rules; Domain Model | Verified — design only |
+| Idempotency | Versioned canonicalization, SHA-256, replay and conflict semantics recorded | Business Rules; Persistence; ADR 0006 | Verified — design only |
+| Audit dependency | Producer-to-Audit contract only; no reverse dependency or direct writes | Module Boundaries; ADR 0004 | Verified — design only; ArchUnit implementation remains pending |
+| Opening stock | One-time positive audited opening adjustment defined | Business Rules; Domain Model | Verified — design only |
+| Customer lifecycle | ACTIVE/INACTIVE, eligibility, uniqueness and administrative status changes defined | Business Rules; Domain Model; Security Architecture | Verified — design only |
+| Notifications | Runtime delivery and attempt/outcome persistence excluded | ADR 0009; Stage 05 plan | Verified — design only |
