@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.UUID;
 @Entity @Table(name="customer_identity_link",schema="identity")
 @IdClass(CustomerIdentityLinkJpaEntity.IdentityKey.class)
-public class CustomerIdentityLinkJpaEntity {
+public public class CustomerIdentityLinkJpaEntity {
  @Id @Column(nullable=false,length=512) private String issuer;
  @Id @Column(nullable=false,length=255) private String subject;
  @Column(name="customer_id",nullable=false,unique=true) private UUID customerId;
