@@ -18,4 +18,5 @@ public interface OrderStore {
     Optional<OrderDetailData> findDetail(UUID orderId);
     boolean cancelConfirmedOrder(UUID orderId, String reason, String note, String issuer, String subject, Instant cancelledAt);
     boolean startConfirmedOrder(UUID orderId, String issuer, String subject, Instant startedAt);
+    boolean completeProcessingOrder(UUID orderId, String issuer, String subject, Instant completedAt);
 }
