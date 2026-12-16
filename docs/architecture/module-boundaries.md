@@ -39,7 +39,7 @@ The permitted cross-module application dependencies are:
 | identity | audit (published recording contract) |
 | customers | identity, audit (published recording contract) |
 | catalog | identity, audit (published recording contract) |
-| inventory | identity, audit (published recording contract) |
+| inventory | identity, catalog (read-only application contract), audit (published recording contract) |
 | orders | customers, catalog, inventory, identity, audit (published recording contract) |
 | processing | orders, inventory, identity, audit (published recording contract) |
 | notifications | customers, orders (extension seam only; no MVP delivery runtime) |
@@ -65,4 +65,4 @@ The Audit dependency is intentionally one-way: producer application layers may c
 
 ## Stage 5.3 Inventory contract boundary
 
-Inventory publishes application contracts for availability queries, reservation, reservation consumption and release. Orders may call availability/reserve/release; Processing may call consumption. Contracts contain only stable Java values/records (UUID, integer quantities and result types), never Spring, JPA, SQL or infrastructure types. Inventory owns every stock and reservation write. No consumer may access Inventory tables, repositories or infrastructure directly. The synchronous calls participate in the caller's transaction; Audit is invoked only through its published recording contract.
+Inventory publishes application contracts for availability queries, reservation, reservation consumption and release. Orders may call availability/reserve/release; Processing may call consumption. Contracts contain only stable Java values/records (UUID, integer quantities and result types), never Spring, JPA, SQL or infrastructure types. Inventory owns every stock and reservation write. No consumer may access Inventory tables, repositories or infrastructure directly. Inventory may consume only Catalog's narrow read-only `CatalogInventoryDirectory` application contract for product existence and paginated product identifiers; this contract returns UUIDs/page metadata only and never exposes Catalog domain or persistence types. Inventory must not depend on Catalog API, domain or infrastructure packages. Orders continues to use the separate `ProductDirectory` eligibility-and-price contract. The synchronous calls participate in the caller's transaction; Audit is invoked only through its published recording contract.
