@@ -2,6 +2,9 @@ package com.easadv.enterpriseorderplatform.processing.api;
 
 import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingStartException;
 import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingStartNotFoundException;
+import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingCompleteException;
+import com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingCompleteNotFoundException;
+import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservationConsumeException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +13,23 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(assignableTypes = ProcessingController.class)
 public class ProcessingExceptionHandler {
+    @ExceptionHandler({OrderProcessingCompleteException.class, OrderInventoryReservationConsumeException.class})
+    ResponseEntity<ProblemDetail> completionConflict(RuntimeException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "Order cannot be completed in its current state or its reservation is unavailable");
+        problem.setTitle(HttpStatus.CONFLICT.getReasonPhrase());
+        problem.setProperty("code", "processing-completion-conflict");
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(problem);
+    }
+
+    @ExceptionHandler(OrderProcessingCompleteNotFoundException.class)
+    ResponseEntity<ProblemDetail> completionMissing(OrderProcessingCompleteNotFoundException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Order was not found");
+        problem.setTitle(HttpStatus.NOT_FOUND.getReasonPhrase());
+        problem.setProperty("code", "order-not-found");
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
+    }
+
     @ExceptionHandler(OrderProcessingStartNotFoundException.class)
     ResponseEntity<ProblemDetail> missing(OrderProcessingStartNotFoundException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Order was not found");
