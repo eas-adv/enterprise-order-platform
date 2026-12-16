@@ -9,6 +9,7 @@ import java.util.*;
 
 public interface InventoryStore {
     StockBalance findBalance(UUID productId);
+    void lockOrder(UUID orderId);
     StockBalance lockOrCreateBalance(UUID productId);
     StockBalance lockExistingBalance(UUID productId);
     void ensureBalanceRows(List<UUID> productIds);
