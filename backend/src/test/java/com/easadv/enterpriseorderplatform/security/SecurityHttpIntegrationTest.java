@@ -28,6 +28,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -106,6 +107,33 @@ class SecurityHttpIntegrationTest {
                                 ))
                 )
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void processingStartMustRejectUnauthenticatedRequests() throws Exception {
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/start"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void processingStartMustRejectCustomerRole() throws Exception {
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/start")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void processingStartMustAllowFulfillmentOperatorRole() throws Exception {
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/start")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))))
+                .andExpect(status().isConflict());
+    }
+
+    @Test
+    void processingStartMustAllowAdministratorRole() throws Exception {
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/start")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"))))
+                .andExpect(status().isConflict());
     }
 
     @Test
