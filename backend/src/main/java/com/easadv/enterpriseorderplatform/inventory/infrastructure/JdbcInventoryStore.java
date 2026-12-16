@@ -21,7 +21,7 @@ public class JdbcInventoryStore implements InventoryStore {
 
     @Override
     public void lockOrder(UUID orderId) {
-        jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?::text, 0))", Object.class, orderId);
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?::text, 0))", rs -> { while (rs.next()) { /* acquire transaction-scoped lock */ } }, orderId);
     }
 
     @Override
