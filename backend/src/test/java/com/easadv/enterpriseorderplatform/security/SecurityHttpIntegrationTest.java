@@ -246,6 +246,10 @@ class SecurityHttpIntegrationTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(get("/api/orders").with(inventoryOperator))
                 .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/orders/00000000-0000-0000-0000-000000000001/cancellation")
+                        .contentType("application/json").content("{\"reason\":\"DUPLICATE_ORDER\"}")
+                        .with(inventoryOperator))
+                .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/customers").contentType("application/json")
                         .content(customerBody).with(inventoryOperator))
                 .andExpect(status().isForbidden());
@@ -333,6 +337,21 @@ class SecurityHttpIntegrationTest {
                         .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
                         .with(customer))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void administratorMayReachAdministrativeAndInventoryOperations() throws Exception {
+        var administrator = jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                .subject("administrator-role-matrix"))
+                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"));
+        mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
+                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
+                        .with(administrator))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/inventory/products/00000000-0000-0000-0000-000000000001/opening-balance")
+                        .contentType("application/json").content("{\"quantity\":1,\"note\":\"role matrix\"}")
+                        .with(administrator))
+                .andExpect(status().isNotFound());
     }
 
     @Test
