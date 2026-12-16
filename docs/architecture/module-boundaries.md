@@ -36,14 +36,14 @@ The permitted cross-module application dependencies are:
 
 | Consumer | Permitted providers |
 |---|---|
-| identity | none |
-| customers | identity |
-| catalog | identity |
-| inventory | identity |
-| orders | customers, catalog, inventory, identity |
-| processing | orders, inventory, identity |
-| notifications | customers, orders |
-| audit | published audit facts from application modules; no dependency on their internals |
+| identity | audit (published recording contract) |
+| customers | identity, audit (published recording contract) |
+| catalog | identity, audit (published recording contract) |
+| inventory | identity, audit (published recording contract) |
+| orders | customers, catalog, inventory, identity, audit (published recording contract) |
+| processing | orders, inventory, identity, audit (published recording contract) |
+| notifications | customers, orders (extension seam only; no MVP delivery runtime) |
+| audit | none |
 
 This matrix is intentionally explicit. A dependency not listed here requires an architecture decision and an update to this document before implementation. No cycles are allowed. Consumers may depend only on a provider's published application contracts, never on its `api`, `domain`, or `infrastructure` implementation packages.
 
@@ -58,3 +58,6 @@ A shared package is only for genuinely cross-cutting abstractions with no busine
 
 ## Enforcement
 ArchUnit verifies domain framework independence, API isolation from infrastructure, and absence of cycles. The initial executable guardrails live in `backend/src/test/java/com/easadv/enterpriseorderplatform/architecture/ModuleBoundaryTest.java`. As published contracts and cross-module implementations are introduced, the allowed-dependency matrix must also be enforced with executable rules and corresponding positive/negative tests. Every new module dependency requires rationale and boundary review.
+
+## Stage 5.0 dependency enforcement
+The Audit dependency is intentionally one-way: producer application layers may call only the published Audit recording contract. Audit has no dependency on any producer. No producer may import Audit persistence/domain implementation or write its tables. ArchUnit must allow the declared producer-to-Audit application-contract dependency and reject all other undeclared cross-module dependencies, including reverse Audit dependencies and direct cross-module persistence access. Positive and negative tests are required.
