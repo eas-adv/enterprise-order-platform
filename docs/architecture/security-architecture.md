@@ -18,6 +18,8 @@ Roles: CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR, ADMINISTRATOR. Combin
 Use explicit CORS allowlists, validate untrusted input, use framework security defaults and secure headers, and require HTTPS outside local development. Do not enable wildcard CORS with credentials. Revisit CSRF/session design before introducing cookie authentication.
 
 ## Privacy and audit
+
+Database enforcement rejects row UPDATE, row DELETE and table TRUNCATE operations on the audit record table. Append operations remain available only through the published Audit recording contract.
 CPF/CNPJ must not appear in logs, traces, metric labels, or exception messages. Do not log bearer tokens, passwords, or secrets. Keep secrets out of source control and inject per environment. Audit material business changes and security-relevant administrative actions with actor and timestamp; audit records are append-only and access-controlled.
 
 Exact retention periods, deletion/anonymization workflows, legal bases, and production privacy obligations remain unresolved and must be decided before production. This document alone does not claim legal compliance.
