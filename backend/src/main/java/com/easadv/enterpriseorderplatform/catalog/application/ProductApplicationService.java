@@ -1,6 +1,9 @@
 package com.easadv.enterpriseorderplatform.catalog.application;
 
 import com.easadv.enterpriseorderplatform.audit.application.AuditEvent;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryDirectory;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductIdPage;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductPageRequest;
 import com.easadv.enterpriseorderplatform.audit.application.AuditRecorder;
 import com.easadv.enterpriseorderplatform.catalog.domain.Product;
 import com.easadv.enterpriseorderplatform.catalog.domain.ProductStatus;
@@ -72,8 +75,9 @@ public class ProductApplicationService implements ProductDirectory, CatalogInven
 
     @Override
     @Transactional(readOnly = true)
-    public CatalogProductIdPage listProductIds(ProductPageRequest request) {
-        ProductPage page = products.findPage(null, request);
+    public CatalogProductIdPage listProductIds(CatalogProductPageRequest request) {
+        ProductPage page = products.findPage(null, new ProductPageRequest(
+                request.page(), request.size(), request.sortBy(), request.direction()));
         return new CatalogProductIdPage(page.content().stream().map(Product::id).toList(),
                 page.page(), page.size(), page.totalElements(), page.totalPages());
     }
