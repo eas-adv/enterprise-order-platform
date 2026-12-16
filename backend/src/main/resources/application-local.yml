@@ -1,7 +1,7 @@
 logging:
   level:
     root: INFO
-    com.easadv.enterpriseorderplatform: DEBUG
+    com.easadv.enterpriseorderplatform: INFO
 
 spring:
   datasource:
