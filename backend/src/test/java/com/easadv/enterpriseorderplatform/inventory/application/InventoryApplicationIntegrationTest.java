@@ -614,4 +614,35 @@ class InventoryApplicationIntegrationTest {
         jdbc.execute("DROP FUNCTION IF EXISTS audit.reject_inventory_operation()");
     }
 
+
+
+    @Test
+    void inventoryApiRejectsInvalidPaginationAndSortWithProblemDetails() throws Exception {
+        var customer = jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-pagination"))
+                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"));
+        for (String query : List.of(
+                "?page=-1",
+                "?size=101",
+                "?sortBy=internalTable",
+                "?direction=SIDEWAYS")) {
+            mockMvc.perform(get("/api/inventory/products" + query).with(customer))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("invalid-inventory-request"))
+                    .andExpect(jsonPath("$.status").value(400));
+        }
+    }
+
+    @Test
+    void databaseConstraintsRejectNegativeAndOverReservedBalances() {
+        UUID productId = product();
+        inventory.openBalance(productId, 5, null);
+        assertThrows(RuntimeException.class, () -> jdbc.update("""
+                UPDATE inventory.stock_balance SET on_hand=-1 WHERE product_id=?
+                """, productId));
+        assertThrows(RuntimeException.class, () -> jdbc.update("""
+                UPDATE inventory.stock_balance SET reserved=6 WHERE product_id=?
+                """, productId));
+        assertEquals(new StockBalanceSnapshot(productId, 5, 0, 5), inventory.getAvailability(productId));
+    }
+
 }
