@@ -37,3 +37,15 @@ The required audit recording contract is invoked synchronously by producer appli
 Order idempotency canonicalization uses version v1: lowercase canonical UUID strings; positive integer quantities; lines sorted by product UUID; duplicate product IDs rejected; fulfillment method and direct-delivery address snapshot included; absent optional values and null normalized equivalently; server-derived prices excluded. Compute SHA-256 over canonical UTF-8 bytes. Persist version, customer/operation scope, key, hash, order reference, original HTTP status and replay representation. Same key/hash replays; same scoped key with a different hash returns 409. Database uniqueness and transaction-safe conflict handling ensure concurrent duplicates create one order only.
 
 DIRECT_DELIVERY address is validated and snapshotted at placement; CUSTOMER_COLLECTION has no address. Opening stock is a one-time, positive, explicit audited OPENING_BALANCE adjustment per product. Inventory and cancellation reason-code applicability is defined in Business Rules. Notifications have no runtime delivery persistence or delivery attempts in this MVP.
+
+
+## Stage 5.3 Inventory persistence and concurrency decisions
+
+- Inventory uses the existing `inventory` schema and the next global Flyway version (V4). The migration creates `stock_balance`, `stock_adjustment`, `stock_reservation` and `stock_reservation_line`.
+- `stock_balance` stores on_hand and reserved as BIGINT with CHECK constraints; available is derived. Missing row means zero; reads do not materialize a row. Opening balance creates the initial row.
+- `stock_adjustment` records previous quantity, delta, resulting quantity, reason, actor issuer/subject, timestamp and optional note. A partial unique index enforces one OPENING_BALANCE per product; trigger rejects UPDATE/DELETE.
+- A unique reservation header per order plus product lines enforces one reservation batch per order, including after CONSUMED/RELEASED. No Orders FK is added until Stage 5.4.
+- OPENING_BALANCE must precede every other adjustment and reservation. Negative adjustments consume available stock only and never alter reserved.
+- For multi-product operations, sort product UUIDs ascending, ensure required rows safely, then SELECT FOR UPDATE and validate after locks. Use conditional state transitions and verify affected-row counts. Database constraints remain the final invariant guard.
+- Reserve, consume, release and their required Audit facts participate in the caller's existing transaction via synchronous application contracts and REQUIRED propagation. No REQUIRES_NEW, outbox or distributed transaction.
+- Concurrency tests must use coordinated PostgreSQL 19 Testcontainers transactions. Do not infer a race from uncoordinated threads or add blind retries.
