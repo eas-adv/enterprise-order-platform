@@ -3,11 +3,20 @@ import com.easadv.enterpriseorderplatform.customers.application.*;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import java.net.URI;
 @RestControllerAdvice
 public class CustomerExceptionHandler {
  @ExceptionHandler(IllegalArgumentException.class)
  ResponseEntity<ProblemDetail> invalid(IllegalArgumentException e) { return problem(HttpStatus.BAD_REQUEST,"invalid-customer",e.getMessage()); }
+ @ExceptionHandler(MethodArgumentNotValidException.class)
+ ResponseEntity<ProblemDetail> validation(MethodArgumentNotValidException e) {
+  return problem(HttpStatus.BAD_REQUEST,"invalid-customer-request","Customer request contains missing or invalid fields");
+ }
+ @ExceptionHandler(CustomerNotEligibleException.class)
+ ResponseEntity<ProblemDetail> ineligible(CustomerNotEligibleException e) {
+  return problem(HttpStatus.CONFLICT,"customer-not-eligible",e.getMessage());
+ }
  @ExceptionHandler(CustomerNotFoundException.class)
  ResponseEntity<ProblemDetail> missing(CustomerNotFoundException e) { return problem(HttpStatus.NOT_FOUND,"customer-not-found",e.getMessage()); }
  @ExceptionHandler(UnmappedCustomerIdentityException.class)

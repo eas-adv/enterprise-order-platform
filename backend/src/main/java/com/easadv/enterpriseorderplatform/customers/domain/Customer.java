@@ -8,17 +8,17 @@ public record Customer(UUID id, CustomerType type, String fullName, String legal
   Objects.requireNonNull(id); Objects.requireNonNull(type); Objects.requireNonNull(status);
   Objects.requireNonNull(createdAt); Objects.requireNonNull(updatedAt);
   taxIdentifier=CustomerTaxIdentifier.normalizeAndValidate(taxIdentifier,type);
-  email=required(email,"Email").toLowerCase(java.util.Locale.ROOT);
+  email=required(email,"Email",254).toLowerCase(java.util.Locale.ROOT);
   if(!email.matches("^[^\\\\s@]+@[^\\\\s@]+\\\\.[^\\\\s@]+$")) throw new IllegalArgumentException("Email is invalid");
-  phone=required(phone,"Phone");
+  phone=required(phone,"Phone",30);
   if(type==CustomerType.INDIVIDUAL) {
-   fullName=required(fullName,"Full name");
+   fullName=required(fullName,"Full name",200);
    if(legalName!=null||tradeName!=null) throw new IllegalArgumentException("Individual customer cannot have legal-entity names");
   } else {
-   legalName=required(legalName,"Legal name");
+   legalName=required(legalName,"Legal name",200);
    if(fullName!=null) throw new IllegalArgumentException("Legal entity cannot have an individual full name");
    if(tradeName!=null&&tradeName.isBlank()) tradeName=null;
-   if(tradeName!=null) tradeName=tradeName.trim();
+   if(tradeName!=null) tradeName=required(tradeName,"Trade name",200);
   }
  }
  public static Customer create(UUID id,CustomerType type,String fullName,String legalName,String tradeName,
@@ -36,8 +36,10 @@ public record Customer(UUID id, CustomerType type, String fullName, String legal
   return type==CustomerType.INDIVIDUAL?fullName:
    (tradeName==null||tradeName.isBlank()?legalName:tradeName);
  }
- private static String required(String v,String field) {
+ private static String required(String v,String field,int maxLength) {
   if(v==null||v.isBlank()) throw new IllegalArgumentException(field+" is required");
-  return v.trim();
+  String normalized=v.trim();
+  if(normalized.length()>maxLength) throw new IllegalArgumentException(field+" exceeds maximum length");
+  return normalized;
  }
 }

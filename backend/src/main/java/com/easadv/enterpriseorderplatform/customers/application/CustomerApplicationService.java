@@ -35,7 +35,7 @@ public class CustomerApplicationService implements CustomerDirectory {
    .orElseThrow(CustomerNotFoundException::new);
   if(customer.status()!=CustomerStatus.ACTIVE) throw new CustomerNotEligibleException();
   return new CustomerSnapshot(customer.id(),customer.type().name(),customer.commercialName(),
-   customer.taxIdentifier(),true);
+   customer.taxIdentifier());
  }
  @Transactional(readOnly=true)
  public Customer getOwnProfile(String issuer,String subject) {
