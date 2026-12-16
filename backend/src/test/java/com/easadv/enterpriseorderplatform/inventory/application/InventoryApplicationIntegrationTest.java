@@ -287,13 +287,9 @@ class InventoryApplicationIntegrationTest {
                 .getContentAsString();
 
         assertTrue(pageBody.contains("\\"productId\\":\\"" + first
-                + "\\" ,\\"onHand\\":8,\\"reserved\\":0,\\"available\\":8")
-                || pageBody.contains("\\"productId\\":\\"" + first
-                + "\\" ,\\"onHand\\":8,\\"reserved\\":0,\\"available\\":8"));
+                + "\\",\\"onHand\\":8,\\"reserved\\":0,\\"available\\":8"));
         assertTrue(pageBody.contains("\\"productId\\":\\"" + second
-                + "\\" ,\\"onHand\\":0,\\"reserved\\":0,\\"available\\":0")
-                || pageBody.contains("\\"productId\\":\\"" + second
-                + "\\" ,\\"onHand\\":0,\\"reserved\\":0,\\"available\\":0"));
+                + "\\",\\"onHand\\":0,\\"reserved\\":0,\\"available\\":0"));
     }
 
     @Test
