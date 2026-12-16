@@ -278,3 +278,14 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 - Existing tests retain the positive Inventory operator stock-opening/adjustment path, fulfillment operator/admin processing paths, customer own-order access, cross-customer order hiding, completion-evidence ownership, and unmapped identity fail-closed behavior.
 - Documented the full capability matrix in `docs/architecture/security-architecture.md`.
 - **Evidence boundary:** source tests are published; they have not yet been executed locally. No live Keycloak token flow is claimed; that remains 5.6.5.
+
+### 5.6.4 — Sensitive-data, logging, exception and repository-secret review
+
+**Status:** Source guardrails, error-privacy test, configuration hardening and documentation published to main; consolidated compile/test verification pending after 5.6.6.
+
+- Local application package logging reduced from DEBUG to INFO; test profile remains WARN/INFO. No SQL, request-body or bearer-token logging is enabled in the reviewed configuration.
+- Added an ArchUnit guardrail forbidding business modules from depending on SLF4J, Log4j, JUL or console-output APIs until a reviewed safe-logging policy exists.
+- Reviewed exception handlers and validation paths. CPF/CNPJ validation messages are generic; the Customer API integration test now asserts the submitted tax identifier is not echoed in Problem Details. Database-integrity responses remain generic.
+- Reviewed API response boundaries: customer tax/contact data is returned only through own-profile and administrator operations; identity issuer/subject internals are not returned; order responses do not contain CPF/CNPJ; fulfillment completion responses do not reveal internal actor issuer/subject; no Audit read endpoint exists.
+- Reviewed tracked configuration: only .env.example is tracked among environment files; it contains placeholders, while populated .env* files are ignored. Compose/application configuration uses environment injection. Keycloak realm export uses a public PKCE client, Direct Access Grants disabled, and no demo users/client secret.
+- **Evidence boundary:** source/config changes are published; tests remain unexecuted pending the consolidated build. This was a repository review, not an external secret scan or production penetration test.
