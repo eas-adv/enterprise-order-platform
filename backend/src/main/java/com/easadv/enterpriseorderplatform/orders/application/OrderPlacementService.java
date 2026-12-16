@@ -181,14 +181,17 @@ public class OrderPlacementService {
         if (!administratorRole && reason == OrderCancellationReason.ADMINISTRATIVE_CORRECTION) {
             throw new OrderCancellationNotPermittedException();
         }
-        OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
         boolean customerActor = customerRole && !administratorRole;
+        UUID customerId = null;
         if (customerActor) {
             if (reason != OrderCancellationReason.CUSTOMER_REQUEST) {
                 throw new OrderCancellationNotPermittedException();
             }
-            UUID customerId = resolveCustomer(issuer, subject);
-            if (!customerId.equals(detail.header().customerId())) throw new OrderNotFoundException();
+            customerId = resolveCustomer(issuer, subject);
+        }
+        OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
+        if (customerActor && !customerId.equals(detail.header().customerId())) {
+            throw new OrderNotFoundException();
         }
         Instant now = Instant.now();
         boolean transitioned = store.cancelConfirmedOrder(orderId, reason.name(), note, issuer, subject, now);
