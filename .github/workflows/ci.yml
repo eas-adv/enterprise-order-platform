@@ -28,3 +28,23 @@ jobs:
           test -s docs/adr/0001-modular-monolith-first.md
           test -s docs/adr/0002-postgresql-as-system-of-record.md
           echo "Required project foundation files are present."
+
+  backend-verification:
+    name: Backend Maven verification
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+          cache-dependency-path: backend/pom.xml
+
+      - name: Verify backend and PostgreSQL 19 integration tests
+        working-directory: backend
+        run: ./mvnw -B clean verify
