@@ -42,7 +42,7 @@ public class CustomerApplicationService implements CustomerDirectory {
  }
  public Customer updateOwnProfile(String issuer,String subject,CustomerProfileCommand command) {
   UUID id=resolveCustomerId(issuer,subject);
-  Customer current=customers.findById(id).map(CustomerJpaEntity::toDomain).orElseThrow(CustomerNotFoundException::new);
+  Customer current=customers.findById(id).orElseThrow(CustomerNotFoundException::new);
   if(command.type()!=current.type())throw new IllegalArgumentException("Customer type cannot be changed");
   Instant now=Instant.now();
   Customer updated=current.updateProfile(command.fullName(),command.legalName(),command.tradeName(),
@@ -54,7 +54,7 @@ public class CustomerApplicationService implements CustomerDirectory {
  public Customer changeStatus(UUID id,CustomerStatus status,CustomerActor actor) {
   Customer current=customers.findById(id).map(CustomerJpaEntity::toDomain).orElseThrow(CustomerNotFoundException::new);
   Instant now=Instant.now(); Customer updated=current.changeStatus(status,now);
-  Customer saved=customers.saveAndFlush(CustomerJpaEntity.from(updated)).toDomain();
+  Customer saved=customers.save(updated);
   if(current.status()!=status) audit.record(new AuditEvent(actor.issuer(),actor.subject(),
    "CUSTOMER_STATUS_CHANGED","CUSTOMER",saved.id(),now,"from="+current.status()+";to="+status));
   return saved;
