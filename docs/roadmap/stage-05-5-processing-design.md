@@ -66,12 +66,12 @@ Publish Inventory release contract; add V6 cancellation metadata; implement cust
 ### 5.5.2 — Processing start
 Publish Orders conditional start contract; use the processing-start actor/time columns introduced by V6; implement operator/admin endpoint and `ORDER_PROCESSING_STARTED` audit in one transaction; tests for state, authorization, audit rollback, reservation preservation and competing transitions.
 
-Implementation published directly to `main` (verification pending):
+Implementation published directly to `main` (consolidated verification pending):
 - Orders publishes `orders.application.contract.OrderProcessingStart`; its adapter delegates to the Orders application service and maps invalid current state to the stable contract exception.
 - Orders performs a conditional `CONFIRMED -> PROCESSING` SQL update, setting `processing_started_at`, issuer, subject and `updated_at` from one UTC instant. Only one competing transition can update the row.
 - Processing owns orchestration through `ProcessingApplicationService`; it calls the Orders contract and records `ORDER_PROCESSING_STARTED` via `AuditRecorder` in the same Spring transaction. Inventory is not called or mutated; the reservation remains `RESERVED`.
 - `POST /api/processing/orders/{orderId}/start` accepts no body and permits only `FULFILLMENT_OPERATOR` and `ADMINISTRATOR`. Actor identity comes from the validated JWT. Invalid state/missing order maps to HTTP 409 Problem Details.
-- PostgreSQL 19 integration tests cover metadata, reservation preservation, audit rollback and competing starts; HTTP security tests cover anonymous, customer, fulfillment-operator and administrator access. CI/local verification remains pending.
+- PostgreSQL 19 integration tests cover metadata, reservation preservation, audit rollback and competing starts; HTTP security tests cover anonymous, customer, fulfillment-operator and administrator access. Consolidated CI/local verification is deferred until all Stage 5.5 increments are implemented.
 
 ### 5.5.3 — Completion and consumption
 Publish Inventory consumption and Orders completion contracts; add Processing module, V7 completion table, endpoint and immutable evidence; tests for fulfillment method, stock consumption, duplicate/competing completion, immutability and rollback.
@@ -91,7 +91,7 @@ Run complete PostgreSQL 19 Testcontainers suite, security, transaction, concurre
 Payments; partial fulfillment; returns; inventory restoration after completion; order reopening; geolocation/tracking; delivery-provider integration; courier applications; proof file uploads; notifications; extra intermediate states; multiple warehouses; automatic reservation expiry; Redis, broker or outbox.
 
 
-## Increment 5.5.1 — cancellation implementation (published; verification pending)
+## Increment 5.5.1 — cancellation implementation (verified and closed)
 
 Published directly to `main`:
 - Inventory's `application.contract.OrderInventoryReservationRelease` and adapter delegate to the existing Inventory application service; reservation transition conflicts are translated through a stable contract exception. Audit failures are not translated to business conflicts.
@@ -107,4 +107,4 @@ Increment 5.5.1 verification evidence (2026-12-16):
 - Local verification (2026-12-16): user executed JDK 25.0.5.1 `./mvnw -B clean verify` with Docker Engine 29.10.2 active and PostgreSQL 19 Testcontainers: **126 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS**, total time 1 min 14 s. Inventory integration 24/24, Customers integration 10/10, Catalog integration 13/13, Orders→Inventory contract integration 5/5, Orders PostgreSQL integration 6/6, Security HTTP integration 8/8, persistence/Flyway integration and six ArchUnit rules passed. Executable JAR was packaged successfully.
 - The initial local attempt failed only because Docker daemon was stopped; after starting `docker.service`, the complete suite passed. No code change was required for this environmental issue.
 
-Increment 5.5.1 has passed CI and local build/test verification. Formal closure remains conditional on the final documentation commit being synchronized to the user's local `main` and a clean working tree being confirmed.
+Increment 5.5.1 passed CI and local build/test verification and was formally closed after final documentation synchronization to local `main` at `cfcc5c725f3edad884d7d625a257a4589217f2c4`, with a clean working tree.
