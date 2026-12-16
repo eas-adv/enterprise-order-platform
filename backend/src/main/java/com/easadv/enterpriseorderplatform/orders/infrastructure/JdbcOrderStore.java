@@ -179,7 +179,7 @@ public class JdbcOrderStore implements OrderStore {
     }
 
     @Override
-    public boolean completeProcessingOrder(UUID orderId, String issuer, String subject, Instant completedAt) {
+    public boolean completeProcessingOrder(UUID orderId, Instant completedAt) {
         return jdbc.update("""
                 UPDATE orders.order_header
                 SET status = 'COMPLETED',
