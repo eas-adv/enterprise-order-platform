@@ -10,7 +10,6 @@ import com.easadv.enterpriseorderplatform.catalog.application.contract.OrderProd
 import com.easadv.enterpriseorderplatform.identity.application.contract.CustomerIdentityLookup;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservation;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderReservationLine;
-import com.easadv.enterpriseorderplatform.orders.api.*;
 import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
 import com.easadv.enterpriseorderplatform.orders.domain.OrderLineSnapshot;
 import com.easadv.enterpriseorderplatform.orders.domain.OrderStatus;
@@ -51,12 +50,12 @@ public class OrderPlacementService {
     }
 
     @Transactional
-    public String place(String issuer, String subject, String rawKey, PlaceOrderRequest request) {
+    public String place(String issuer, String subject, String rawKey, PlaceOrderCommand request) {
         UUID customerId = identities.findCustomerId(issuer, subject)
                 .orElseThrow(OrderAccessDeniedException::new);
         String key = normalizeKey(rawKey);
         NormalizedRequest normalized = normalize(request);
-        byte[] hash = hash(canonicalJson(normalized));
+        byte[] hash = hash(canonicalJson(customerId, normalized));
         UUID orderId = UUID.randomUUID();
         Instant now = Instant.now();
 
@@ -86,7 +85,6 @@ public class OrderPlacementService {
         List<OrderLineSnapshot> snapshots = new ArrayList<>();
         List<OrderReservationLine> reservationLines = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO.setScale(2);
-        int lineNumber = 1;
         for (NormalizedLine line : normalized.lines()) {
             OrderProductSnapshot product = products.getOrderEligibleProduct(line.productId());
             OrderLineSnapshot snapshot = OrderLineSnapshot.create(product.productId(), product.sku(),
@@ -97,7 +95,6 @@ public class OrderPlacementService {
             if (total.precision() > 19 || total.precision() - total.scale() > 17) {
                 throw new ArithmeticException("Order total exceeds NUMERIC(19,2)");
             }
-            lineNumber++;
         }
 
         jdbc.update("""
@@ -113,7 +110,7 @@ public class OrderPlacementService {
                 normalized.address().city(), normalized.address().state(), normalized.address().country(),
                 normalized.address().complement(), normalized.address().recipient(), total, Timestamp.from(now));
 
-        lineNumber = 1;
+        int lineNumber = 1;
         for (OrderLineSnapshot line : snapshots) {
             jdbc.update("""
                     INSERT INTO orders.order_line
@@ -129,9 +126,9 @@ public class OrderPlacementService {
                 "customerId=" + customer.id() + ";lineCount=" + snapshots.size()
                         + ";total=" + total.toPlainString() + ";currency=BRL"));
 
-        OrderResponse response = new OrderResponse(orderId, customer.id(), customer.commercialName(),
+        OrderCreatedView response = new OrderCreatedView(orderId, customer.id(), customer.commercialName(),
                 OrderStatus.CONFIRMED, normalized.fulfillmentMethod(), addressResponse(normalized.address()), total.toPlainString(), "BRL", now,
-                snapshots.stream().map(line -> new OrderLineResponse(line.productId(), line.sku(),
+                snapshots.stream().map(line -> new OrderLineView(line.productId(), line.sku(),
                         line.description(), line.quantity(), line.unitPrice().toPlainString(),
                         line.lineTotal().toPlainString(), line.currency())).toList());
         String body;
@@ -146,7 +143,7 @@ public class OrderPlacementService {
     }
 
     @Transactional(readOnly = true)
-    public OrderPageResponse list(String issuer, String subject, boolean customerRole,
+    public OrderPageView list(String issuer, String subject, boolean customerRole,
                                   int page, int size, String sort, String direction) {
         validatePage(page, size);
         String sortColumn = switch (sort == null ? "createdAt" : sort) {
@@ -162,10 +159,10 @@ public class OrderPlacementService {
         Long count = customerId == null
                 ? jdbc.queryForObject("SELECT COUNT(*) FROM orders.order_header", Long.class)
                 : jdbc.queryForObject("SELECT COUNT(*) FROM orders.order_header WHERE customer_id = ?", Long.class, customerId);
-        List<OrderSummaryResponse> rows = customerId == null
+        List<OrderSummaryView> rows = customerId == null
                 ? jdbc.query("SELECT id,status,fulfillment_method,total,currency,created_at FROM orders.order_header ORDER BY "
                     + sortColumn + " " + sortDirection + " LIMIT ? OFFSET ?", (rs, n) ->
-                    new OrderSummaryResponse(rs.getObject("id", UUID.class), OrderStatus.valueOf(rs.getString("status")),
+                    new OrderSummaryView(rs.getObject("id", UUID.class), OrderStatus.valueOf(rs.getString("status")),
                     FulfillmentMethod.valueOf(rs.getString("fulfillment_method")), rs.getBigDecimal("total").toPlainString(),
                     rs.getString("currency"), rs.getTimestamp("created_at").toInstant()), size, (long) page * size)
                 : jdbc.query("SELECT id,status,fulfillment_method,total,currency,created_at FROM orders.order_header"
@@ -174,11 +171,11 @@ public class OrderPlacementService {
                     FulfillmentMethod.valueOf(rs.getString("fulfillment_method")), rs.getBigDecimal("total").toPlainString(),
                     rs.getString("currency"), rs.getTimestamp("created_at").toInstant()), customerId, size, (long) page * size);
         int pages = (int) Math.ceil(count / (double) size);
-        return new OrderPageResponse(rows, page, size, count, pages);
+        return new OrderPageView(rows, page, size, count, pages);
     }
 
     @Transactional(readOnly = true)
-    public OrderResponse get(String issuer, String subject, boolean customerRole, UUID orderId) {
+    public OrderDetailView get(String issuer, String subject, boolean customerRole, UUID orderId) {
         UUID customerId = customerRole ? resolveCustomer(issuer, subject) : null;
         List<OrderHeader> found = jdbc.query("""
                 SELECT id, customer_id, customer_commercial_name, status, fulfillment_method,
@@ -189,21 +186,21 @@ public class OrderPlacementService {
                 """, (rs, n) -> new OrderHeader(rs.getObject("id", UUID.class),
                 rs.getObject("customer_id", UUID.class), rs.getString("customer_commercial_name"),
                 OrderStatus.valueOf(rs.getString("status")), FulfillmentMethod.valueOf(rs.getString("fulfillment_method")),
-                new DeliveryAddressResponse(rs.getString("delivery_postal_code"), rs.getString("delivery_street"), rs.getString("delivery_number"), rs.getString("delivery_district"), rs.getString("delivery_city"), rs.getString("delivery_state"), rs.getString("delivery_country"), rs.getString("delivery_complement"), rs.getString("delivery_recipient")),
+                new OrderAddressView(rs.getString("delivery_postal_code"), rs.getString("delivery_street"), rs.getString("delivery_number"), rs.getString("delivery_district"), rs.getString("delivery_city"), rs.getString("delivery_state"), rs.getString("delivery_country"), rs.getString("delivery_complement"), rs.getString("delivery_recipient")),
                 rs.getBigDecimal("total").toPlainString(), rs.getString("currency"),
                 rs.getTimestamp("created_at").toInstant()), orderId);
         if (found.isEmpty() || (customerId != null && !customerId.equals(found.getFirst().customerId()))) {
             throw new OrderNotFoundException();
         }
         OrderHeader header = found.getFirst();
-        List<OrderLineResponse> lines = jdbc.query("""
+        List<OrderLineView> lines = jdbc.query("""
                 SELECT product_id, sku_snapshot, description_snapshot, quantity, unit_price, line_total, currency
                 FROM orders.order_line WHERE order_id = ? ORDER BY line_number
                 """, (rs, n) -> new OrderLineResponse(rs.getObject("product_id", UUID.class),
                 rs.getString("sku_snapshot"), rs.getString("description_snapshot"), rs.getLong("quantity"),
                 rs.getBigDecimal("unit_price").toPlainString(), rs.getBigDecimal("line_total").toPlainString(),
                 rs.getString("currency")), orderId);
-        return new OrderResponse(header.id(), header.customerId(), header.customerName(), header.status(),
+        return new OrderDetailView(header.id(), header.customerId(), header.customerName(), header.status(),
                 header.fulfillment(), header.address(), header.total(), header.currency(), header.createdAt(), lines);
     }
 
@@ -211,12 +208,12 @@ public class OrderPlacementService {
         return identities.findCustomerId(issuer, subject).orElseThrow(OrderAccessDeniedException::new);
     }
 
-    private NormalizedRequest normalize(PlaceOrderRequest request) {
+    private NormalizedRequest normalize(PlaceOrderCommand request) {
         if (request == null || request.fulfillmentMethod() == null || request.lines() == null || request.lines().isEmpty()) {
             throw new OrderPlacementException("Order requires fulfillment method and at least one line");
         }
         Map<UUID, Long> unique = new TreeMap<>();
-        for (OrderLineRequest line : request.lines()) {
+        for (OrderLineCommand line : request.lines()) {
             if (line == null || line.productId() == null || line.quantity() == null || line.quantity() <= 0) {
                 throw new OrderPlacementException("Each order line requires a product and positive integer quantity");
             }
@@ -228,7 +225,7 @@ public class OrderPlacementService {
         if (request.fulfillmentMethod() == FulfillmentMethod.CUSTOMER_COLLECTION) {
             address = NormalizedAddress.empty();
         } else {
-            DeliveryAddressRequest a = request.deliveryAddress();
+            OrderDeliveryAddressCommand a = request.deliveryAddress();
             if (a == null) throw new OrderPlacementException("Direct delivery requires a complete address");
             address = new NormalizedAddress(required(a.postalCode()), required(a.street()), required(a.number()),
                     required(a.district()), required(a.city()), required(a.state()).toUpperCase(Locale.ROOT),
@@ -241,9 +238,11 @@ public class OrderPlacementService {
                 unique.entrySet().stream().map(e -> new NormalizedLine(e.getKey(), e.getValue())).toList(), address);
     }
 
-    private String canonicalJson(NormalizedRequest request) {
+    private String canonicalJson(UUID customerId, NormalizedRequest request) {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("version", 1);
+        root.put("customerId", customerId.toString().toLowerCase(Locale.ROOT));
+        root.put("operation", OPERATION);
         root.put("fulfillmentMethod", request.fulfillmentMethod().name());
         List<Map<String, Object>> lines = new ArrayList<>();
         for (NormalizedLine line : request.lines()) {
@@ -280,9 +279,9 @@ public class OrderPlacementService {
         return key;
     }
 
-    private DeliveryAddressResponse addressResponse(NormalizedAddress address) {
+    private OrderAddressView addressResponse(NormalizedAddress address) {
         if (address.postalCode() == null) return null;
-        return new DeliveryAddressResponse(address.postalCode(), address.street(), address.number(), address.district(), address.city(), address.state(), address.country(), address.complement(), address.recipient());
+        return new OrderAddressView(address.postalCode(), address.street(), address.number(), address.district(), address.city(), address.state(), address.country(), address.complement(), address.recipient());
     }
 
     private String required(String value) {
@@ -302,5 +301,5 @@ public class OrderPlacementService {
     private record NormalizedRequest(FulfillmentMethod fulfillmentMethod, List<NormalizedLine> lines, NormalizedAddress address) {}
     private record ExistingIdempotency(byte[] hash, Integer status, String body) {}
     private record OrderHeader(UUID id, UUID customerId, String customerName, OrderStatus status,
-                               FulfillmentMethod fulfillment, DeliveryAddressResponse address, String total, String currency, Instant createdAt) {}
+                               FulfillmentMethod fulfillment, OrderAddressView address, String total, String currency, Instant createdAt) {}
 }
