@@ -264,3 +264,18 @@ This log records actual repository changes and validation evidence for the eight
 - **Correction:** changed only the three imports to `java.net.http`; no production code or security behavior changed.
 - **Commit:** `e26451eb3e5a44f761057382063f07655597a1c6`.
 - **Verification status:** correction is published, but the build has not yet been rerun. Stage 5.6 remains open; no CI was triggered.
+
+
+### Stage 5.6 consolidated verification — first full test execution
+
+- **Date:** 2026-12-16
+- **Environment:** Java 25.0.5.1; Testcontainers Docker 29.10.2; PostgreSQL 19.0-alpine3.25; Keycloak 26.8.3.
+- **Observed result:** Maven completed the test phase with **174 tests, 3 failures, 0 errors and 0 skipped**; `BUILD FAILURE`. This is not Stage 5.6 acceptance evidence.
+- **Failure A — cancellation authorization ordering:** an unmapped CUSTOMER cancellation request against a nonexistent order returned 404 instead of the required fail-closed 403 because the application queried the order before resolving the principal mapping.
+- **Correction A:** resolve and validate the CUSTOMER issuer+subject mapping before looking up the order; mapped owners still receive 404 for absent or non-owned orders. Published in `OrderPlacementService.java`.
+- **Failure B — Customers → Identity boundary:** `CustomerApplicationService` depended on the private `identity.application.CustomerIdentityRegistry`, while the executable matrix correctly permits only published provider contracts.
+- **Correction B:** published `identity.application.contract.CustomerIdentityLinker`; the Identity infrastructure adapter now implements the public linker and lookup ports, and Customers consumes those ports rather than the internal registry. This preserves the approved one-way dependency and does not weaken ArchUnit.
+- **Failure C — real Keycloak login:** the Authorization Code + PKCE test reached the Keycloak login page but its credential POST returned HTML instead of the expected redirect. The failure occurred before authorization-code exchange and before the live backend token request. The root cause is still under investigation; no token-to-backend success is claimed.
+- **Published correction commits:** contract `0c17b3ecb02fcdeeded89b16f89806fc0069dbed`; Identity adapter `1269036d55be6c77e09a989613f62cfd7ecba3e1`; Customers contract consumption `853b20bae6ec6dbf02d3888f3afadad2c6f8a93f`; cancellation authorization ordering `be8e5136aee90b3d312be107fed2de2b165f079e`.
+- **Other observed results:** Notifications isolation test passed; Inventory integration (24 tests), Orders→Inventory integration (19), Orders PostgreSQL integration (6), Customers integration (12), Catalog integration (14), persistence/Flyway, JWT decoder, role converter and audience validator passed in this run. The ArchUnit suite failed only on the now-corrected Customers → Identity implementation-package dependency.
+- **Next:** inspect the captured Keycloak login response to identify the authentication failure, then synchronize and rerun the complete JDK 25 `./mvnw -B clean verify`. Stage 5.6 remains open; Stage 5.7 is gated. GitHub Actions remains untriggered under the approved quota policy.
