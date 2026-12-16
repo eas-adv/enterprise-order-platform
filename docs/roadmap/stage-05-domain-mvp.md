@@ -264,3 +264,17 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 - **Transaction boundary:** Audit remains called through the published recorder contract inside each business transaction; no producer writes Audit tables directly.
 - **Migration chain:** Flyway integration expectations updated from seven to eight migrations.
 - **Evidence boundary:** tests and V8 are published but not yet compiled or executed locally. Final results are reserved for the single consolidated Stage 5.6 build; CI remains untriggered.
+
+
+### 5.6.3 — Role authorization matrix and resource ownership isolation
+
+**Status:** Authorization tests and matrix documentation published to `main`; consolidated compile/test verification remains pending after 5.6.6.
+
+- Added route-level negative tests proving INVENTORY_OPERATOR cannot enter fulfillment, order, customer-administration or catalog-administration routes.
+- Added route-level negative tests proving FULFILLMENT_OPERATOR cannot mutate Inventory, Catalog or Customer administration.
+- Added route-level negative tests proving CUSTOMER cannot perform Inventory or administrative mutations.
+- Added administrator gate tests showing authorized calls pass method security and reach resource lookup (404 for deliberately nonexistent resources rather than 403).
+- Added cancellation service tests for the exact reason matrix: CUSTOMER may use only CUSTOMER_REQUEST; FULFILLMENT_OPERATOR may use operational reasons but not ADMINISTRATIVE_CORRECTION; ADMINISTRATOR may use ADMINISTRATIVE_CORRECTION.
+- Existing tests retain the positive Inventory operator stock-opening/adjustment path, fulfillment operator/admin processing paths, customer own-order access, cross-customer order hiding, completion-evidence ownership, and unmapped identity fail-closed behavior.
+- Documented the full capability matrix in `docs/architecture/security-architecture.md`.
+- **Evidence boundary:** source tests are published; they have not yet been executed locally. No live Keycloak token flow is claimed; that remains 5.6.5.
