@@ -44,7 +44,7 @@ Invariants:
 
 All quantities and deltas use signed Java `long` / PostgreSQL `BIGINT`. Positive request quantities must be greater than zero. Arithmetic overflow must fail safely; use exact arithmetic (e.g. `Math.addExact`) and translate overflow to a stable business validation/conflict response. Database CHECK constraints are the final guard.
 
-A missing balance row represents zero. A read does not create a row. The opening-balance operation creates the row atomically. D3 means no RECEIPT, FOUND_STOCK, DAMAGE, LOSS, COUNT_CORRECTION or reservation is accepted before opening. A product's existence is validated by FK to `catalog.product` and the narrow read-only `CatalogInventoryDirectory` application contract; Inventory does not own product lifecycle or commercial data. The contract exposes only existence and paginated UUIDs/page metadata, never Catalog domain or persistence types.
+A missing balance row represents zero. A read does not create a row. The opening-balance operation creates the row atomically. D3 means no RECEIPT, FOUND_STOCK, DAMAGE, LOSS, COUNT_CORRECTION or reservation is accepted before opening. A product's existence is validated by FK to `catalog.product` and the narrow read-only `catalog.application.contract.CatalogInventoryDirectory` contract; Inventory does not own product lifecycle or commercial data. The contract exposes only existence and paginated UUIDs/page metadata, never Catalog domain or persistence types.
 
 ## 4. Persistence design and global migrations
 
@@ -179,7 +179,7 @@ PostgreSQL 19 Testcontainers:
 - Adjustment racing reservation; invariants preserved.
 - Consume racing release; exactly one terminal transition.
 - HTTP authorization, DTO validation, pagination/sort allowlist and Problem Details.
-- Architecture boundary tests: Inventory depends only on Identity/Audit contracts; Orders/Processing consume Inventory contracts only; no cross-module persistence access.
+- Architecture boundary tests: Inventory may depend on Identity/Audit contracts and the three explicitly published Catalog `application.contract` types only; Orders/Processing consume Inventory contracts only; no cross-module persistence access.
 
 Stage 5.3 is complete only after all approved implementation and tests are published, user runs JDK 25 `./mvnw -B clean verify` successfully with PostgreSQL 19 Testcontainers, test evidence is recorded, and local main/origin/main are synchronized and clean.
 
@@ -192,4 +192,4 @@ Published initial implementation slice:
 - JDBC adapter uses safe insert-if-absent, deterministic UUID row locking, SELECT FOR UPDATE, conditional reservation-state updates and a transaction-scoped advisory lock per order.
 - REST endpoints expose individual balance lookup, paginated product balances, opening balance and manual adjustment with role restrictions and Problem Details. Read queries use Catalog's narrow read-only application contract and a bulk Inventory balance lookup.
 - Unit tests and PostgreSQL integration tests cover domain invariants, opening prerequisite, adjustments, reservation lifecycle, duplicate order batch, multi-product rollback, audit-failure rollback and competing reservations. New query-service tests cover unknown-versus-zero stock, UUID-only Catalog page composition, bulk balance mapping and page/sort validation; MockMvc integration tests cover paginated reads and 404 for unknown Catalog products.
-- Remaining work includes API authorization/validation tests for the paginated listing and 404 behavior, broader API coverage, additional coordinated races (adjustment vs reservation; consume vs release; concurrent opening), full migration/runtime verification, complete architecture dependency enforcement and documentation closure. The current code is not represented as locally compiled or verified.
+- Remaining work includes broader API authorization/validation coverage, additional coordinated races (adjustment vs reservation; consume vs release; concurrent opening), full migration/runtime verification, complete architecture dependency enforcement and documentation closure. The current code is not represented as locally compiled or verified.
