@@ -41,7 +41,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 - Orders coordinates placement, customer/catalog validation, inventory reservation, idempotency and required success audit facts in one transaction.
 - Processing coordinates order-state transition and reservation consumption through Orders and Inventory contracts in one transaction.
 - Required success audit facts participate in the business transaction. Audit records are append-only.
-- Notifications must not roll back or invalidate committed commercial operations. No external provider or broker is introduced in this stage absent a separately approved decision.
+- No notification delivery is executed in the MVP. Commercial operations do not invoke or depend on Notifications; any future delivery must be isolated from committed commercial state and separately approved.
 - Derive actor/customer identity from the validated security context and identity mapping; never trust a client-supplied owner ID.
 - Use REST under `/api`, DTOs, RFC 9457 Problem Details, explicit pagination/sort allowlists, decimal-string money with currency, integer quantities and UTC timestamps.
 - Add tests with each vertical slice. Use PostgreSQL 19 Testcontainers for persistence, rollback, locking and concurrency evidence.
@@ -130,7 +130,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 - Enforce role permissions and resource ownership server-side.
 - Verify customer isolation, inventory operator permissions, fulfillment operator permissions and administrator restrictions.
 - Ensure safe logs exclude CPF/CNPJ, tokens, credentials and secrets.
-- Ensure notification failures cannot change committed commercial state; external delivery remains deferred.
+- Ensure commercial use cases do not invoke Notifications in the MVP; external delivery and its failure-isolation implementation are deferred.
 - Enforce the approved cross-module dependency matrix with ArchUnit positive and negative tests.
 
 ### 5.7 — Stage acceptance and closure
@@ -159,7 +159,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 | Cancellation races with processing | Exactly one valid transition; stock consistent | Coordinated race test |
 | Completion races with another transition | Stock consumed at most once | Conditional-update test |
 | Audit persistence fails during required success operation | Commercial operation rolls back | Fault-injection integration test |
-| Notification delivery fails after commit | Commercial result remains committed | Failure-isolation test |
+| Commercial operation and Notifications | Placement/completion do not invoke notification delivery in MVP | Dependency/architecture test and code-path inspection |
 | Direct delivery lacks required address | Cannot proceed to accepted/fulfillable state | Domain/application test |
 | Collection fulfillment has no address | Allowed | Domain/application test |
 | Completion before actual collection/delivery | Rejected | Processing transition test |
@@ -193,7 +193,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 Stage 5.0 must close design decisions and record any required ADR before implementation of the affected behavior. A proposal in this plan is not silently treated as an already accepted business rule until its decision is recorded. Any change to accepted commercial rules requires explicit approval and updates to the source requirements, ADRs, tests and acceptance matrix.
 
-Stage 05 remains **Planning approved / implementation not started** until the user authorizes the first implementation slice after Stage 5.0 design closure. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
+Stage 5.0 design is closed. Stage 05 implementation remains **not started** until the user separately authorizes the first implementation slice. No Stage 06 work begins until Stage 05 implementation and evidence are complete. No Stage 06 work begins until Stage 05 implementation and evidence are complete.
 
 ## 9. Stage 5.0 approved decision record
 
@@ -210,3 +210,20 @@ All nine design decisions below were explicitly approved and are binding MVP des
 9. **Notifications:** no MVP delivery, provider, broker, outbox, attempt or outcome persistence; Notifications remains extension seam and cannot affect commercial operations.
 
 **Closure boundary:** this records design approval only. It does not claim business code, migrations, API behavior, ArchUnit enforcement, or runtime tests have been implemented. Stage 5.1 remains not started until separately authorized.
+
+## 10. Stage 5.0 requirement ownership map
+
+| Requirement group | Owning module | Primary use-case/API responsibility | Persistence/migration ownership | Required verification |
+|---|---|---|---|---|
+| FR-CUS-01..06 | Customers; Identity for principal mapping | Customer profile create/update/status, eligibility, identity-to-customer resolution | Customers and Identity schemas; forward-only Flyway migrations | CPF/CNPJ normalization/uniqueness across statuses, lifecycle, ownership and provisioning audit tests |
+| FR-CAT-01..05 | Catalog | Product/SKU lifecycle, active eligibility and BRL price query | Catalog schema | SKU uniqueness, active/inactive behavior and price snapshot tests |
+| FR-INV-01..06 | Inventory | Stock balance, opening balance and authorized adjustment | Inventory schema | Invariants, reason/sign applicability, authorization, audit and PostgreSQL concurrency tests |
+| FR-RES-01..03 | Inventory | Reserve, consume and release through published contracts | Inventory schema | All-or-nothing reservation, legal transitions, race and rollback tests |
+| FR-ORD-01..10 | Orders | Place/cancel/query orders, immutable snapshots and idempotency | Orders schema | Transaction rollback, idempotency replay/conflict/concurrency, ownership and state-transition tests |
+| FR-FUL-01..04 | Processing; Orders and Inventory contracts | Start processing and record actual collection/delivery completion | Processing schema; no direct writes to Orders/Inventory | Address semantics, actor authorization, completion/consumption atomicity and transition-race tests |
+| FR-SEC-01..04 | Identity plus each resource-owning module; Audit | Principal mapping, role checks, ownership enforcement and administrative audit | Identity and Audit schemas plus owning module schemas | JWT/role/ownership tests, audit transaction rollback, ArchUnit positive/negative tests |
+| FR-API-01..03 | Each API-owning module; shared API conventions | REST DTOs, Problem Details, pagination and idempotency HTTP contract | Module-specific schema only | API contract/OpenAPI tests and HTTP status/error tests |
+| NFR-REL-01..04 | Orders, Inventory, Processing, Audit | Atomicity, no oversell/duplicate side effects, required audit transaction | Owning schemas in one application DB transaction | Testcontainers rollback, coordinated concurrency and fault-injection tests |
+| NFR-MNT-01..04 | All modules | Published contracts and dependency boundaries | No shared business persistence | ArchUnit allowlist/denylist and cycle tests |
+
+This is a responsibility and evidence map, not a claim that the listed endpoints, migrations or tests already exist. Stage 5.1–5.7 implement and verify these requirements incrementally.
