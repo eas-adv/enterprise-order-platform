@@ -118,6 +118,37 @@ class ProductApplicationIntegrationTest {
     }
 
     @Test
+    void auditFailureRollsBackProductCreation() {
+        jdbc.execute("""
+                CREATE OR REPLACE FUNCTION audit.reject_catalog_created() RETURNS trigger
+                LANGUAGE plpgsql AS $
+                BEGIN
+                    IF NEW.action = 'PRODUCT_CREATED' THEN
+                        RAISE EXCEPTION 'simulated catalog audit failure';
+                    END IF;
+                    RETURN NEW;
+                END;
+                $
+                """);
+        jdbc.execute("""
+                CREATE TRIGGER trg_test_reject_catalog_created
+                BEFORE INSERT ON audit.audit_record
+                FOR EACH ROW EXECUTE FUNCTION audit.reject_catalog_created()
+                """);
+        try {
+            assertThrows(org.springframework.dao.DataAccessException.class,
+                    () -> service.create("sku-audit-rollback", "Must roll back",
+                            new BigDecimal("12.00"), admin()));
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM catalog.product WHERE sku='SKU-AUDIT-ROLLBACK'",
+                    Integer.class));
+        } finally {
+            jdbc.execute("DROP TRIGGER IF EXISTS trg_test_reject_catalog_created ON audit.audit_record");
+            jdbc.execute("DROP FUNCTION IF EXISTS audit.reject_catalog_created()");
+        }
+    }
+
+    @Test
     void administratorCanCreateProductAndPriceIsSerializedAsDecimalString() throws Exception {
         String body = """
                 {"sku":"api-sku-001","description":"API product","price":"99.90"}
