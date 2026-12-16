@@ -17,12 +17,12 @@ public class CustomerJpaEntity {
  @Column(name="created_at",nullable=false) private Instant createdAt;
  @Column(name="updated_at",nullable=false) private Instant updatedAt;
  protected CustomerJpaEntity() {}
- static CustomerJpaEntity from(Customer c) {
-  var e=new CustomerJpaEntity(); e.id=c.id();e.type=c.type();e.fullName=c.fullName();
+ public static CustomerJpaEntity from(Customer c) {
+  var e=new CustomerJpaEntity();e.id=c.id();e.type=c.type();e.fullName=c.fullName();
   e.legalName=c.legalName();e.tradeName=c.tradeName();e.taxIdentifier=c.taxIdentifier();
   e.email=c.email();e.phone=c.phone();e.status=c.status();e.createdAt=c.createdAt();e.updatedAt=c.updatedAt();return e;
  }
- Customer toDomain() {
+ public Customer toDomain() {
   return new Customer(id,type,fullName,legalName,tradeName,taxIdentifier,email,phone,status,createdAt,updatedAt);
  }
 }

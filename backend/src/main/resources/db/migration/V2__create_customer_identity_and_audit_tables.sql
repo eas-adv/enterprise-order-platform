@@ -26,3 +26,12 @@ CREATE TABLE audit.audit_record (
  occurred_at TIMESTAMPTZ NOT NULL, details VARCHAR(1000) NOT NULL
 );
 CREATE INDEX ix_audit_record_aggregate ON audit.audit_record(aggregate_type,aggregate_id,occurred_at);
+CREATE FUNCTION audit.reject_audit_mutation() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+ RAISE EXCEPTION 'Audit records are append-only';
+END;
+$$;
+CREATE TRIGGER trg_audit_record_append_only
+BEFORE UPDATE OR DELETE ON audit.audit_record
+FOR EACH ROW EXECUTE FUNCTION audit.reject_audit_mutation();
