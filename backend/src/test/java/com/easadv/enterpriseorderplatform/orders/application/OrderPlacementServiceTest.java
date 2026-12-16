@@ -69,8 +69,7 @@ class OrderPlacementServiceTest {
         assertTrue(response.contains("\"total\":\"36.50\""));
         ArgumentCaptor<OrderHeaderData> header = ArgumentCaptor.forClass(OrderHeaderData.class);
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<com.easadv.enterpriseorderplatform.orders.domain.OrderLineSnapshot>> lines =
-                ArgumentCaptor.forClass(List.class);
+        ArgumentCaptor<List> lines = ArgumentCaptor.forClass(List.class);
         verify(store).saveOrder(header.capture(), lines.capture());
         assertEquals(customerId, header.getValue().customerId());
         assertEquals(new BigDecimal("36.50"), header.getValue().total());

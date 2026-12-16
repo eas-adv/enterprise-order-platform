@@ -6,6 +6,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
@@ -40,8 +41,8 @@ public class OrdersController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sort,
-            @RequestParam(defaultValue = "desc") String direction) {
-        boolean customer = jwt.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"));
+            @RequestParam(defaultValue = "desc") String direction, Authentication authentication) {
+        boolean customer = authentication.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"));
         OrderPageView result = orders.list(jwt.getIssuer().toString(), jwt.getSubject(), customer, page, size, sort, direction);
         return new OrderPageResponse(result.content().stream().map(v -> new OrderSummaryResponse(
                 v.id(), v.status(), v.fulfillmentMethod(), v.total(), v.currency(), v.createdAt())).toList(),
@@ -50,7 +51,7 @@ public class OrdersController {
 
     @GetMapping("/{orderId}")
     @PreAuthorize("hasAnyRole('CUSTOMER','FULFILLMENT_OPERATOR','ADMINISTRATOR')")
-    public OrderResponse get(@PathVariable UUID orderId, @AuthenticationPrincipal Jwt jwt) {
+    public OrderResponse get(@PathVariable UUID orderId, @AuthenticationPrincipal Jwt jwt, Authentication authentication) {
         boolean customer = jwt.getAuthorities().stream().anyMatch(a -> a.getAuthority().equals("ROLE_CUSTOMER"));
         OrderDetailView v = orders.get(jwt.getIssuer().toString(), jwt.getSubject(), customer, orderId);
         DeliveryAddressResponse address = v.deliveryAddress() == null ? null : new DeliveryAddressResponse(
