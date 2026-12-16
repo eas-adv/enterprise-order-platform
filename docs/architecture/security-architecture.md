@@ -24,3 +24,6 @@ Exact retention periods, deletion/anonymization workflows, legal bases, and prod
 
 ## Verification
 Test unauthenticated rejection, role matrix, customer ownership, and audit of administrative/inventory/fulfillment actions. Add dependency and secret scanning to CI.
+
+## Customer provisioning and ownership resolution
+The trusted principal key is the exact pair (issuer, subject). Identity owns the unique external-principal mapping and resolves the associated internal customer identifier; Customers owns the commercial profile and ACTIVE/INACTIVE lifecycle. One external identity maps to one customer. Initial profile creation and linking are performed only through an administrator-authenticated, audited provisioning use case. Do not auto-link by CPF, CNPJ, email, or matching profile attributes, and do not provide public self-registration in this MVP. A missing or invalid mapping fails closed. An INACTIVE customer cannot place orders. The API derives customer ownership from the validated principal mapping, never from a client-supplied customer ID.
