@@ -51,7 +51,7 @@ public class InventoryApplicationService implements InventoryAvailability, Inven
     public StockBalanceSnapshot adjust(StockAdjustmentCommand command) {
         InventoryActor actor = actors.currentActor();
         Instant now = Instant.now();
-        StockBalance current = store.lockExistingBalance(command.productId());
+        StockBalance current = store.lockOrCreateBalance(command.productId());
         requireOpeningBalance(command.productId());
         StockBalance updated = current.adjust(command.delta());
         store.insertAdjustment(UUID.randomUUID(), command.productId(), current.onHand(), command.delta(),
@@ -72,6 +72,7 @@ public class InventoryApplicationService implements InventoryAvailability, Inven
                 throw new IllegalArgumentException("Duplicate product in reservation");
             }
         }
+        store.lockOrder(orderId);
         InventoryActor actor = actors.currentActor();
         Instant now = Instant.now();
         UUID reservationId = UUID.randomUUID();
@@ -107,6 +108,7 @@ public class InventoryApplicationService implements InventoryAvailability, Inven
 
     private void transitionReservation(UUID orderId, boolean consume) {
         if (orderId == null) throw new IllegalArgumentException("Order ID is required");
+        store.lockOrder(orderId);
         InventoryActor actor = actors.currentActor();
         Instant now = Instant.now();
         InventoryStore.ReservationBatch batch = store.findReservation(orderId)
