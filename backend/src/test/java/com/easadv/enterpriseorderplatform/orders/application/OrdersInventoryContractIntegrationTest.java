@@ -453,7 +453,7 @@ class OrdersInventoryContractIntegrationTest {
     void directDeliveryCompletionUsesImmutableOrderFulfillmentMethodAndAddressSnapshot() {
         inventory.openBalance(PRODUCT_ID, 5, "direct delivery completion opening balance");
         PlaceOrderCommand delivery = new PlaceOrderCommand(FulfillmentMethod.DIRECT_DELIVERY,
-                List.of(new OrderLineCommand(PRODUCT_ID, 1)),
+                List.of(new OrderLineCommand(PRODUCT_ID, 1L)),
                 new OrderDeliveryAddressCommand("01001000", "Praça da Sé", "100", "Sé",
                         "São Paulo", "SP", "BR", "Bloco A", "Recipient"));
         orders.place(ISSUER, SUBJECT, "direct-delivery-completion-key", delivery);
