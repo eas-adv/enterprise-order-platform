@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.orders.application.contract;
 
 import com.easadv.enterpriseorderplatform.orders.application.OrderNotFoundException;
+import com.easadv.enterpriseorderplatform.orders.application.OrderAccessDeniedException;
 import com.easadv.enterpriseorderplatform.orders.application.OrderPlacementService;
 import org.springframework.stereotype.Component;
 import java.util.UUID;
@@ -19,6 +20,8 @@ public class OrderCompletionOwnershipAdapter implements OrderCompletionOwnership
             orders.assertCustomerOwnsOrder(orderId, issuer, subject);
         } catch (OrderNotFoundException exception) {
             throw new OrderCompletionOwnershipException();
+        } catch (OrderAccessDeniedException exception) {
+            throw new OrderCompletionIdentityException();
         }
     }
 }
