@@ -20,7 +20,7 @@ This is a status index. ADRs are the canonical records of context, decision, con
 
 ## Stage 05 design decisions — closed
 
-All nine Stage 5.0 decision areas were approved and closed on 2026-12-16. Canonical rules are recorded in Business Rules, Domain Model, Module Boundaries, Persistence and Transactions, Security Architecture, and ADRs 0004, 0006, 0007 and 0009. Stage 5.0 is design-closed; Stage 5.1 Customers is implemented and locally verified; Stage 5.2 Catalog is implemented and locally verified; Stage 5.3 Inventory design is approved and the initial implementation slice is published; local verification and remaining acceptance work are pending.
+All nine Stage 5.0 decision areas were approved and closed on 2026-12-16. Canonical rules are recorded in Business Rules, Domain Model, Module Boundaries, Persistence and Transactions, Security Architecture, and ADRs 0004, 0006, 0007 and 0009. Implementation increments 5.1 Customers, 5.2 Catalog, 5.3 Inventory, 5.4 Orders and 5.5 lifecycle/fulfillment are complete and locally verified. The consolidated Stage 5.5 JDK 25 verification passed with 155 tests, 0 failures, 0 errors and 0 skipped; local `main` was confirmed synchronized and clean at `c4bc1c884e5d7dd5f9bafc74af61d75ddfaeb06e`. Stage 5.6 cross-cutting audit/security/integration closure and 5.7 final acceptance remain open. The single consolidated CI run is deferred under the approved quota policy.
 
 | Decision | Approved outcome | Canonical record |
 |---|---|---|
