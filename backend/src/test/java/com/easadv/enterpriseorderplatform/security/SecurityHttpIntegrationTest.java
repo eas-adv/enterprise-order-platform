@@ -196,6 +196,17 @@ class SecurityHttpIntegrationTest {
     }
 
     @Test
+    void processingCompletionMustRejectProofReferenceLongerThan512Characters() throws Exception {
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion")
+                        .contentType("application/json")
+                        .content("{\"proofReference\":\"" + "x".repeat(513) + "\"}")
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                                .subject("processing-completion-test-validation"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void processingCompletionMustAllowAdministratorRole() throws Exception {
         mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion")
                         .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
