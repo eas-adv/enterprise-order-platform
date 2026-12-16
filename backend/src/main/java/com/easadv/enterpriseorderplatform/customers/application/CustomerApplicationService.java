@@ -52,7 +52,7 @@ public class CustomerApplicationService implements CustomerDirectory {
   return saved;
  }
  public Customer changeStatus(UUID id,CustomerStatus status,CustomerActor actor) {
-  Customer current=customers.findById(id).map(CustomerJpaEntity::toDomain).orElseThrow(CustomerNotFoundException::new);
+  Customer current=customers.findById(id).orElseThrow(CustomerNotFoundException::new);
   Instant now=Instant.now(); Customer updated=current.changeStatus(status,now);
   Customer saved=customers.save(updated);
   if(current.status()!=status) audit.record(new AuditEvent(actor.issuer(),actor.subject(),
