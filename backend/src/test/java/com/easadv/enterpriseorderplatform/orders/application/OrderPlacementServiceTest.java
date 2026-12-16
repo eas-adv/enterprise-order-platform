@@ -17,7 +17,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,14 +45,14 @@ class OrderPlacementServiceTest {
     void setUp() {
         service = new OrderPlacementService(store, identities, customers, products, inventory,
                 audit, new ObjectMapper());
-        when(identities.findCustomerId(issuer, subject)).thenReturn(Optional.of(customerId));
-        when(customers.getOrderEligibleCustomer(customerId)).thenReturn(
+        lenient().when(identities.findCustomerId(issuer, subject)).thenReturn(Optional.of(customerId));
+        lenient().when(customers.getOrderEligibleCustomer(customerId)).thenReturn(
                 new OrderCustomerSnapshot(customerId, "Customer Name", "12345678901"));
-        when(products.getOrderEligibleProduct(productA)).thenReturn(
+        lenient().when(products.getOrderEligibleProduct(productA)).thenReturn(
                 new OrderProductSnapshot(productA, "SKU-A", "Product A", new BigDecimal("10.00"), "BRL"));
-        when(products.getOrderEligibleProduct(productB)).thenReturn(
+        lenient().when(products.getOrderEligibleProduct(productB)).thenReturn(
                 new OrderProductSnapshot(productB, "SKU-B", "Product B", new BigDecimal("5.50"), "BRL"));
-        when(store.claimIdempotency(eq(customerId), eq("CREATE_ORDER"), anyString(), any(), any(), any()))
+        lenient().when(store.claimIdempotency(eq(customerId), eq("CREATE_ORDER"), anyString(), any(), any(), any()))
                 .thenReturn(true);
     }
 
