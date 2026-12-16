@@ -15,7 +15,7 @@ class FlywayPostgreSQLIntegrationTest {
   Flyway flyway=Flyway.configure().dataSource(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword())
    .locations("classpath:db/migration").load();
   var result=flyway.migrate();
-  assertEquals(6,result.migrationsExecuted,"All global migrations through lifecycle V6 must execute");
+  assertEquals(7,result.migrationsExecuted,"All global migrations through fulfillment completion V7 must execute");
   String query="""
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
    ('identity','customers','catalog','inventory','orders','processing','notifications','audit')
@@ -29,9 +29,9 @@ class FlywayPostgreSQLIntegrationTest {
    Statement s=c.createStatement();ResultSet rs=s.executeQuery("""
     SELECT COUNT(*) FROM information_schema.tables
     WHERE (table_schema,table_name) IN
-    (('customers','customer_profile'),('identity','customer_identity_link'),('audit','audit_record'),('catalog','product'),('inventory','stock_balance'),('inventory','stock_adjustment'),('inventory','stock_reservation'),('inventory','stock_reservation_line'),('orders','order_header'),('orders','order_line'),('orders','idempotency_record'))
+    (('customers','customer_profile'),('identity','customer_identity_link'),('audit','audit_record'),('catalog','product'),('inventory','stock_balance'),('inventory','stock_adjustment'),('inventory','stock_reservation'),('inventory','stock_reservation_line'),('orders','order_header'),('orders','order_line'),('orders','idempotency_record'),('processing','fulfillment_completion'))
     """)) {
-   rs.next();assertEquals(11,rs.getInt(1),"Customer, identity, audit, catalog, Inventory and Orders tables must exist");
+   rs.next();assertEquals(12,rs.getInt(1),"Customer, identity, audit, catalog, Inventory, Orders and Processing tables must exist");
   }
  }
 }
