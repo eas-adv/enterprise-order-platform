@@ -72,6 +72,16 @@ This log records actual repository changes and validation evidence for the eight
 - **Next gate:** complete Stage 5.0 design closure and record required ADR/architecture updates. Only then request authorization for the first implementation slice.
 - **Validation:** documentation contents and cross-links must be read back from GitHub; no application build or business behavior is claimed by this planning record.
 
+## Stage 05.0 — Domain design and contract closure
+
+- **Date:** 2026-12-16
+- **Status:** Completed — design closure only; Stage 5.1 implementation not started.
+- **Approval:** user explicitly approved the consolidated nine-decision package.
+- **Decisions recorded:** issuer+subject identity/customer mapping and administrator-provisioned linking; address required/snapshotted for direct delivery; exact inventory adjustment and cancellation reason codes and actor applicability; idempotency canonicalization v1 with SHA-256 and replay/conflict semantics; one-time audited opening balance; ACTIVE/INACTIVE customer lifecycle; notifications deferred with no delivery/attempt persistence; one-way producer-to-Audit contract and same-transaction audit writes.
+- **Artifacts updated:** Business Rules; Domain Model; Module Boundaries; Persistence and Transactions; Security Architecture; ADR 0004, 0006, 0007 and 0009; Stage 05 plan; Decision Register; Acceptance Matrix.
+- **Validation:** updated documents were fetched back from GitHub after publication and checked for approved rules and consistent Stage 5.0 status. Documentation verification only; no code, migration, API, ArchUnit or runtime behavior is claimed.
+- **Next gate:** separately authorize Stage 5.1 (Customers) implementation. No implementation was started by closing this design package.
+
 ## Stage status
 
 | Stage | Name | Status |
@@ -80,7 +90,7 @@ This log records actual repository changes and validation evidence for the eight
 | 02 | Development infrastructure | Completed — local runtime validated |
 | 03 | Backend architecture and module structure | Completed — ArchUnit tests passed; local checkout clean |
 | 04 | Persistence and security | Completed — implementation commit `69ca64b` published; local checkout clean and synchronized |
-| 05 | MVP domain and business capabilities | Planning approved; implementation not started |
+| 05 | MVP domain and business capabilities | Stage 5.0 design closed; implementation not started |
 | 06 | Angular frontend | Not started |
 | 07 | Tests, integration and quality | Not started |
 | 08 | Automation and production-readiness preparation | Not started |
