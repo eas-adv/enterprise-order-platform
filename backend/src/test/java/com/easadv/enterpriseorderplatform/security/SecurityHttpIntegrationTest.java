@@ -29,6 +29,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -213,6 +215,124 @@ class SecurityHttpIntegrationTest {
                                 .subject("processing-completion-test-administrator"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"))))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void inventoryOperatorMustNotCrossIntoFulfillmentOrdersOrAdministrativeMutations() throws Exception {
+        var inventoryOperator = jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                .subject("inventory-role-matrix"))
+                .authorities(new SimpleGrantedAuthority("ROLE_INVENTORY_OPERATOR"));
+        String productBody = """
+                {"sku":"role-matrix-product","description":"Role matrix product","price":"1.00"}
+                """;
+        String customerBody = """
+                {"identitySubject":"role-matrix-customer","profile":{"type":"INDIVIDUAL",
+                "fullName":"Role Matrix Customer","taxIdentifier":"52998224725",
+                "email":"role-matrix@example.com","phone":"11999999999"}}
+                """;
+        String orderBody = """
+                {"fulfillmentMethod":"CUSTOMER_COLLECTION","lines":[
+                {"productId":"00000000-0000-0000-0000-000000000001","quantity":1}]}
+                """;
+
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/start")
+                        .with(inventoryOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion")
+                        .contentType("application/json").content("{}").with(inventoryOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/orders").header("Idempotency-Key", "inventory-role-matrix")
+                        .contentType("application/json").content(orderBody).with(inventoryOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/orders").with(inventoryOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/customers").contentType("application/json")
+                        .content(customerBody).with(inventoryOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
+                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
+                        .with(inventoryOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/products").contentType("application/json")
+                        .content(productBody).with(inventoryOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(put("/api/products/00000000-0000-0000-0000-000000000001")
+                        .contentType("application/json").content(productBody).with(inventoryOperator))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void fulfillmentOperatorMustNotMutateInventoryCatalogOrCustomerAdministration() throws Exception {
+        var fulfillmentOperator = jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                .subject("fulfillment-role-matrix"))
+                .authorities(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"));
+        String productBody = """
+                {"sku":"fulfillment-role-product","description":"Fulfillment role product","price":"1.00"}
+                """;
+        String customerBody = """
+                {"identitySubject":"fulfillment-role-customer","profile":{"type":"INDIVIDUAL",
+                "fullName":"Fulfillment Role Customer","taxIdentifier":"52998224725",
+                "email":"fulfillment-role@example.com","phone":"11999999999"}}
+                """;
+
+        mockMvc.perform(post("/api/inventory/products/00000000-0000-0000-0000-000000000001/opening-balance")
+                        .contentType("application/json").content("{\"quantity\":1,\"note\":\"role matrix\"}")
+                        .with(fulfillmentOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/inventory/products/00000000-0000-0000-0000-000000000001/adjustments")
+                        .contentType("application/json")
+                        .content("{\"delta\":1,\"reasonCode\":\"RECEIPT\",\"note\":\"role matrix\"}")
+                        .with(fulfillmentOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/products").contentType("application/json")
+                        .content(productBody).with(fulfillmentOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/products/00000000-0000-0000-0000-000000000001/status")
+                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
+                        .with(fulfillmentOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/customers").contentType("application/json")
+                        .content(customerBody).with(fulfillmentOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
+                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
+                        .with(fulfillmentOperator))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void customerMustNotPerformInventoryOrAdministrativeMutations() throws Exception {
+        var customer = jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                .subject("customer-role-matrix"))
+                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"));
+        String productBody = """
+                {"sku":"customer-role-product","description":"Customer role product","price":"1.00"}
+                """;
+        String customerBody = """
+                {"identitySubject":"blocked-role-customer","profile":{"type":"INDIVIDUAL",
+                "fullName":"Blocked Role Customer","taxIdentifier":"52998224725",
+                "email":"blocked-role@example.com","phone":"11999999999"}}
+                """;
+
+        mockMvc.perform(post("/api/inventory/products/00000000-0000-0000-0000-000000000001/opening-balance")
+                        .contentType("application/json").content("{\"quantity\":1,\"note\":\"role matrix\"}")
+                        .with(customer))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/inventory/products/00000000-0000-0000-0000-000000000001/adjustments")
+                        .contentType("application/json")
+                        .content("{\"delta\":1,\"reasonCode\":\"RECEIPT\",\"note\":\"role matrix\"}")
+                        .with(customer))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/products").contentType("application/json")
+                        .content(productBody).with(customer))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/customers").contentType("application/json")
+                        .content(customerBody).with(customer))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
+                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
+                        .with(customer))
+                .andExpect(status().isForbidden());
     }
 
     @Test
