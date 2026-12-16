@@ -1,6 +1,6 @@
 # Stage 5.3 — Inventory Design and Implementation Specification
 
-- **Status:** Design approved; core implementation and the narrow Catalog read contract published to main; local compilation and expanded acceptance verification pending.
+- **Status:** Design approved; core implementation, narrow Catalog read contract, and expanded concurrency/audit/API/database acceptance tests published to main; local clean verification pending.
 - **Authorization:** User approved the complete consolidated Stage 5.3 package on 2026-12-16.
 - **Repository/branch:** `eas-adv/enterprise-order-platform`, `main`.
 - **Predecessors:** Stage 5.1 Customers and Stage 5.2 Catalog implemented and locally verified.
@@ -192,4 +192,5 @@ Published initial implementation slice:
 - JDBC adapter uses safe insert-if-absent, deterministic UUID row locking, SELECT FOR UPDATE, conditional reservation-state updates and a transaction-scoped advisory lock per order.
 - REST endpoints expose individual balance lookup, paginated product balances, opening balance and manual adjustment with role restrictions and Problem Details. Read queries use Catalog's narrow read-only application contract and a bulk Inventory balance lookup.
 - Unit tests and PostgreSQL integration tests cover domain invariants, opening prerequisite, adjustments, reservation lifecycle, duplicate order batch, multi-product rollback, audit-failure rollback and competing reservations. New query-service tests cover unknown-versus-zero stock, UUID-only Catalog page composition, bulk balance mapping and page/sort validation; MockMvc integration tests cover paginated reads and 404 for unknown Catalog products.
-- Remaining work includes broader API authorization/validation coverage, additional coordinated races (adjustment vs reservation; consume vs release; concurrent opening), full migration/runtime verification, complete architecture dependency enforcement and documentation closure. The current code is not represented as locally compiled or verified.
+- Additional acceptance coverage has now been published: concurrent opening attempts; adjustment-versus-reservation; consume-versus-release; reverse-order concurrent multi-product reservations; audit-failure rollback for opening, reservation, consumption and release (in addition to adjustment); HTTP invalid reason/sign/zero/enum handling and pagination/sort validation; database balance constraints; and append-only mutation rejection. Malformed JSON/enum values now map to the inventory RFC 9457 error contract. These tests and the handler change are published in commits `8e4c58b`, `3012c6a` and `c3513f7`.
+- Remaining work: execute the expanded suite on JDK 25 with PostgreSQL 19 Testcontainers; resolve any test or implementation defects found; inspect the complete architecture dependency boundary; record final evidence and synchronize a clean local `main`. Publication is not treated as verification.
