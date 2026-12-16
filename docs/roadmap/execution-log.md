@@ -255,3 +255,12 @@ This log records actual repository changes and validation evidence for the eight
 - **Final code/test anchors:** ArchUnit dependency matrix `bde15bd5cbc5cdef002d78493234e8f343caf32f`; Audit V8 `c1670b2ca828e90c3e009ffa773a7c670d8ffcf4`; role matrix tests `c55f52950d6a486ff2e140643a0e3572f5a8464b`; sensitive-data/logging guardrails `e3f5ec50156588e17741ad22c01c9578d7720ebd`; Keycloak PKCE end-to-end test `beac5baaeb12ac4facff43cc57e0beccd57a8d77`; Notifications isolation rule/test `45b21a6a1ddfd9a545e1bcb8b6be0e524f16160b` and `668fd1a11e4a813b1f3f7747ac416e696472c64a`.
 - **No premature verification claim:** no Maven compilation/test execution has been performed for Stage 5.6, and no GitHub Actions run has been started. The workflow remains `workflow_dispatch` only. The user's single consolidated CI quota is preserved.
 - **Next action:** user synchronizes `main` locally, verifies clean working tree, then runs one `./mvnw -B clean verify` on JDK 25. This run includes PostgreSQL 19 and the real Keycloak 26.8.3 Testcontainers flow. Any failures must be corrected before Stage 5.6 closure; do not begin Stage 5.7 until the full build passes and documentation sync is confirmed.
+
+
+### Stage 5.6 consolidated build — first compile correction
+
+- **Date:** 2026-12-16
+- **Observed result:** the first local `./mvnw -B clean verify` attempt stopped during test compilation. The new `KeycloakEndToEndIntegrationTest` imported `HttpClient`, `HttpRequest` and `HttpResponse` from `java.net`, but Java 11+ defines these APIs in `java.net.http`.
+- **Correction:** changed only the three imports to `java.net.http`; no production code or security behavior changed.
+- **Commit:** `e26451eb3e5a44f761057382063f07655597a1c6`.
+- **Verification status:** correction is published, but the build has not yet been rerun. Stage 5.6 remains open; no CI was triggered.
