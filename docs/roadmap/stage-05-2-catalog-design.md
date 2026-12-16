@@ -1,6 +1,6 @@
 # Stage 5.2 — Catalog Domain and Implementation Specification
 
-- **Status:** Approved design; implementation in progress.
+- **Status:** Approved design and implementation published to main; local verification pending.
 - **Approval:** User approved the complete Catalog decision package on 2026-12-16.
 - **Owner:** Catalog module.
 - **Baseline:** Stage 5.0 approved commercial rules and Stage 5.1 Customers vertical slice.
