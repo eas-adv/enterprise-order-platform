@@ -278,6 +278,10 @@ class SecurityHttpIntegrationTest {
                 "fullName":"Fulfillment Role Customer","taxIdentifier":"52998224725",
                 "email":"fulfillment-role@example.com","phone":"11999999999"}}
                 """;
+        String orderBody = """
+                {"fulfillmentMethod":"CUSTOMER_COLLECTION","lines":[
+                {"productId":"00000000-0000-0000-0000-000000000001","quantity":1}]}
+                """;
 
         mockMvc.perform(post("/api/inventory/products/00000000-0000-0000-0000-000000000001/opening-balance")
                         .contentType("application/json").content("{\"quantity\":1,\"note\":\"role matrix\"}")
@@ -297,6 +301,9 @@ class SecurityHttpIntegrationTest {
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/customers").contentType("application/json")
                         .content(customerBody).with(fulfillmentOperator))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/orders").header("Idempotency-Key", "fulfillment-role-matrix")
+                        .contentType("application/json").content(orderBody).with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
                         .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
@@ -336,6 +343,30 @@ class SecurityHttpIntegrationTest {
         mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
                         .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
                         .with(customer))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onlyCustomerFulfillmentOperatorOrAdministratorMayEnterOrderCancellation() throws Exception {
+        String orderId = "00000000-0000-0000-0000-000000000001";
+        String requestBody = "{\"reason\":\"DUPLICATE_ORDER\"}";
+        mockMvc.perform(post("/api/orders/{id}/cancellation", orderId)
+                        .contentType("application/json").content(requestBody)
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                                .subject("fulfillment-cancel-role"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/orders/{id}/cancellation", orderId)
+                        .contentType("application/json").content(requestBody)
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                                .subject("admin-cancel-role"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"))))
+                .andExpect(status().isNotFound());
+        mockMvc.perform(post("/api/orders/{id}/cancellation", orderId)
+                        .contentType("application/json").content("{\"reason\":\"CUSTOMER_REQUEST\"}")
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                                .subject("unmapped-cancel-customer"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
                 .andExpect(status().isForbidden());
     }
 
