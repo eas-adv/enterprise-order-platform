@@ -27,7 +27,7 @@ class SpringBootPersistenceIntegrationTest {
  @Autowired private Environment environment;
  @Test void shouldStartSpringContextAndApplyFlywayMigrations() {
   assertNotNull(jdbcTemplate);assertNotNull(flyway);
-  assertEquals(6,flyway.info().applied().length,"Spring Boot must apply all six migrations through lifecycle V6");
+  assertEquals(7,flyway.info().applied().length,"Spring Boot must apply all seven migrations through lifecycle V7");
   Integer schemaCount=jdbcTemplate.queryForObject("""
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
    ('identity','customers','catalog','inventory','orders','processing','notifications','audit')
