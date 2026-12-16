@@ -44,8 +44,7 @@ public class ProcessingApplicationService {
             throw new IllegalArgumentException("Proof reference cannot exceed 512 characters");
         }
         Instant completedAt = Instant.now();
-        var fulfillmentMethod = orderCompletion.completeProcessing(
-                orderId, actorIssuer, actorSubject, completedAt);
+        var fulfillmentMethod = orderCompletion.completeProcessing(orderId, completedAt);
         inventory.consumeOrderReservations(orderId);
         completions.insert(orderId, fulfillmentMethod, completedAt,
                 actorIssuer, actorSubject, proofReference);
