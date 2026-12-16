@@ -149,6 +149,21 @@ public class JdbcOrderStore implements OrderStore {
         return Optional.of(new OrderDetailData(headers.getFirst(), lines));
     }
 
+    @Override
+    public boolean cancelConfirmedOrder(UUID orderId, String reason, String note,
+                                        String issuer, String subject, Instant cancelledAt) {
+        return jdbc.update("""
+                UPDATE orders.order_header
+                SET status = 'CANCELLED',
+                    cancelled_at = ?,
+                    cancelled_by_issuer = ?,
+                    cancelled_by_subject = ?,
+                    cancellation_reason = ?,
+                    cancellation_note = ?
+                WHERE id = ? AND status = 'CONFIRMED'
+                """, Timestamp.from(cancelledAt), issuer, subject, reason, note, orderId) == 1;
+    }
+
     private OrderListItem mapListItem(UUID id, String status, String method, String total,
                                       String currency, Instant createdAt) {
         return new OrderListItem(id, OrderStatus.valueOf(status), FulfillmentMethod.valueOf(method),
