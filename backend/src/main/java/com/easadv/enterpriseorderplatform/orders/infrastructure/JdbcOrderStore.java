@@ -54,8 +54,8 @@ public class JdbcOrderStore implements OrderStore {
                     (id, customer_id, customer_commercial_name, customer_tax_identifier, status,
                      fulfillment_method, delivery_postal_code, delivery_street, delivery_number,
                      delivery_district, delivery_city, delivery_state, delivery_country,
-                     delivery_complement, delivery_recipient, currency, total, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     delivery_complement, delivery_recipient, currency, total, created_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, header.id(), header.customerId(), header.customerCommercialName(),
                 header.customerTaxIdentifier(), header.status().name(), header.fulfillmentMethod().name(),
                 address == null ? null : address.postalCode(), address == null ? null : address.street(),
@@ -63,7 +63,7 @@ public class JdbcOrderStore implements OrderStore {
                 address == null ? null : address.city(), address == null ? null : address.state(),
                 address == null ? null : address.country(), address == null ? null : address.complement(),
                 address == null ? null : address.recipient(), header.currency(), header.total(),
-                Timestamp.from(header.createdAt()));
+                Timestamp.from(header.createdAt()), Timestamp.from(header.createdAt()));
         int number = 1;
         for (OrderLineSnapshot line : lines) {
             jdbc.update("""
@@ -155,13 +155,14 @@ public class JdbcOrderStore implements OrderStore {
         return jdbc.update("""
                 UPDATE orders.order_header
                 SET status = 'CANCELLED',
+                    updated_at = ?,
                     cancelled_at = ?,
                     cancelled_by_issuer = ?,
                     cancelled_by_subject = ?,
                     cancellation_reason = ?,
                     cancellation_note = ?
                 WHERE id = ? AND status = 'CONFIRMED'
-                """, Timestamp.from(cancelledAt), issuer, subject, reason, note, orderId) == 1;
+                """, Timestamp.from(cancelledAt), Timestamp.from(cancelledAt), issuer, subject, reason, note, orderId) == 1;
     }
 
     private OrderListItem mapListItem(UUID id, String status, String method, String total,
