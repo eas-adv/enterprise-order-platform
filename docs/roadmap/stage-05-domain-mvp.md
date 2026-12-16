@@ -271,7 +271,7 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 **Status:** Authorization tests and matrix documentation published to `main`; consolidated compile/test verification remains pending after 5.6.6.
 
 - Added route-level negative tests proving INVENTORY_OPERATOR cannot enter fulfillment, order, customer-administration or catalog-administration routes.
-- Added route-level negative tests proving FULFILLMENT_OPERATOR cannot mutate Inventory, Catalog or Customer administration.
+- Added route-level negative tests proving FULFILLMENT_OPERATOR cannot mutate Inventory, Catalog or Customer administration or place orders; cancellation route tests prove fulfillment/admin pass the role gate while an unmapped CUSTOMER fails closed.
 - Added route-level negative tests proving CUSTOMER cannot perform Inventory or administrative mutations.
 - Added administrator gate tests showing authorized calls pass method security and reach resource lookup (404 for deliberately nonexistent resources rather than 403).
 - Added cancellation service tests for the exact reason matrix: CUSTOMER may use only CUSTOMER_REQUEST; FULFILLMENT_OPERATOR may use operational reasons but not ADMINISTRATIVE_CORRECTION; ADMINISTRATOR may use ADMINISTRATIVE_CORRECTION.
