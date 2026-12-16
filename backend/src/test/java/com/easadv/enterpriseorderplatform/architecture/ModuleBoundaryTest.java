@@ -42,6 +42,19 @@ class ModuleBoundaryTest {
                             "..catalog.api..", "..catalog.domain..", "..catalog.infrastructure..");
 
     @ArchTest
+    static final ArchRule orders_must_use_only_published_provider_contracts =
+            noClasses().that().resideInAnyPackage("..orders..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.easadv.enterpriseorderplatform.customers.application",
+                            "..customers.api..", "..customers.domain..", "..customers.infrastructure..",
+                            "com.easadv.enterpriseorderplatform.catalog.application",
+                            "..catalog.api..", "..catalog.domain..", "..catalog.infrastructure..",
+                            "com.easadv.enterpriseorderplatform.inventory.application",
+                            "..inventory.api..", "..inventory.domain..", "..inventory.infrastructure..",
+                            "com.easadv.enterpriseorderplatform.identity.application",
+                            "..identity.api..", "..identity.domain..", "..identity.infrastructure..");
+
+    @ArchTest
     static final ArchRule business_modules_must_be_free_of_cycles =
             slices()
                     .matching("com.easadv.enterpriseorderplatform.(*)..")

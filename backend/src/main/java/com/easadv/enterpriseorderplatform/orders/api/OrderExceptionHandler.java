@@ -4,6 +4,8 @@ import com.easadv.enterpriseorderplatform.orders.application.OrderIdempotencyCon
 import com.easadv.enterpriseorderplatform.orders.application.OrderNotFoundException;
 import com.easadv.enterpriseorderplatform.orders.application.OrderPlacementException;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryConflictException;
+import com.easadv.enterpriseorderplatform.customers.application.contract.OrderCustomerUnavailableException;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.OrderProductUnavailableException;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
@@ -30,6 +32,22 @@ public class OrderExceptionHandler {
     @ExceptionHandler(OrderNotFoundException.class)
     ResponseEntity<ProblemDetail> missing(OrderNotFoundException exception) {
         return problem(HttpStatus.NOT_FOUND, "order-not-found", "Order was not found");
+    }
+    @ExceptionHandler(OrderAccessDeniedException.class)
+    ResponseEntity<ProblemDetail> denied(OrderAccessDeniedException exception) {
+        return problem(HttpStatus.FORBIDDEN, "customer-identity-unmapped", "Authenticated identity is not linked to an active customer");
+    }
+    @ExceptionHandler(OrderCustomerUnavailableException.class)
+    ResponseEntity<ProblemDetail> customerUnavailable(OrderCustomerUnavailableException exception) {
+        return problem(HttpStatus.FORBIDDEN, "customer-not-eligible", "Customer is not eligible to place orders");
+    }
+    @ExceptionHandler(OrderProductUnavailableException.class)
+    ResponseEntity<ProblemDetail> productUnavailable(OrderProductUnavailableException exception) {
+        return problem(HttpStatus.CONFLICT, "product-not-eligible", "One or more products are not eligible for ordering");
+    }
+    @ExceptionHandler(ArithmeticException.class)
+    ResponseEntity<ProblemDetail> arithmetic(ArithmeticException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "order-total-out-of-range", "Order amounts exceed supported precision");
     }
     private ResponseEntity<ProblemDetail> problem(HttpStatus status, String code, String detail) {
         ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);

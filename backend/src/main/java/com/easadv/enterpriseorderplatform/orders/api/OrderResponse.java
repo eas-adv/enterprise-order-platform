@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 public record OrderResponse(UUID id, UUID customerId, String customerCommercialName,
-                            OrderStatus status, FulfillmentMethod fulfillmentMethod,
+                            OrderStatus status, FulfillmentMethod fulfillmentMethod, DeliveryAddressResponse deliveryAddress,
                             String total, String currency, Instant createdAt,
                             List<OrderLineResponse> lines) {
 }

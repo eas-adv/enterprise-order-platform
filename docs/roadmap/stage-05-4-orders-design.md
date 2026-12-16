@@ -1,6 +1,6 @@
 # Stage 5.4 — Orders Domain and Implementation Specification
 
-- **Status:** Approved for implementation on 2026-12-16; implementation and local verification pending.
+- **Status:** Design approved; initial backend implementation published to main on 2026-12-16; local verification pending.
 - **Approval:** User approved the consolidated Stage 5.4 package on 2026-12-16.
 - **Repository/branch:** `eas-adv/enterprise-order-platform`, `main`.
 - **Predecessors:** Customers, Catalog and Inventory implemented and locally verified.

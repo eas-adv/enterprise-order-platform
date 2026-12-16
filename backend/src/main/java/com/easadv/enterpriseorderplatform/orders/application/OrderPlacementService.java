@@ -6,6 +6,7 @@ import com.easadv.enterpriseorderplatform.catalog.application.contract.OrderProd
 import com.easadv.enterpriseorderplatform.catalog.application.contract.ProductOrderDirectory;
 import com.easadv.enterpriseorderplatform.customers.application.contract.CustomerOrderDirectory;
 import com.easadv.enterpriseorderplatform.customers.application.contract.OrderCustomerSnapshot;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.OrderProductUnavailableException;
 import com.easadv.enterpriseorderplatform.identity.application.contract.CustomerIdentityLookup;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservation;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderReservationLine;
@@ -15,7 +16,6 @@ import com.easadv.enterpriseorderplatform.orders.domain.OrderLineSnapshot;
 import com.easadv.enterpriseorderplatform.orders.domain.OrderStatus;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -53,7 +53,7 @@ public class OrderPlacementService {
     @Transactional
     public String place(String issuer, String subject, String rawKey, PlaceOrderRequest request) {
         UUID customerId = identities.findCustomerId(issuer, subject)
-                .orElseThrow(() -> new OrderPlacementException("Authenticated identity has no customer mapping"));
+                .orElseThrow(OrderAccessDeniedException::new);
         String key = normalizeKey(rawKey);
         NormalizedRequest normalized = normalize(request);
         byte[] hash = hash(canonicalJson(normalized));
@@ -130,7 +130,7 @@ public class OrderPlacementService {
                         + ";total=" + total.toPlainString() + ";currency=BRL"));
 
         OrderResponse response = new OrderResponse(orderId, customer.id(), customer.commercialName(),
-                OrderStatus.CONFIRMED, normalized.fulfillmentMethod(), total.toPlainString(), "BRL", now,
+                OrderStatus.CONFIRMED, normalized.fulfillmentMethod(), addressResponse(normalized.address()), total.toPlainString(), "BRL", now,
                 snapshots.stream().map(line -> new OrderLineResponse(line.productId(), line.sku(),
                         line.description(), line.quantity(), line.unitPrice().toPlainString(),
                         line.lineTotal().toPlainString(), line.currency())).toList());
@@ -155,6 +155,7 @@ public class OrderPlacementService {
             case "status" -> "status";
             default -> throw new OrderPlacementException("Unsupported order sort field");
         };
+        if (direction == null || !(direction.equalsIgnoreCase("asc") || direction.equalsIgnoreCase("desc"))) throw new OrderPlacementException("Unsupported order sort direction");
         String sortDirection = "asc".equalsIgnoreCase(direction) ? "ASC" : "DESC";
         UUID customerId = customerRole ? resolveCustomer(issuer, subject) : null;
         String where = customerId == null ? "" : " WHERE customer_id = ?";
@@ -181,11 +182,14 @@ public class OrderPlacementService {
         UUID customerId = customerRole ? resolveCustomer(issuer, subject) : null;
         List<OrderHeader> found = jdbc.query("""
                 SELECT id, customer_id, customer_commercial_name, status, fulfillment_method,
+                       delivery_postal_code, delivery_street, delivery_number, delivery_district,
+                       delivery_city, delivery_state, delivery_country, delivery_complement, delivery_recipient,
                        total, currency, created_at
                 FROM orders.order_header WHERE id = ?
                 """, (rs, n) -> new OrderHeader(rs.getObject("id", UUID.class),
                 rs.getObject("customer_id", UUID.class), rs.getString("customer_commercial_name"),
                 OrderStatus.valueOf(rs.getString("status")), FulfillmentMethod.valueOf(rs.getString("fulfillment_method")),
+                new DeliveryAddressResponse(rs.getString("delivery_postal_code"), rs.getString("delivery_street"), rs.getString("delivery_number"), rs.getString("delivery_district"), rs.getString("delivery_city"), rs.getString("delivery_state"), rs.getString("delivery_country"), rs.getString("delivery_complement"), rs.getString("delivery_recipient")),
                 rs.getBigDecimal("total").toPlainString(), rs.getString("currency"),
                 rs.getTimestamp("created_at").toInstant()), orderId);
         if (found.isEmpty() || (customerId != null && !customerId.equals(found.getFirst().customerId()))) {
@@ -200,12 +204,11 @@ public class OrderPlacementService {
                 rs.getBigDecimal("unit_price").toPlainString(), rs.getBigDecimal("line_total").toPlainString(),
                 rs.getString("currency")), orderId);
         return new OrderResponse(header.id(), header.customerId(), header.customerName(), header.status(),
-                header.fulfillment(), header.total(), header.currency(), header.createdAt(), lines);
+                header.fulfillment(), header.address(), header.total(), header.currency(), header.createdAt(), lines);
     }
 
     private UUID resolveCustomer(String issuer, String subject) {
-        return identities.findCustomerId(issuer, subject)
-                .orElseThrow(() -> new OrderPlacementException("Authenticated identity has no customer mapping"));
+        return identities.findCustomerId(issuer, subject).orElseThrow(OrderAccessDeniedException::new);
     }
 
     private NormalizedRequest normalize(PlaceOrderRequest request) {
@@ -277,6 +280,11 @@ public class OrderPlacementService {
         return key;
     }
 
+    private DeliveryAddressResponse addressResponse(NormalizedAddress address) {
+        if (address.postalCode() == null) return null;
+        return new DeliveryAddressResponse(address.postalCode(), address.street(), address.number(), address.district(), address.city(), address.state(), address.country(), address.complement(), address.recipient());
+    }
+
     private String required(String value) {
         if (value == null || value.isBlank()) throw new OrderPlacementException("Direct-delivery address is incomplete");
         return value.trim();
@@ -294,5 +302,5 @@ public class OrderPlacementService {
     private record NormalizedRequest(FulfillmentMethod fulfillmentMethod, List<NormalizedLine> lines, NormalizedAddress address) {}
     private record ExistingIdempotency(byte[] hash, Integer status, String body) {}
     private record OrderHeader(UUID id, UUID customerId, String customerName, OrderStatus status,
-                               FulfillmentMethod fulfillment, String total, String currency, Instant createdAt) {}
+                               FulfillmentMethod fulfillment, DeliveryAddressResponse address, String total, String currency, Instant createdAt) {}
 }
