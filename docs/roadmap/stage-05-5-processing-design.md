@@ -64,7 +64,14 @@ Use RFC 9457 Problem Details: 400 malformed/invalid request; 401 unauthenticated
 Publish Inventory release contract; add V6 cancellation metadata; implement customer/role authorization, conditional cancellation, transactional reservation release and audit; API and PostgreSQL integration tests for ownership, reason/role matrix, invalid state, release, audit rollback and concurrency.
 
 ### 5.5.2 — Processing start
-Publish Orders conditional start contract; add start actor/time persistence; implement operator/admin endpoint and audit; tests for state, authorization and competing transitions.
+Publish Orders conditional start contract; use the processing-start actor/time columns introduced by V6; implement operator/admin endpoint and `ORDER_PROCESSING_STARTED` audit in one transaction; tests for state, authorization, audit rollback, reservation preservation and competing transitions.
+
+Implementation published directly to `main` (verification pending):
+- Orders publishes `orders.application.contract.OrderProcessingStart`; its adapter delegates to the Orders application service and maps invalid current state to the stable contract exception.
+- Orders performs a conditional `CONFIRMED -> PROCESSING` SQL update, setting `processing_started_at`, issuer, subject and `updated_at` from one UTC instant. Only one competing transition can update the row.
+- Processing owns orchestration through `ProcessingApplicationService`; it calls the Orders contract and records `ORDER_PROCESSING_STARTED` via `AuditRecorder` in the same Spring transaction. Inventory is not called or mutated; the reservation remains `RESERVED`.
+- `POST /api/processing/orders/{orderId}/start` accepts no body and permits only `FULFILLMENT_OPERATOR` and `ADMINISTRATOR`. Actor identity comes from the validated JWT. Invalid state/missing order maps to HTTP 409 Problem Details.
+- PostgreSQL 19 integration tests cover metadata, reservation preservation, audit rollback and competing starts; HTTP security tests cover anonymous, customer, fulfillment-operator and administrator access. CI/local verification remains pending.
 
 ### 5.5.3 — Completion and consumption
 Publish Inventory consumption and Orders completion contracts; add Processing module, V6 completion table, endpoint and immutable evidence; tests for fulfillment method, stock consumption, duplicate/competing completion, and rollback.
