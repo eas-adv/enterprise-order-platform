@@ -141,6 +141,39 @@ class SecurityHttpIntegrationTest {
     }
 
     @Test
+    void completionEvidenceMustRejectUnauthenticatedRequests() throws Exception {
+        mockMvc.perform(get("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void completionEvidenceMustRequireCustomerMappingForCustomerRole() throws Exception {
+        mockMvc.perform(get("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion")
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                                .subject("unmapped-completion-customer"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void completionEvidenceMustAllowFulfillmentOperatorRole() throws Exception {
+        mockMvc.perform(get("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion")
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                                .subject("processing-completion-read-operator"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void completionEvidenceMustAllowAdministratorRole() throws Exception {
+        mockMvc.perform(get("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion")
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                                .subject("processing-completion-read-administrator"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void processingCompletionMustRejectUnauthenticatedRequests() throws Exception {
         mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion"))
                 .andExpect(status().isUnauthorized());
