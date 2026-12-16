@@ -141,6 +141,37 @@ class SecurityHttpIntegrationTest {
     }
 
     @Test
+    void processingCompletionMustRejectUnauthenticatedRequests() throws Exception {
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/complete"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void processingCompletionMustRejectCustomerRole() throws Exception {
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/complete")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void processingCompletionMustAllowFulfillmentOperatorRole() throws Exception {
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/complete")
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                                .subject("processing-completion-test-operator"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void processingCompletionMustAllowAdministratorRole() throws Exception {
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/complete")
+                        .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+                                .subject("processing-completion-test-administrator"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"))))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
     void corsMustAllowConfiguredAngularOrigin() throws Exception {
         MockHttpServletRequestBuilder request = options(
                         "/api/security-test/authenticated"
