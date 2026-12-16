@@ -142,20 +142,20 @@ class SecurityHttpIntegrationTest {
 
     @Test
     void processingCompletionMustRejectUnauthenticatedRequests() throws Exception {
-        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/complete"))
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion"))
                 .andExpect(status().isUnauthorized());
     }
 
     @Test
     void processingCompletionMustRejectCustomerRole() throws Exception {
-        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/complete")
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion")
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void processingCompletionMustAllowFulfillmentOperatorRole() throws Exception {
-        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/complete")
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion")
                         .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
                                 .subject("processing-completion-test-operator"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))))
@@ -164,7 +164,7 @@ class SecurityHttpIntegrationTest {
 
     @Test
     void processingCompletionMustAllowAdministratorRole() throws Exception {
-        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/complete")
+        mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion")
                         .with(jwt().jwt(token -> token.issuer("https://issuer.example/realm")
                                 .subject("processing-completion-test-administrator"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"))))
