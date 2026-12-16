@@ -6,6 +6,8 @@ import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
@@ -17,6 +19,21 @@ public class ProcessingController {
 
     public ProcessingController(ProcessingApplicationService processing) {
         this.processing = processing;
+    }
+
+    @GetMapping("/{orderId}/completion")
+    @PreAuthorize("hasAnyRole('CUSTOMER','FULFILLMENT_OPERATOR','ADMINISTRATOR')")
+    public ResponseEntity<FulfillmentCompletionResponse> getCompletion(
+            @PathVariable UUID orderId, @AuthenticationPrincipal Jwt jwt, Authentication authentication) {
+        boolean operationsRole = authentication.getAuthorities().contains(
+                new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))
+                || authentication.getAuthorities().contains(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"));
+        boolean customerRole = !operationsRole && authentication.getAuthorities().contains(
+                new SimpleGrantedAuthority("ROLE_CUSTOMER"));
+        var completion = processing.getCompletion(orderId, jwt.getIssuer().toString(),
+                jwt.getSubject(), customerRole);
+        return ResponseEntity.ok(new FulfillmentCompletionResponse(
+                completion.fulfillmentMethod(), completion.completedAt(), completion.proofReference()));
     }
 
     @PostMapping("/{orderId}/completion")
