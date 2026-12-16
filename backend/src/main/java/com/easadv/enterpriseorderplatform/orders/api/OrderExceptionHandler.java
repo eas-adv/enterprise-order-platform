@@ -3,6 +3,7 @@ package com.easadv.enterpriseorderplatform.orders.api;
 import com.easadv.enterpriseorderplatform.orders.application.OrderIdempotencyConflictException;
 import com.easadv.enterpriseorderplatform.orders.application.OrderNotFoundException;
 import com.easadv.enterpriseorderplatform.orders.application.OrderPlacementException;
+import com.easadv.enterpriseorderplatform.orders.application.OrderAccessDeniedException;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryConflictException;
 import com.easadv.enterpriseorderplatform.customers.application.contract.OrderCustomerUnavailableException;
 import com.easadv.enterpriseorderplatform.catalog.application.contract.OrderProductUnavailableException;

@@ -8,7 +8,7 @@ import com.easadv.enterpriseorderplatform.customers.application.contract.OrderCu
 import com.easadv.enterpriseorderplatform.identity.application.contract.CustomerIdentityLookup;
 import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryReservation;
 import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

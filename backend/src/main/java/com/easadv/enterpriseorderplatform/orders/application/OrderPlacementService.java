@@ -12,8 +12,8 @@ import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderRe
 import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
 import com.easadv.enterpriseorderplatform.orders.domain.OrderLineSnapshot;
 import com.easadv.enterpriseorderplatform.orders.domain.OrderStatus;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -102,7 +102,7 @@ public class OrderPlacementService {
         String body;
         try {
             body = mapper.writeValueAsString(response);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Could not serialize order response", exception);
         }
         store.completeIdempotency(customerId, OPERATION, key, 201, body);
