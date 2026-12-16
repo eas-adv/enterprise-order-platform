@@ -93,14 +93,15 @@ This log records actual repository changes and validation evidence for the eight
 - **Build artifact:** Spring Boot executable JAR was packaged successfully at `backend/target/enterprise-order-platform-0.1.0-SNAPSHOT.jar`.
 - **Known non-fatal warnings:** Flyway reports PostgreSQL 19 is newer than its latest verified PostgreSQL major 18; Mockito/Byte Buddy dynamically attached an agent. Maven Wrapper 3.10.3 versus ADR 0003's Maven 3.9.x line remains unresolved.
 - **Limitations:** no live Keycloak-issued-token-to-customer API round trip yet; full ArchUnit dependency-matrix enforcement remains assigned to Stage 5.6. No catalog, inventory, order or frontend behavior is claimed. Stage 5.1 verification does not close Stage 5.6 or Stage 5.7.
-- **Next gate:** Stage 5.1 is complete within its stated scope. Stage 5.2 (Catalog) requires separate user authorization.
+- **Next gate:** Stage 5.1 is complete within its stated scope. Stage 5.2 Catalog was subsequently authorized and is recorded in the following execution entry.
 ## Stage 05.2 — Catalog
 
 - **Date:** 2026-12-16
 - **Status:** Design approved; implementation in progress; no local build or runtime verification claimed yet.
 - **Authorization:** user explicitly approved the consolidated Catalog decision package and authorized advancement.
 - **Specification:** [Stage 5.2 Catalog Domain and Implementation Specification](stage-05-2-catalog-design.md).
-- **Approved rules:** server UUID; normalized unique SKU across all statuses; required bounded description; nonnegative BRL price using BigDecimal/NUMERIC(19,2) with excess scale rejected; ACTIVE/INACTIVE lifecycle; authenticated reads; administrator-only writes; same-transaction Audit facts; published product eligibility/current-price contract.
+- **Approved rules:** server UUID; normalized unique SKU across all statuses; required bounded description; final nonnegative BRL price using BigDecimal/NUMERIC(19,2) with excess scale rejected; ACTIVE/INACTIVE lifecycle; authenticated reads; administrator-only writes; same-transaction Audit facts; published product eligibility/current-price contract.
+- **Published implementation:** Product domain and lifecycle; ProductStore port and ProductDirectory/ProductSnapshot contract; application service; JPA persistence adapter and Flyway V3; REST create/list/read/update/status endpoints; scoped RFC 9457 exception handling; domain and PostgreSQL/MockMvc integration tests; Flyway and Spring persistence tests updated for migration V3.
 - **Implementation boundary:** Catalog owns product identity and commercial data only. Inventory owns stock. Orders will own immutable order-line snapshots. Categories, brands, media, variants, barcode, promotions, discounts, freight, tax/fiscal logic and multiple currencies remain excluded.
 - **Next evidence gate:** complete Catalog vertical slice, publish to main, user synchronizes Ubuntu, then run JDK 25 clean Maven verification with PostgreSQL 19 Testcontainers. Stage 5.2 is not complete until the local result and synchronized HEAD are confirmed.
 
