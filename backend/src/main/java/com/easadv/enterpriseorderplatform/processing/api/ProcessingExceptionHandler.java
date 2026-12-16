@@ -9,10 +9,22 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice(assignableTypes = ProcessingController.class)
 public class ProcessingExceptionHandler {
+    @ExceptionHandler({IllegalArgumentException.class, MethodArgumentNotValidException.class,
+            HttpMessageNotReadableException.class})
+    ResponseEntity<ProblemDetail> invalid(Exception exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                "The fulfillment completion request is invalid");
+        problem.setTitle(HttpStatus.BAD_REQUEST.getReasonPhrase());
+        problem.setProperty("code", "invalid-processing-request");
+        return ResponseEntity.badRequest().body(problem);
+    }
+
     @ExceptionHandler({OrderProcessingCompleteException.class, OrderInventoryReservationConsumeException.class})
     ResponseEntity<ProblemDetail> completionConflict(RuntimeException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
