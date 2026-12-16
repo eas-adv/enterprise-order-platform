@@ -3,6 +3,8 @@ package com.easadv.enterpriseorderplatform.inventory.api;
 import com.easadv.enterpriseorderplatform.inventory.domain.InsufficientAvailableStockException;
 import com.easadv.enterpriseorderplatform.inventory.application.UnknownInventoryProductException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.net.URI;
 
+@Order(Ordered.HIGHEST_PRECEDENCE)
 @RestControllerAdvice(assignableTypes = InventoryController.class)
 public class InventoryExceptionHandler {
     @ExceptionHandler(UnknownInventoryProductException.class)
