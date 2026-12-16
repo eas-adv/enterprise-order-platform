@@ -26,6 +26,8 @@ import org.testcontainers.utility.DockerImageName;
 import java.io.InputStream;
 import java.net.CookieManager;
 import java.net.CookiePolicy;
+import java.net.URISyntaxException;
+import java.io.IOException;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -125,7 +127,7 @@ class KeycloakEndToEndIntegrationTest {
     }
 
     private String obtainAuthorizationCodePkceToken() throws Exception {
-        CookieManager cookies = new CookieManager(null, CookiePolicy.ACCEPT_ALL);
+        CookieManager cookies = new LoopbackSecureCookieManager();
         HttpClient keycloak = HttpClient.newBuilder()
                 .cookieHandler(cookies)
                 .followRedirects(HttpClient.Redirect.NEVER)
@@ -198,6 +200,35 @@ class KeycloakEndToEndIntegrationTest {
                 .matcher(tokenResponse.body());
         assertTrue(tokenMatcher.find(), "Keycloak token response must contain an access token");
         return tokenMatcher.group(1);
+    }
+
+    /**
+     * java.net.CookieManager does not implement the browser localhost exception for Secure cookies.
+     * Browsers treat loopback origins as potentially trustworthy; for this local-only Keycloak test,
+     * evaluate cookie matching as HTTPS only when the request host is localhost/127.0.0.1.
+     * The Keycloak server, OIDC flow, PKCE validation and backend JWT verification remain unchanged.
+     */
+    private static final class LoopbackSecureCookieManager extends CookieManager {
+        private LoopbackSecureCookieManager() {
+            super(null, CookiePolicy.ACCEPT_ALL);
+        }
+
+        @Override
+        public Map<String, List<String>> get(URI uri, Map<String, List<String>> requestHeaders)
+                throws IOException {
+            if ("http".equalsIgnoreCase(uri.getScheme())
+                    && ("localhost".equalsIgnoreCase(uri.getHost())
+                    || "127.0.0.1".equals(uri.getHost()))) {
+                try {
+                    URI loopbackSecureContext = new URI("https", uri.getUserInfo(), uri.getHost(),
+                            uri.getPort(), uri.getPath(), uri.getQuery(), uri.getFragment());
+                    return super.get(loopbackSecureContext, requestHeaders);
+                } catch (URISyntaxException exception) {
+                    throw new IOException("Unable to evaluate loopback cookies", exception);
+                }
+            }
+            return super.get(uri, requestHeaders);
+        }
     }
 
     private HttpResponse<String> getFollowingRedirects(HttpClient client, URI initial) throws Exception {
