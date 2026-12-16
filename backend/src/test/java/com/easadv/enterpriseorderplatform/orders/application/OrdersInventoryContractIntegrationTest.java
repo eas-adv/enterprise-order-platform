@@ -417,6 +417,29 @@ class OrdersInventoryContractIntegrationTest {
     }
 
     @Test
+    void directDeliveryCompletionUsesImmutableOrderFulfillmentMethodAndAddressSnapshot() {
+        inventory.openBalance(PRODUCT_ID, 5, "direct delivery completion opening balance");
+        PlaceOrderCommand delivery = new PlaceOrderCommand(FulfillmentMethod.DIRECT_DELIVERY,
+                List.of(new OrderLineCommand(PRODUCT_ID, 1)),
+                new OrderDeliveryAddressCommand("01001000", "Praça da Sé", "100", "Sé",
+                        "São Paulo", "SP", "BR", "Bloco A", "Recipient"));
+        orders.place(ISSUER, SUBJECT, "direct-delivery-completion-key", delivery);
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        processing.start(orderId, ISSUER, "fulfillment-operator-delivery");
+        processing.complete(orderId, ISSUER, "fulfillment-operator-delivery", "proof://delivery/789");
+
+        assertEquals("DIRECT_DELIVERY", jdbc.queryForObject(
+                "SELECT fulfillment_method FROM processing.fulfillment_completion WHERE order_id = ?",
+                String.class, orderId));
+        assertEquals("Praça da Sé", jdbc.queryForObject(
+                "SELECT delivery_street FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("01001000", jdbc.queryForObject(
+                "SELECT delivery_postal_code FROM orders.order_header WHERE id = ?", String.class, orderId));
+        assertEquals("COMPLETED", jdbc.queryForObject(
+                "SELECT status FROM orders.order_header WHERE id = ?", String.class, orderId));
+    }
+
+    @Test
     void completionAuditFailureRollsBackOrderStockAndCompletionRecord() {
         inventory.openBalance(PRODUCT_ID, 5, "completion rollback opening balance");
         orders.place(ISSUER, SUBJECT, "processing-complete-audit-failure-key", collection(2));
