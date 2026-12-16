@@ -20,6 +20,11 @@ public class JdbcInventoryStore implements InventoryStore {
     }
 
     @Override
+    public void lockOrder(UUID orderId) {
+        jdbc.queryForObject("SELECT pg_advisory_xact_lock(hashtextextended(?::text, 0))", Object.class, orderId);
+    }
+
+    @Override
     public StockBalance findBalance(UUID productId) {
         try {
             return jdbc.queryForObject("SELECT on_hand, reserved FROM inventory.stock_balance WHERE product_id=?",
