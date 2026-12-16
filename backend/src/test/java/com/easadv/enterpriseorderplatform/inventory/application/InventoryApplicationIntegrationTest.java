@@ -196,7 +196,7 @@ class InventoryApplicationIntegrationTest {
                         .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("operator-api"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_INVENTORY_OPERATOR")))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"quantity\\":12,\\"note\\":\\"Initial count\\"}"))
+                        .content("{\"quantity\":12,\"note\":\"Initial count\"}"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.onHand").value(12))
                 .andExpect(jsonPath("$.reserved").value(0))
@@ -207,7 +207,7 @@ class InventoryApplicationIntegrationTest {
                         .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-api"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\\"quantity\\":5}"))
+                        .content("{\"quantity\":5}"))
                 .andExpect(status().isForbidden());
     }
 
