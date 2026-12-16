@@ -17,4 +17,5 @@ public interface OrderStore {
     OrderPageData findPage(OrderQuery query);
     Optional<OrderDetailData> findDetail(UUID orderId);
     boolean cancelConfirmedOrder(UUID orderId, String reason, String note, String issuer, String subject, Instant cancelledAt);
+    boolean startConfirmedOrder(UUID orderId, String issuer, String subject, Instant startedAt);
 }
