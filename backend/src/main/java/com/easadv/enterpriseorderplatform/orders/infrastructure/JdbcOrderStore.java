@@ -165,6 +165,19 @@ public class JdbcOrderStore implements OrderStore {
                 """, Timestamp.from(cancelledAt), Timestamp.from(cancelledAt), issuer, subject, reason, note, orderId) == 1;
     }
 
+    @Override
+    public boolean startConfirmedOrder(UUID orderId, String issuer, String subject, Instant startedAt) {
+        return jdbc.update("""
+                UPDATE orders.order_header
+                SET status = 'PROCESSING',
+                    processing_started_at = ?,
+                    processing_started_by_issuer = ?,
+                    processing_started_by_subject = ?,
+                    updated_at = ?
+                WHERE id = ? AND status = 'CONFIRMED'
+                """, Timestamp.from(startedAt), issuer, subject, Timestamp.from(startedAt), orderId) == 1;
+    }
+
     private OrderListItem mapListItem(UUID id, String status, String method, String total,
                                       String currency, Instant createdAt) {
         return new OrderListItem(id, OrderStatus.valueOf(status), FulfillmentMethod.valueOf(method),
