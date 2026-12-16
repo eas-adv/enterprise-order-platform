@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure and implementation increments 5.1–5.5 are complete and locally verified. The consolidated Stage 5.5 verification passed on 2026-12-16: 155 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`; executable JAR packaged. Stage 5.6 is in execution: increment 5.6.1 (complete ArchUnit dependency-matrix enforcement) is implemented in source and documented, pending the consolidated local build after increments 5.6.1–5.6.6; increment 5.6.6 and Stage 5.7 remain pending. The one consolidated GitHub Actions run remains deferred under the approved quota policy; workflow is manual-dispatch-only.
+- **Status:** Stage 5.0 design closure and implementation increments 5.1–5.5 are complete and locally verified. The consolidated Stage 5.5 verification passed on 2026-12-16: 155 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`; executable JAR packaged. Stage 5.6 is in execution: increment 5.6.1 (complete ArchUnit dependency-matrix enforcement) is implemented in source and documented, pending the consolidated local build after increments 5.6.1–5.6.6; all six Stage 5.6 increments are implemented and documented; consolidated local verification is pending, and Stage 5.7 remains pending. The one consolidated GitHub Actions run remains deferred under the approved quota policy; workflow is manual-dispatch-only.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
@@ -300,3 +300,15 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 - Sends the real bearer token over HTTP to a randomly port-bound Spring Boot backend. The test asserts issuer, subject, API audience and ROLE_CUSTOMER conversion; it also verifies unauthenticated 401 and CUSTOMER-to-ADMINISTRATOR 403.
 - This exercises the live Nimbus decoder/JWKS signature path and actual Spring Security filter/method-authorization chain, not a mocked JWT.
 - **Evidence boundary:** implementation is published but not yet executed; successful real-token validation is not claimed until the consolidated local Maven run passes.
+
+### 5.6.6 — Notifications isolation and cross-cutting acceptance consolidation
+
+**Status:** All six Stage 5.6 source increments and their documentation are published to main. Consolidated JDK 25/PostgreSQL 19 verification remains pending; Stage 5.7 cannot begin until that verification and final documentation synchronization succeed.
+
+- Added an explicit ArchUnit rule prohibiting Identity, Customers, Catalog, Inventory, Orders, Processing and Audit from depending on Notifications.
+- Added a component-scanning test asserting that the Notifications package contributes no runtime Spring components.
+- Reviewed the module tree: Notifications contains package descriptors only. There are no delivery services, controllers, event listeners, schedulers, outbox tables, broker clients, email/SMS adapters or delivery workers.
+- Reviewed backend dependencies: no messaging broker or email/SMS delivery integration is included.
+- Consolidated acceptance evidence for 5.6.1–5.6.6 in the architecture matrix, security architecture, acceptance matrix and execution log.
+- The final local validation must cover the complete Flyway V1–V8 chain, ArchUnit matrix and logger guardrails, append-only audit/atomicity, role and ownership tests, real Keycloak PKCE token-to-live-backend HTTP test, and Notifications isolation test.
+- No CI run has been started. The single manual CI run remains deferred under the explicit quota policy until the consolidated local build succeeds and the user authorizes it.
