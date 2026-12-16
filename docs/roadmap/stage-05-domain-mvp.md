@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers and Stage 5.2 Catalog implementation and local verification completed; Stage 5.3 Inventory design approved and implementation authorized, not started.
+- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers and Stage 5.2 Catalog implementation and local verification completed; Stage 5.3 Inventory design approved; initial implementation slice published; local verification and remaining acceptance work pending.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
