@@ -249,3 +249,18 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 - Documented the Audit contract's current package location (`audit.application`) as the deliberate exception; producer access to Audit API/domain/infrastructure remains prohibited.
 - No production behavior, schema, migration, API or runtime configuration changed.
 - **Evidence boundary:** source changes are published; no Maven build or CI run has been performed for this increment. Consolidated verification remains scheduled after 5.6.6.
+
+
+### 5.6.2 — Audit append-only behavior, coverage and transaction atomicity
+
+**Status:** Source implementation, acceptance tests and documentation published to `main`; consolidated compile/test verification remains pending after 5.6.6.
+
+- **Append-only enforcement:** V2 already rejected row UPDATE and DELETE. New V8 adds a statement-level PostgreSQL trigger rejecting TRUNCATE on `audit.audit_record`; the integration test now attempts UPDATE, DELETE and TRUNCATE.
+- **Audit metadata:** customer provisioning integration evidence now asserts the recorded action, issuer, subject and timestamp are present and correct.
+- **Customer operations:** provisioning/identity linking, own-profile update and lifecycle status change are audited. New failure-injection tests assert that an unavailable Audit insert rolls back customer profile, identity-link and status changes.
+- **Catalog operations:** create, commercial update and status change are audited. Existing create rollback coverage is retained; new failure-injection coverage asserts update and status changes roll back when the audit insert fails.
+- **Inventory operations:** opening balance, adjustments, reservation, consumption and release already have audit-failure rollback integration coverage, including restoration of stock and reservation state.
+- **Orders/Processing operations:** order placement, cancellation, processing start and completion already have audit-failure rollback coverage, including coordinated Inventory reservation/release/consumption and fulfillment evidence.
+- **Transaction boundary:** Audit remains called through the published recorder contract inside each business transaction; no producer writes Audit tables directly.
+- **Migration chain:** Flyway integration expectations updated from seven to eight migrations.
+- **Evidence boundary:** tests and V8 are published but not yet compiled or executed locally. Final results are reserved for the single consolidated Stage 5.6 build; CI remains untriggered.
