@@ -277,15 +277,23 @@ class InventoryApplicationIntegrationTest {
                 .andExpect(jsonPath("$.totalPages").value(expectedTotal))
                 .andExpect(jsonPath("$.content.length()").value(1));
 
-        mockMvc.perform(get("/api/inventory/products?page=0&size=100&sortBy=sku&direction=ASC")
+        String pageBody = mockMvc.perform(get("/api/inventory/products?page=0&size=100&sortBy=sku&direction=ASC")
                         .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-list-all"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalElements").value(expectedTotal))
-                .andExpect(jsonPath("$.content[?(@.productId == '" + first + "')].available")
-                        .value(List.of(8)))
-                .andExpect(jsonPath("$.content[?(@.productId == '" + second + "')].available")
-                        .value(List.of(0)));
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        assertTrue(pageBody.contains("\\"productId\\":\\"" + first
+                + "\\" ,\\"onHand\\":8,\\"reserved\\":0,\\"available\\":8")
+                || pageBody.contains("\\"productId\\":\\"" + first
+                + "\\" ,\\"onHand\\":8,\\"reserved\\":0,\\"available\\":8"));
+        assertTrue(pageBody.contains("\\"productId\\":\\"" + second
+                + "\\" ,\\"onHand\\":0,\\"reserved\\":0,\\"available\\":0")
+                || pageBody.contains("\\"productId\\":\\"" + second
+                + "\\" ,\\"onHand\\":0,\\"reserved\\":0,\\"available\\":0"));
     }
 
     @Test
