@@ -85,7 +85,18 @@ Implementation published directly to `main` (verification deferred to consolidat
 - CI and local build/test verification are intentionally deferred until all Stage 5.5 increments are implemented.
 
 ### 5.5.4 — Cross-module acceptance
-Run complete PostgreSQL 19 Testcontainers suite, security, transaction, concurrency, migration and ArchUnit checks; update acceptance matrix and evidence. Close Stage 5.5 only after CI success, local JDK 25 clean verify success and synchronized clean local `main`.
+Run complete PostgreSQL 19 Testcontainers suite, security, transaction, concurrency, migration and ArchUnit checks; update acceptance matrix and evidence. Close Stage 5.5 only after consolidated CI success, local JDK 25 clean verify success and synchronized clean local `main`.
+
+Cross-module acceptance coverage now published (verification pending):
+- State machine rejection: cancelled orders cannot restart; confirmed orders cannot skip directly to completion.
+- Cancellation versus processing-start race: exactly one conditional transition wins; reservation is released only for cancellation and remains reserved for processing.
+- Completion versus competing completion race: one completion row and one inventory consumption only.
+- Successful collection and direct-delivery completion, with fulfillment method sourced from the immutable Orders snapshot.
+- Atomic rollback for Processing completion audit failure and Inventory consumption audit failure.
+- Completion proof reference validation (maximum 512), immutable completion-record UPDATE/DELETE rejection, and owner-only completion evidence reads.
+- HTTP authorization for unauthenticated, customer, fulfillment operator and administrator actors across start, completion and evidence-read endpoints.
+- ArchUnit rules restrict Processing to published Orders and Inventory contracts; Flyway integration expects all seven global migrations and the V7 completion table.
+- GitHub Actions workflow is manual-dispatch-only during implementation. No per-commit CI will run; one consolidated CI execution remains deferred until the complete Stage 5.5 implementation is ready.
 
 ## Explicit exclusions
 Payments; partial fulfillment; returns; inventory restoration after completion; order reopening; geolocation/tracking; delivery-provider integration; courier applications; proof file uploads; notifications; extra intermediate states; multiple warehouses; automatic reservation expiry; Redis, broker or outbox.
