@@ -30,3 +30,10 @@ Audit facts are append-only. Inventory adjustment captures previous quantity, de
 
 ## Verification
 Use Testcontainers PostgreSQL 19 for transaction-critical tests: rollback, final-unit contention, multi-item reservation, cancellation/processing race, completion race, duplicate idempotency, same-key/different-payload, and adjustment below reserved stock.
+
+## Stage 5.0 transaction details
+The required audit recording contract is invoked synchronously by producer application services within the existing PostgreSQL transaction. The Audit module owns append-only storage and exposes only a narrow application contract; producers must not write audit tables directly. A required audit-write failure rolls back the associated commercial transaction. Audit has no dependency on producer internals.
+
+Order idempotency canonicalization uses version v1: lowercase canonical UUID strings; positive integer quantities; lines sorted by product UUID; duplicate product IDs rejected; fulfillment method and direct-delivery address snapshot included; absent optional values and null normalized equivalently; server-derived prices excluded. Compute SHA-256 over canonical UTF-8 bytes. Persist version, customer/operation scope, key, hash, order reference, original HTTP status and replay representation. Same key/hash replays; same scoped key with a different hash returns 409. Database uniqueness and transaction-safe conflict handling ensure concurrent duplicates create one order only.
+
+DIRECT_DELIVERY address is validated and snapshotted at placement; CUSTOMER_COLLECTION has no address. Opening stock is a one-time, positive, explicit audited OPENING_BALANCE adjustment per product. Inventory and cancellation reason-code applicability is defined in Business Rules. Notifications have no runtime delivery persistence or delivery attempts in this MVP.
