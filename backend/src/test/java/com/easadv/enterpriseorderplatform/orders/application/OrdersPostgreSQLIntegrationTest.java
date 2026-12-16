@@ -134,8 +134,7 @@ class OrdersPostgreSQLIntegrationTest {
     @Test
     void customerCanReadOnlyTheirOwnOrder() {
         String body = orders.place(ISSUER, SUBJECT, "pg-owner-key", collection(1L));
-        UUID orderId = UUID.fromString(body.substring(body.indexOf("\"id\":\"") + 6,
-                body.indexOf("\"", body.indexOf("\"id\":\"") + 6)));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
         assertEquals(CUSTOMER_ID, orders.get(ISSUER, SUBJECT, true, orderId).customerId());
 
         UUID otherCustomer = UUID.randomUUID();

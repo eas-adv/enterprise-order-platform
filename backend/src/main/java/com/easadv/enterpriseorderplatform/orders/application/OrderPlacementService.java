@@ -219,7 +219,7 @@ public class OrderPlacementService {
     private String normalizeKey(String raw) {
         if (raw == null) throw new OrderPlacementException("Idempotency-Key is required");
         String key = raw.trim();
-        if (!key.matches("[\\x21-\\x7E]{1,128}")) {
+        if (!key.matches("[\\x20-\\x7E]{1,128}")) {
             throw new OrderPlacementException("Idempotency-Key must contain 1–128 printable ASCII characters");
         }
         return key;
