@@ -1,0 +1,163 @@
+package com.easadv.enterpriseorderplatform.orders.application;
+
+import com.easadv.enterpriseorderplatform.audit.application.AuditEvent;
+import com.easadv.enterpriseorderplatform.audit.application.AuditRecorder;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.OrderProductSnapshot;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.ProductOrderDirectory;
+import com.easadv.enterpriseorderplatform.customers.application.contract.CustomerOrderDirectory;
+import com.easadv.enterpriseorderplatform.customers.application.contract.OrderCustomerSnapshot;
+import com.easadv.enterpriseorderplatform.identity.application.contract.CustomerIdentityLookup;
+import com.easadv.enterpriseorderplatform.inventory.application.InventoryApplicationService;
+import com.easadv.enterpriseorderplatform.inventory.application.contract.OrderInventoryConflictException;
+import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import java.math.BigDecimal;
+import java.net.URI;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@ActiveProfiles("test")
+@Testcontainers
+class OrdersInventoryContractIntegrationTest {
+    private static final String ISSUER = "https://issuer.example/realm";
+    private static final String SUBJECT = "inventory-contract-customer";
+    private static final UUID CUSTOMER_ID = UUID.fromString("10000000-0000-0000-0000-000000000002");
+    private static final UUID PRODUCT_ID = UUID.fromString("20000000-0000-0000-0000-000000000002");
+
+    @Container
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:19.0-alpine3.25")
+            .withDatabaseName("enterprise_order_platform")
+            .withUsername("eop_test")
+            .withPassword("eop_test_password");
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    @Autowired OrderPlacementService orders;
+    @Autowired InventoryApplicationService inventory;
+    @Autowired JdbcTemplate jdbc;
+    @MockitoBean CustomerIdentityLookup identities;
+    @MockitoBean CustomerOrderDirectory customers;
+    @MockitoBean ProductOrderDirectory products;
+    @MockitoBean AuditRecorder audit;
+
+    @BeforeEach
+    void prepareDatabaseAndJwtActor() {
+        jdbc.execute("""
+                TRUNCATE TABLE inventory.stock_reservation_line, inventory.stock_reservation,
+                    inventory.stock_adjustment, inventory.stock_balance,
+                    orders.order_line, orders.order_header, orders.idempotency_record
+                """);
+        jdbc.update("DELETE FROM catalog.product WHERE id = ?", PRODUCT_ID);
+        jdbc.update("""
+                INSERT INTO catalog.product
+                    (id, sku, description, price, currency, status, created_at, updated_at)
+                VALUES (?, 'SKU-ORDER-INVENTORY', 'Order inventory contract product',
+                        12.50, 'BRL', 'ACTIVE', now(), now())
+                """, PRODUCT_ID);
+
+        Jwt jwt = Jwt.withTokenValue("integration-test-token")
+                .header("alg", "none")
+                .issuer(URI.create(ISSUER))
+                .subject(SUBJECT)
+                .build();
+        SecurityContextHolder.getContext().setAuthentication(
+                new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken(
+                        jwt, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER"))));
+
+        when(identities.findCustomerId(ISSUER, SUBJECT)).thenReturn(Optional.of(CUSTOMER_ID));
+        when(customers.getOrderEligibleCustomer(CUSTOMER_ID)).thenReturn(
+                new OrderCustomerSnapshot(CUSTOMER_ID, "Inventory Contract Customer", "12345678901"));
+        when(products.getOrderEligibleProduct(PRODUCT_ID)).thenReturn(
+                new OrderProductSnapshot(PRODUCT_ID, "SKU-ORDER-INVENTORY", "Order inventory contract product",
+                        new BigDecimal("12.50"), "BRL"));
+    }
+
+    @AfterEach
+    void clearSecurityContext() {
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void orderPlacementUsesRealInventoryContractAndReservesStock() {
+        inventory.openBalance(PRODUCT_ID, 5, "integration opening balance");
+
+        String body = orders.place(ISSUER, SUBJECT, "inventory-contract-key", collection(3));
+
+        assertTrue(body.contains("\"status\":\"CONFIRMED\""));
+        assertEquals(5L, jdbc.queryForObject(
+                "SELECT on_hand FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals(3L, jdbc.queryForObject(
+                "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM inventory.stock_reservation", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM inventory.stock_reservation_line", Integer.class));
+        assertEquals(1, jdbc.queryForObject("SELECT COUNT(*) FROM orders.order_header", Integer.class));
+    }
+
+    @Test
+    void insufficientRealInventoryRollsBackOrderAndIdempotency() {
+        inventory.openBalance(PRODUCT_ID, 2, "integration opening balance");
+
+        assertThrows(OrderInventoryConflictException.class,
+                () -> orders.place(ISSUER, SUBJECT, "inventory-insufficient-key", collection(3)));
+
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM orders.order_header", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM orders.idempotency_record", Integer.class));
+        assertEquals(0L, jdbc.queryForObject(
+                "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM inventory.stock_reservation", Integer.class));
+    }
+
+    @Test
+    void orderAuditFailureRollsBackRealInventoryReservationAndOrderTogether() {
+        inventory.openBalance(PRODUCT_ID, 5, "integration opening balance");
+        doAnswer(invocation -> {
+            AuditEvent event = invocation.getArgument(0);
+            if ("ORDER_CREATED".equals(event.action())) throw new IllegalStateException("simulated order audit outage");
+            return null;
+        }).when(audit).record(any(AuditEvent.class));
+
+        assertThrows(IllegalStateException.class,
+                () -> orders.place(ISSUER, SUBJECT, "inventory-audit-rollback-key", collection(2)));
+
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM orders.order_header", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM orders.idempotency_record", Integer.class));
+        assertEquals(0, jdbc.queryForObject("SELECT COUNT(*) FROM inventory.stock_reservation", Integer.class));
+        assertEquals(0L, jdbc.queryForObject(
+                "SELECT reserved FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+        assertEquals(5L, jdbc.queryForObject(
+                "SELECT on_hand FROM inventory.stock_balance WHERE product_id = ?", Long.class, PRODUCT_ID));
+    }
+
+    private PlaceOrderCommand collection(long quantity) {
+        return new PlaceOrderCommand(FulfillmentMethod.CUSTOMER_COLLECTION,
+                List.of(new OrderLineCommand(PRODUCT_ID, quantity)), null);
+    }
+}
