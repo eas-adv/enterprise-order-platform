@@ -220,3 +220,15 @@ This log records actual repository changes and validation evidence for the eight
 - **Commits:** local logging 6338ead05bfaec6cea4d60596c90a4c422727820; first logger guard be67f4addccc05668c00ec244a6970bbc034eac6; complete business-module/console guard e3f5ec50156588e17741ad22c01c9578d7720ebd; CPF error privacy test 8a017ecf8ea0c4de6da0c94b6871e81d1b879e43.
 - **Verification boundary:** no Maven build or CI run was performed. The final consolidated verification remains after 5.6.6.
 - **Next:** Stage 5.6.5 — real Keycloak-issued JWT through the live backend HTTP security chain.
+
+## Stage 05.6.5 — Real Keycloak-issued JWT through live backend HTTP
+
+- **Date:** 2026-12-16
+- **Status:** End-to-end test and realm fixture published to main; test execution pending consolidated Stage 5.6 verification.
+- **Implementation:** Added `KeycloakEndToEndIntegrationTest`, which starts Keycloak 26.8.3 and PostgreSQL 19 Testcontainers, imports the approved public-client realm, and generates a random ephemeral CUSTOMER user/password at runtime. The test performs Authorization Code + PKCE S256, exchanges the authorization code with the verifier, and sends the actual access token over HTTP to a randomly port-bound Spring Boot backend.
+- **Assertions:** live backend accepts the token only after issuer/JWKS signature/time/audience validation; returned claims preserve the subject and API audience; Keycloak realm role becomes ROLE_CUSTOMER; unauthenticated request returns 401; CUSTOMER token is rejected by an ADMINISTRATOR-only route with 403.
+- **No weakened flow:** public web client remains without a client secret; Direct Access Grants remain disabled. No password-grant flow is used to obtain the application access token. No static test account/password is committed.
+- **Files:** `backend/src/test/java/com/easadv/enterpriseorderplatform/security/KeycloakEndToEndIntegrationTest.java`; `backend/src/test/resources/keycloak/enterprise-order-platform-realm.json`; security architecture and Stage 05 roadmap/acceptance documents.
+- **Commits:** realm fixture `b55f777822254790127b72b7e1fbc772f16eb56b`; E2E test `beac5baaeb12ac4facff43cc57e0beccd57a8d77`; PKCE encoding correction `dd2323a615c15661f356f2258ff30cb94f388f0c`.
+- **Verification boundary:** source is published; Testcontainers startup, browser-style login form exchange, token verification and live backend HTTP assertions have not yet run. No CI run was triggered.
+- **Next:** Stage 5.6.6 — Notifications isolation and consolidated cross-cutting acceptance evidence.
