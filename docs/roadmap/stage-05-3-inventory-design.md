@@ -1,6 +1,6 @@
 # Stage 5.3 — Inventory Design and Implementation Specification
 
-- **Status:** Design approved; implementation not started.
+- **Status:** Design approved; initial implementation slice published to main; local compilation and Testcontainers verification pending.
 - **Authorization:** User approved the complete consolidated Stage 5.3 package on 2026-12-16.
 - **Repository/branch:** `eas-adv/enterprise-order-platform`, `main`.
 - **Predecessors:** Stage 5.1 Customers and Stage 5.2 Catalog implemented and locally verified.
@@ -181,4 +181,15 @@ PostgreSQL 19 Testcontainers:
 - HTTP authorization, DTO validation, pagination/sort allowlist and Problem Details.
 - Architecture boundary tests: Inventory depends only on Identity/Audit contracts; Orders/Processing consume Inventory contracts only; no cross-module persistence access.
 
-Stage 5.3 is complete only after implementation is published, user runs JDK 25 `./mvnw -B clean verify` successfully with PostgreSQL 19 Testcontainers, test evidence is recorded, and local main/origin/main are synchronized and clean.
+Stage 5.3 is complete only after all approved implementation and tests are published, user runs JDK 25 `./mvnw -B clean verify` successfully with PostgreSQL 19 Testcontainers, test evidence is recorded, and local main/origin/main are synchronized and clean.
+
+## 11. Implementation progress (not yet verified)
+
+Published initial implementation slice:
+- Flyway V4 creates stock_balance, append-only stock_adjustment, unique-per-order reservation headers and product reservation lines, with constraints and indexes.
+- Domain primitives enforce balance invariants, exact arithmetic, reason/sign rules and terminal reservation transitions.
+- Application contracts expose availability, reserve, consume and release. InventoryApplicationService implements opening, adjustment, atomic multi-line reservation, consumption and release under REQUIRED transactions; Audit facts are recorded synchronously.
+- JDBC adapter uses safe insert-if-absent, deterministic UUID row locking, SELECT FOR UPDATE, conditional reservation-state updates and a transaction-scoped advisory lock per order.
+- REST endpoints currently expose balance lookup, opening balance and manual adjustment with role restrictions and Problem Details.
+- Unit tests and PostgreSQL integration tests cover domain invariants, opening prerequisite, adjustments, reservation lifecycle, duplicate order batch, multi-product rollback, audit-failure rollback and competing reservations.
+- Remaining work includes paginated balance listing, broader API authorization/validation coverage, additional coordinated races (adjustment vs reservation; consume vs release; concurrent opening), full migration/runtime verification, architecture boundary enforcement and documentation closure. The current code is not represented as locally compiled or verified.
