@@ -49,12 +49,15 @@ class ModuleBoundaryTest {
                     .resideInAnyPackage("..api..");
 
     @ArchTest
-    static final ArchRule application_layers_must_not_reference_logging_apis =
+    static final ArchRule business_modules_must_not_reference_logging_or_console_output_apis =
             noClasses()
-                    .that().resideInAnyPackage("..application..")
+                    .that().resideInAnyPackage(
+                            ROOT + ".identity..", ROOT + ".customers..", ROOT + ".catalog..",
+                            ROOT + ".inventory..", ROOT + ".orders..", ROOT + ".processing..",
+                            ROOT + ".notifications..", ROOT + ".audit..")
                     .should().dependOnClassesThat()
                     .resideInAnyPackage("org.slf4j..", "org.apache.logging.log4j..",
-                            "java.util.logging..");
+                            "java.util.logging..", "java.io.PrintStream");
 
     @ArchTest
     static final ArchRule identity_must_follow_dependency_matrix =
