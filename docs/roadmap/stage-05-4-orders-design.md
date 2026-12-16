@@ -1,6 +1,6 @@
 # Stage 5.4 — Orders Domain and Implementation Specification
 
-- **Status:** Backend implementation published and CI-verified on 2026-12-16; local verification pending.
+- **Status:** Complete — implementation published, CI-verified and locally verified on 2026-12-16; local `main` synchronized and working tree clean.
 - **Approval:** User approved the consolidated Stage 5.4 package on 2026-12-16.
 - **Repository/branch:** `eas-adv/enterprise-order-platform`, `main`.
 - **Predecessors:** Customers, Catalog and Inventory implemented and locally verified.
@@ -78,7 +78,7 @@ Placement service owns the outer `@Transactional` boundary. Provider contracts p
 
 No cancellation, processing transition, completion, fulfillment proof, payment, notification delivery, partial fulfillment, returns or reservation expiry in Stage 5.4. Full live Keycloak-issued-token/API proof and complete module dependency matrix enforcement remain Stage 5.6.
 
-Stage 5.4 is complete only after implementation is published, the user runs JDK 25 `./mvnw -B clean verify` with PostgreSQL 19 Testcontainers successfully, evidence is recorded, and local `main` is synchronized and clean.
+Stage 5.4 completion criteria are satisfied: implementation is published; JDK 25 `./mvnw -B clean verify` with PostgreSQL 19 Testcontainers passed locally; evidence is recorded below; and local `main` was synchronized to the documented commit with a clean working tree.
 
 ## 10. Implementation and CI evidence
 
@@ -89,4 +89,4 @@ Stage 5.4 is complete only after implementation is published, the user runs JDK 
 - PostgreSQL 19 Orders application/transaction tests: 6/6, including idempotent replay, payload conflict, inventory failure rollback, audit failure rollback, customer ownership and simultaneous same-key requests.
 - PostgreSQL 19 real Orders→Inventory contract tests: 3/3, including actual stock reservation, insufficient-stock rollback, and rollback of a real Inventory reservation when Orders audit fails.
 - Full backend CI on JDK 25.0.5.1: `./mvnw -B clean verify`, 121 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS. [CI run](https://github.com/eas-adv/enterprise-order-platform/actions/runs/49826112729).
-- CI success does not replace the required local verification. Stage 5.4 remains open until the user synchronizes `main`, runs the same Maven verification locally, and confirms the working tree is clean.
+- Local verification (2026-12-16): user synchronized `main` to `d3e5c3645d8db586c92da0e69358067c2a2780e8`, confirmed local/remote HEAD equality and a clean working tree, then ran JDK 25 `./mvnw -B clean verify` with PostgreSQL 19 Testcontainers: **121 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS** (1 minute 8 seconds). Orders PostgreSQL tests 6/6; real Orders→Inventory contract tests 3/3; all other backend and ArchUnit tests passed. The packaged Spring Boot JAR was produced successfully.
