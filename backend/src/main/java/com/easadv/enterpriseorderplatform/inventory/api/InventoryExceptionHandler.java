@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.net.URI;
@@ -25,6 +26,12 @@ public class InventoryExceptionHandler {
     ResponseEntity<ProblemDetail> validation(MethodArgumentNotValidException exception) {
         return problem(HttpStatus.BAD_REQUEST, "invalid-inventory-request",
                 "Inventory request contains missing or invalid fields");
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ProblemDetail> unreadable(HttpMessageNotReadableException exception) {
+        return problem(HttpStatus.BAD_REQUEST, "invalid-inventory-request",
+                "Inventory request contains malformed JSON or an unsupported value");
     }
     @ExceptionHandler(InsufficientAvailableStockException.class)
     ResponseEntity<ProblemDetail> insufficient(InsufficientAvailableStockException exception) {
