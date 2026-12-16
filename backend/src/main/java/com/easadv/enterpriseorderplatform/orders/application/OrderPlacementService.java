@@ -155,6 +155,15 @@ public class OrderPlacementService {
     }
 
     @Transactional
+    public com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod completeProcessing(
+            UUID orderId, String issuer, String subject, Instant completedAt) {
+        OrderDetailData detail = store.findDetail(orderId).orElseThrow(OrderNotFoundException::new);
+        boolean transitioned = store.completeProcessingOrder(orderId, issuer, subject, completedAt);
+        if (!transitioned) throw new OrderLifecycleConflictException();
+        return detail.header().fulfillmentMethod();
+    }
+
+    @Transactional
     public void cancel(String issuer, String subject, UUID orderId, boolean customerRole,
                        boolean administratorRole, OrderCancellationReason reason, String rawNote) {
         if (reason == null) throw new OrderPlacementException("Cancellation reason is required");
