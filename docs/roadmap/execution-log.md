@@ -63,7 +63,7 @@ This log records actual repository changes and validation evidence for the eight
 ## Stage 05 — MVP domain and business capabilities
 
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`.
-- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implemented and locally verified; Stage 5.2 Catalog implementation published and locally verified.
+- **Status:** Stage 5.0 design closure completed; Stage 5.1 Customers implemented and locally verified; Stage 5.2 Catalog implementation published and locally verified; Stage 5.3 Inventory design approved and implementation authorized but not started.
 - **Plan:** [Stage 05 — Domain and MVP](stage-05-domain-mvp.md).
 - **Planning actions:** aligned the implementation plan to the eight-stage construction roadmap; documented work packages 5.0–5.7; recorded the approved commercial baseline, architecture constraints, critical acceptance scenarios and explicit exclusions; added Stage 05 acceptance rows.
 - **Stage 5.0 closure:** all nine design decision areas were explicitly approved and recorded in requirements, architecture and ADRs. See the Stage 05.0 record below.
@@ -118,3 +118,18 @@ This log records actual repository changes and validation evidence for the eight
 | 06 | Angular frontend | Not started |
 | 07 | Tests, integration and quality | Not started |
 | 08 | Automation and production-readiness preparation | Not started |
+
+
+## Stage 05.3 — Inventory design approval
+
+- **Date:** 2026-12-16
+- **Status:** Design approved and implementation authorized; no Inventory code or migration has been started.
+- **Authorization:** user approved the complete consolidated Stage 5.3 package.
+- **Specification:** [Stage 5.3 Inventory Design and Implementation Specification](stage-05-3-inventory-design.md).
+- **Decisions:** BIGINT/Java long quantities; missing balance reads as zero; OPENING_BALANCE required before all later adjustments/reservations; one reservation batch per order lifetime; only RESERVED→CONSUMED/RELEASED; append-only adjustment history; authenticated balance reads; operator/admin manual adjustments; same-transaction Audit for every successful material stock operation; Orders FK deferred to Stage 5.4; safe row creation, deterministic SELECT FOR UPDATE and conditional state updates.
+- **Persistence design:** V4 planned with stock_balance, stock_adjustment, stock_reservation header and stock_reservation_line. Unique reservation header order_id enforces one batch even after terminal state. Cross-schema Catalog FK allowed; no Orders FK yet.
+- **Contracts:** Inventory publishes availability, reserve, consume and release contracts. Orders consumes availability/reserve/release; Processing consumes reservation consumption. Synchronous calls participate in the caller's existing transaction.
+- **Concurrency and acceptance:** deterministic ascending UUID locking, DB CHECK constraints, coordinated PostgreSQL 19 Testcontainers tests for oversell, multi-item rollback, duplicate opening/batch, adjustment/reservation contention and consume/release races.
+- **Artifacts:** Stage 5.3 specification; Business Rules; Domain Model; Module Boundaries; Persistence and Transactions; Decision Register; Acceptance Matrix; Stage 05 plan.
+- **Validation boundary:** documentation and design approval only. No Java implementation, Flyway V4, API, Testcontainers behavior or runtime validation is claimed.
+- **Next action:** begin Stage 5.3 implementation on GitHub main, following the approved specification; then synchronize Ubuntu for user-run JDK 25 verification.
