@@ -20,7 +20,7 @@ This is a status index. ADRs are the canonical records of context, decision, con
 
 ## Stage 05 design decisions — closed
 
-All nine Stage 5.0 decision areas were approved and closed on 2026-12-16. Canonical rules are recorded in Business Rules, Domain Model, Module Boundaries, Persistence and Transactions, Security Architecture, and ADRs 0004, 0006, 0007 and 0009. Stage 5.0 is design-closed; Stage 5.1 Customers is implemented and locally verified; Stage 5.2 Catalog is approved and implementation is in progress.
+All nine Stage 5.0 decision areas were approved and closed on 2026-12-16. Canonical rules are recorded in Business Rules, Domain Model, Module Boundaries, Persistence and Transactions, Security Architecture, and ADRs 0004, 0006, 0007 and 0009. Stage 5.0 is design-closed; Stage 5.1 Customers is implemented and locally verified; Stage 5.2 Catalog is implemented and locally verified; Stage 5.3 Inventory design is approved and implementation is authorized but not yet started.
 
 | Decision | Approved outcome | Canonical record |
 |---|---|---|
@@ -69,3 +69,24 @@ The user approved the complete Catalog decision package on 2026-12-16. The imple
 ## Governance
 
 A new lasting architectural choice requires an ADR. A change to an accepted decision updates its ADR, affected architecture/requirements docs, acceptance matrix, and tests. Mark replaced ADRs superseded rather than erasing history. A documentation decision is not evidence of implementation completion.
+
+
+## Stage 5.3 Inventory decisions — approved
+
+The user approved the complete Stage 5.3 package on 2026-12-16. Canonical specification: [Stage 5.3 Inventory](stage-05-3-inventory-design.md).
+
+| Decision | Approved outcome |
+|---|---|
+| Quantities | PostgreSQL BIGINT / Java long; integer API quantities; safe overflow handling |
+| Missing balance | Reads as zero; read does not create a row |
+| Opening prerequisite | OPENING_BALANCE must precede all other adjustments and reservations |
+| Reservation cardinality | One reservation batch per order for its lifetime, including after terminal state |
+| Reservation states | RESERVED→CONSUMED or RESERVED→RELEASED only; terminal transitions cannot repeat |
+| Adjustment history | Append-only; PostgreSQL rejects UPDATE/DELETE |
+| Read authorization | Any authenticated actor |
+| Manual adjustment authorization | INVENTORY_OPERATOR or ADMINISTRATOR |
+| Audit atomicity | All successful material stock operations audit in the same transaction; audit failure rolls back |
+| Orders reference | No FK to Orders until its table is introduced in Stage 5.4 |
+| Concurrency | Safe insert-if-absent, SELECT FOR UPDATE, ascending UUID lock order, conditional transitions and DB constraints |
+
+Persistence uses a unique reservation header per order and product-specific reservation lines, so a terminal reservation cannot be bypassed by creating a second batch.
