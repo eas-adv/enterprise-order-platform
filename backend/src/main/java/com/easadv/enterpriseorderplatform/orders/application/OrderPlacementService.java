@@ -148,8 +148,7 @@ public class OrderPlacementService {
     }
 
     @Transactional
-    public void startProcessing(UUID orderId, String issuer, String subject) {
-        Instant startedAt = Instant.now();
+    public void startProcessing(UUID orderId, String issuer, String subject, Instant startedAt) {
         boolean transitioned = store.startConfirmedOrder(orderId, issuer, subject, startedAt);
         if (!transitioned) throw new OrderLifecycleConflictException();
     }
