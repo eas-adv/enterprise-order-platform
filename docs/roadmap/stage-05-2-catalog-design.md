@@ -1,6 +1,6 @@
 # Stage 5.2 — Catalog Domain and Implementation Specification
 
-- **Status:** Approved design and implementation published to main; local verification pending.
+- **Status:** Implementation published to main and locally verified — 66-test JDK 25 clean Maven build passed with PostgreSQL 19 Testcontainers on 2026-12-16.
 - **Approval:** User approved the complete Catalog decision package on 2026-12-16.
 - **Owner:** Catalog module.
 - **Baseline:** Stage 5.0 approved commercial rules and Stage 5.1 Customers vertical slice.
@@ -77,3 +77,16 @@ The application layer owns a ProductStore port; the infrastructure layer supplie
 ## 8. Explicit exclusions
 
 Categories, brands, images, barcodes, variants, multiple currencies, promotions, discounts, freight, tax/fiscal rules, stock, multiple warehouses, public anonymous browsing and separate price-history records are outside this slice.
+
+
+## 9. Local implementation verification record
+
+**Date:** 2026-12-16. **Repository revision:** `e6a6365a3934927ccb642d79b9ed878503bff73d` (local `HEAD` matched `origin/main` before the build).
+
+The user ran `./mvnw -B clean verify` from `backend/` with OpenJDK/Javac 25.0.5.1 and Docker Engine 29.10.2. Testcontainers successfully started `postgres:19.0-alpine3.25`. Surefire reported **66 tests, 0 failures, 0 errors, 0 skipped**; Maven returned **BUILD SUCCESS** and packaged the executable Spring Boot JAR.
+
+Catalog-specific coverage: Product domain (7 tests) and Product application/PostgreSQL/MockMvc integration (13 tests). The integration suite passed product creation and updates, normalized SKU uniqueness, status/eligibility rules, pagination/sort behavior, role restrictions, API validation and audit behavior including rollback on simulated audit failure. The complete suite also reran Customers, persistence/Flyway, JWT/security and architecture tests.
+
+Non-fatal warnings were observed: Flyway has verified PostgreSQL only through major version 18 while the test image is PostgreSQL 19; Mockito/Byte Buddy dynamically attached an agent; Maven Wrapper 3.10.3 remains inconsistent with ADR 0003's Maven 3.9.x line. These warnings did not fail compilation or tests and remain open compatibility/tooling items.
+
+**Evidence boundary:** this is local automated verification against PostgreSQL 19 Testcontainers. It does not establish a live Keycloak-issued-token-to-backend API round trip. The full cross-module ArchUnit dependency matrix and Orders consumption of immutable product snapshots remain assigned to later Stage 5 work.
