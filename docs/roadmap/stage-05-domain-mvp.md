@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure and implementation increments 5.1–5.5 are complete and locally verified. The consolidated Stage 5.5 verification passed on 2026-12-16: 155 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`; executable JAR packaged. Stage 5.6 is in execution: increment 5.6.1 (complete ArchUnit dependency-matrix enforcement) is implemented in source and documented, pending the consolidated local build after increments 5.6.1–5.6.6; increments 5.6.4–5.6.6 and Stage 5.7 remain pending. The one consolidated GitHub Actions run remains deferred under the approved quota policy; workflow is manual-dispatch-only.
+- **Status:** Stage 5.0 design closure and implementation increments 5.1–5.5 are complete and locally verified. The consolidated Stage 5.5 verification passed on 2026-12-16: 155 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`; executable JAR packaged. Stage 5.6 is in execution: increment 5.6.1 (complete ArchUnit dependency-matrix enforcement) is implemented in source and documented, pending the consolidated local build after increments 5.6.1–5.6.6; increments 5.6.5–5.6.6 and Stage 5.7 remain pending. The one consolidated GitHub Actions run remains deferred under the approved quota policy; workflow is manual-dispatch-only.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
