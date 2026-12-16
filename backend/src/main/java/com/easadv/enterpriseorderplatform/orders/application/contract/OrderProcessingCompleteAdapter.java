@@ -3,7 +3,6 @@ package com.easadv.enterpriseorderplatform.orders.application.contract;
 import com.easadv.enterpriseorderplatform.orders.application.OrderLifecycleConflictException;
 import com.easadv.enterpriseorderplatform.orders.application.OrderNotFoundException;
 import com.easadv.enterpriseorderplatform.orders.application.OrderPlacementService;
-import com.easadv.enterpriseorderplatform.orders.domain.FulfillmentMethod;
 import org.springframework.stereotype.Component;
 import java.time.Instant;
 import java.util.UUID;
@@ -17,7 +16,7 @@ public class OrderProcessingCompleteAdapter implements OrderProcessingComplete {
     }
 
     @Override
-    public FulfillmentMethod completeProcessing(UUID orderId, String actorIssuer,
+    public String completeProcessing(UUID orderId, String actorIssuer,
                                                  String actorSubject, Instant completedAt) {
         try {
             return orders.completeProcessing(orderId, actorIssuer, actorSubject, completedAt);
