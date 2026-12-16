@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.inventory.api;
 
 import com.easadv.enterpriseorderplatform.inventory.domain.InsufficientAvailableStockException;
+import com.easadv.enterpriseorderplatform.inventory.application.UnknownInventoryProductException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -12,6 +13,10 @@ import java.net.URI;
 
 @RestControllerAdvice(assignableTypes = InventoryController.class)
 public class InventoryExceptionHandler {
+    @ExceptionHandler(UnknownInventoryProductException.class)
+    ResponseEntity<ProblemDetail> notFound(UnknownInventoryProductException exception) {
+        return problem(HttpStatus.NOT_FOUND, "inventory-product-not-found", exception.getMessage());
+    }
     @ExceptionHandler(IllegalArgumentException.class)
     ResponseEntity<ProblemDetail> invalid(IllegalArgumentException exception) {
         return problem(HttpStatus.BAD_REQUEST, "invalid-inventory-request", exception.getMessage());
