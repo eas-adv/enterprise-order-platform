@@ -18,6 +18,21 @@ This is a status index. ADRs are the canonical records of context, decision, con
 | [0010](../adr/0010-testing-and-architecture-verification.md) | JUnit 5, Mockito, Testcontainers PostgreSQL 19, ArchUnit | Accepted |
 | [0011](../adr/0011-local-runtime-and-workspace-topology.md) | Host-native backend/frontend; Compose PostgreSQL + Keycloak; separate Keycloak DB | Accepted |
 
+## Stage 05 design decisions to close before affected implementation
+
+These are explicitly identified in [Stage 05 plan](stage-05-domain-mvp.md). Proposals are not silently treated as approved business rules; close each item in Stage 5.0 and record lasting architecture decisions in ADRs.
+
+| Topic | Current position / proposed direction | Required closure |
+|---|---|---|
+| Audit contract direction | Audit owns append-only records and should publish a narrow application recording contract; producer modules call it from their application layer in the same transaction. Audit must not depend on business-module internals. | Update module dependency matrix and add/adjust ADR and ArchUnit enforcement before audit integration. |
+| Identity-to-customer mapping | External identity is keyed by issuer + subject; Identity owns mapping/actor resolution; Customers owns commercial profile. Fail closed without a valid customer mapping. | Define provisioning/linking lifecycle, uniqueness and behavior for missing/inactive mappings. |
+| Fulfillment address | Collection does not need an address; direct delivery requires a complete address and preserves an immutable snapshot. | Decide capture point and ensure an accepted order cannot become unfulfillable. |
+| Reason taxonomies | Inventory adjustments and cancellations use controlled stable reason codes; notes are optional. | Approve exact code sets, descriptions and applicability. |
+| Idempotency canonicalization | Canonical normalized request; sort lines by product ID; reject duplicate product IDs; include all business-significant fields; same key/different canonical payload is 409. | Specify canonical representation, hash algorithm/encoding, replay data and concurrent conflict handling. |
+| Initial stock | Opening balance must be an explicit auditable stock-in/adjustment, not an untraceable insert. | Include an opening-balance reason and define authorized bootstrap operation. |
+| Notifications | External delivery/provider is deferred; failures cannot roll back committed commercial operations. | Define minimum in-MVP notification attempt/outcome persistence, or explicitly defer the module's runtime behavior. |
+| Customer lifecycle/eligibility | Business requirements require eligibility validation but do not yet fully specify all inactive/suspended states and transitions. | Define allowed lifecycle states and ordering eligibility before implementing order placement. |
+
 ## Deferred decisions and open alignment items
 
 | Topic | Current position | Trigger / next action |
