@@ -42,6 +42,7 @@ public class InventoryController {
     @PreAuthorize("hasAnyRole('INVENTORY_OPERATOR','ADMINISTRATOR')")
     public StockBalanceSnapshot open(@PathVariable UUID productId,
                                      @Valid @RequestBody OpeningBalanceRequest request) {
+        queries.requireProductExists(productId);
         return inventory.openBalance(productId, request.quantity(), request.note());
     }
 
@@ -49,6 +50,7 @@ public class InventoryController {
     @PreAuthorize("hasAnyRole('INVENTORY_OPERATOR','ADMINISTRATOR')")
     public StockBalanceSnapshot adjust(@PathVariable UUID productId,
                                        @Valid @RequestBody StockAdjustmentRequest request) {
+        queries.requireProductExists(productId);
         return inventory.adjust(new StockAdjustmentCommand(productId, request.delta(),
                 request.reasonCode(), request.note()));
     }
