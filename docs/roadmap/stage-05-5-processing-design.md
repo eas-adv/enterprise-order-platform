@@ -42,12 +42,12 @@ Only `FULFILLMENT_OPERATOR` and `ADMINISTRATOR` may start processing. Proposed e
 Only `FULFILLMENT_OPERATOR` and `ADMINISTRATOR` may record actual completion. Endpoint: `POST /api/processing/orders/{orderId}/completion`, with optional opaque `proofReference` (maximum 512 characters; no file upload).
 - `CUSTOMER_COLLECTION`: customer has actually collected the order.
 - `DIRECT_DELIVERY`: order has actually been delivered to the recipient.
-The immutable fulfillment method and delivery snapshot are read from Orders; the operator cannot change them. Server records actor and UTC completion time. Completion conditionally transitions `PROCESSING -> COMPLETED`, consumes the full Inventory reservation and inserts one immutable completion record in the same transaction. Inventory or audit failure rolls back every effect. A unique order reference prevents duplicate completion.
+The immutable fulfillment method and delivery snapshot are read from Orders; the operator cannot change them. `GET /api/processing/orders/{orderId}/completion` exposes completion evidence to the owning customer or operational roles; the customer ownership check is delegated to Orders. Server records actor and UTC completion time. Completion conditionally transitions `PROCESSING -> COMPLETED`, consumes the full Inventory reservation and inserts one immutable completion record in the same transaction. Inventory or audit failure rolls back every effect. A unique order reference prevents duplicate completion.
 
 Proposed read endpoint: `GET /api/processing/orders/{orderId}/completion`, available to the owning customer and authorized operations roles.
 
 ## Persistence
-Next global Flyway migration: V6 adds processing-start actor/time, cancellation actor/time/reason/note and `updated_at` to `orders.order_header`, with checks enforcing state/metadata consistency. Migration V7 creates `processing.fulfillment_completion`, with order UUID primary key/FK (one record per order), fulfillment method, completed_at, actor issuer+subject, optional proof reference and created_at; a database trigger rejects UPDATE and DELETE.
+Next global Flyway migration: V6 adds processing-start actor/time, cancellation actor/time/reason/note and `updated_at` to `orders.order_header`, with checks enforcing state/metadata consistency. Migration V7 creates `processing.fulfillment_completion`, with its own UUID primary key, unique order UUID FK (one record per order), fulfillment method, completed_at, actor issuer+subject, optional proof reference and created_at; a database trigger rejects UPDATE and DELETE.
 - Audit remains append-only in its existing schema.
 
 ## Published contracts
@@ -81,7 +81,7 @@ Implementation published directly to `main` (verification deferred to consolidat
 - Inventory publishes `OrderInventoryReservationConsume`; its adapter delegates to Inventory's own consumption service and maps only reservation lifecycle conflicts.
 - `POST /api/processing/orders/{orderId}/completion` permits only `FULFILLMENT_OPERATOR` and `ADMINISTRATOR`. The optional `proofReference` is opaque, trimmed and limited to 512 characters; no file upload or client-supplied fulfillment method is accepted.
 - Processing coordinates the Orders transition, Inventory reservation consumption, immutable completion insert and `ORDER_COMPLETED` audit in one transaction. Evidence records the fulfillment method sourced from Orders, UTC completion time, actor issuer+subject and optional proof reference. Inventory or audit failure rolls back order status, stock quantities, reservation state and completion row.
-- Migration V7 creates one completion row per order and a database trigger preventing UPDATE/DELETE. PostgreSQL integration tests cover successful consumption, audit rollback, competing completions and immutability; HTTP tests cover anonymous/customer/operator/admin access.
+- Migration V7 creates a completion UUID, one completion row per order and a database trigger preventing UPDATE/DELETE. The owner/operations GET endpoint uses Orders' ownership contract and does not expose internal actor issuer/subject. PostgreSQL integration tests cover successful consumption, audit rollback, competing completions, ownership and immutability; HTTP tests cover anonymous/customer/operator/admin access.
 - CI and local build/test verification are intentionally deferred until all Stage 5.5 increments are implemented.
 
 ### 5.5.4 — Cross-module acceptance
