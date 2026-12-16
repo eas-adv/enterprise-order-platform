@@ -369,10 +369,18 @@ class OrdersInventoryContractIntegrationTest {
                     throw new IllegalStateException("Timed out waiting to start competing completion requests");
                 }
                 try {
+                    Jwt workerJwt = Jwt.withTokenValue("completion-race-token")
+                            .header("alg", "none").issuer(ISSUER)
+                            .subject(Thread.currentThread().getName()).build();
+                    SecurityContextHolder.getContext().setAuthentication(
+                            new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken(
+                                    workerJwt, List.of(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"))));
                     processing.complete(orderId, ISSUER, Thread.currentThread().getName(), null);
                     return true;
                 } catch (com.easadv.enterpriseorderplatform.orders.application.contract.OrderProcessingCompleteException conflict) {
                     return false;
+                } finally {
+                    SecurityContextHolder.clearContext();
                 }
             };
             var first = executor.submit(attempt);
