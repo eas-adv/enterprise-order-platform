@@ -44,8 +44,7 @@ public class ProcessingExceptionHandler {
         return ResponseEntity.status(HttpStatus.NOT_FOUND).body(problem);
     }
 
-    @ExceptionHandler({OrderProcessingCompleteNotFoundException.class,
-            OrderCompletionOwnershipException.class, FulfillmentCompletionNotFoundException.class})
+    @ExceptionHandler({OrderCompletionOwnershipException.class, FulfillmentCompletionNotFoundException.class})
     ResponseEntity<ProblemDetail> completionEvidenceMissing(RuntimeException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND,
                 "Fulfillment completion was not found");
