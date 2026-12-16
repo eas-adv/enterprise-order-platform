@@ -1,13 +1,11 @@
 package com.easadv.enterpriseorderplatform.security;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
-import org.springframework.core.env.Environment;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -144,7 +142,7 @@ class KeycloakEndToEndIntegrationTest {
         String authorizationQuery = form("client_id", CLIENT_ID)
                 + "&" + form("redirect_uri", REDIRECT_URI)
                 + "&" + form("response_type", "code")
-                + "&" + form("scope", "openid%20profile%20email")
+                + "&" + form("scope", "openid profile email")
                 + "&" + form("state", state)
                 + "&" + form("nonce", nonce)
                 + "&" + form("code_challenge", challenge)
