@@ -16,3 +16,6 @@ The system remains simpler and preserves transactional invariants. Modules must 
 
 ## Revisit when
 External consumers, independently deployed services, durable asynchronous delivery, or measured throughput/availability evidence requires messaging. Evaluate outbox, broker, delivery semantics, idempotency, monitoring, and operations together.
+
+## Stage 5.0 clarification — Notifications are deferred
+The Notifications module remains an extension seam only. MVP includes no external email/SMS provider, broker, transactional outbox, notification attempt, or delivery-outcome persistence. Order placement and fulfillment completion do not invoke or depend on notification delivery. Any later notification behavior requires a separately approved scope and architecture decision.
