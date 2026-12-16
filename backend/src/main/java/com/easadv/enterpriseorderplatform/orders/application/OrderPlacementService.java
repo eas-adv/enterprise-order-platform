@@ -203,7 +203,7 @@ public class OrderPlacementService {
         root.put("deliveryAddress", request.fulfillmentMethod() == FulfillmentMethod.DIRECT_DELIVERY ? address : null);
         try {
             return mapper.writeValueAsString(root);
-        } catch (JsonProcessingException exception) {
+        } catch (JacksonException exception) {
             throw new IllegalStateException("Could not canonicalize request", exception);
         }
     }
