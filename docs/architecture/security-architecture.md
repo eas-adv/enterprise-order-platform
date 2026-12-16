@@ -29,3 +29,24 @@ Test unauthenticated rejection, role matrix, customer ownership, and audit of ad
 
 ## Customer provisioning and ownership resolution
 The trusted principal key is the exact pair (issuer, subject). Identity owns the unique external-principal mapping and resolves the associated internal customer identifier; Customers owns the commercial profile and ACTIVE/INACTIVE lifecycle. One external identity maps to one customer. Initial profile creation and linking are performed only through an administrator-authenticated, audited provisioning use case. Do not auto-link by CPF, CNPJ, email, or matching profile attributes, and do not provide public self-registration in this MVP. A missing or invalid mapping fails closed. An INACTIVE customer cannot place orders. The API derives customer ownership from the validated principal mapping, never from a client-supplied customer ID.
+
+
+## MVP role and resource authorization matrix
+
+The following matrix is the backend authorization contract. Every API route first requires an authenticated bearer token; method-level authorization and resource ownership then apply. Multiple roles combine their grants, but ownership checks are never bypassed by a CUSTOMER grant.
+
+| Capability | CUSTOMER | INVENTORY_OPERATOR | FULFILLMENT_OPERATOR | ADMINISTRATOR |
+|---|---|---|---|---|
+| Read/update own customer profile | Own issuer+subject mapping only | Denied | Denied | No self-service profile access by admin role alone |
+| Provision customer / change customer status | Denied | Denied | Denied | Allowed; audited |
+| Read active catalog products | Allowed | Allowed | Allowed | Allowed |
+| Create/update/deactivate catalog products | Denied | Denied | Denied | Allowed; audited |
+| Read inventory balances | Allowed | Allowed | Allowed | Allowed |
+| Open stock / adjust stock | Denied | Allowed; audited | Denied | Allowed; audited |
+| Place order | Allowed for mapped ACTIVE customer | Denied | Denied | Denied |
+| Read order list/detail | Own orders only | Denied | Operational access | Operational access |
+| Cancel order | Own order; CUSTOMER_REQUEST only | Denied | Operational reasons only | All approved reasons, including ADMINISTRATIVE_CORRECTION |
+| Start processing / complete fulfillment | Denied | Denied | Allowed; audited | Allowed; audited |
+| Read fulfillment completion evidence | Own order only | Denied | Operational access | Operational access |
+
+Ownership is resolved server-side from the validated `(issuer, subject)` identity mapping. Client-supplied customer identifiers never establish ownership. An unmapped CUSTOMER fails closed. A different customer's order or completion evidence is hidden as not found; an unmapped customer principal is forbidden. The route-level role gate and the application-level owner/reason checks are both required.
