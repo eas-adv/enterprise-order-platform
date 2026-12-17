@@ -1,9 +1,9 @@
 # Frontend API Integration Contract Inventory
 
 - **Review date:** 2026-12-17.
-- **Source revision:** `169e52b8870d56151e09726ab688e706abddad8c` (GitHub `main`).
+- **Source revision:** `0fef07eef31d75e7a34c6a9bc372fa752b099031` (feature branch `feat/stage-6-openapi-generation`).
 - **Purpose:** source-backed contract inventory for the Stage 06 Angular client. This document records observed controller, DTO, application-service, security and configuration behavior. It is not a substitute for generated OpenAPI.
-- **Status:** endpoint and DTO inventory reviewed; generated OpenAPI remains an explicit unresolved artifact gap.
+- **Status:** source-backed endpoint and DTO inventory reviewed; OpenAPI generation and contract enrichment are implemented on the feature branch. Final generated-artifact validation and publication remain pending.
 
 ## 1. Global transport and security contract
 
@@ -36,7 +36,7 @@ The configured Angular origin must match the browser origin exactly. Do not use 
 | `PATCH /api/customers/{customerId}/status` | `{ "status": "ACTIVE" | "INACTIVE" }` | `CustomerResponse` | ADMINISTRATOR only; audited status change. |
 
 **CustomerProfileRequest**
-- `type`: required enum `INDIVIDUAL` or `COMPANY`.
+- `type`: required enum `INDIVIDUAL` or `LEGAL_ENTITY` (the backend enum is `CustomerType`).
 - `fullName`, `legalName`, `tradeName`: optional strings, maximum 200 characters each; domain rules determine which are required for the selected customer type.
 - `taxIdentifier`: required string, maximum 30 characters. Treat as sensitive personal/business data.
 - `email`: required valid email, maximum 254 characters.
@@ -73,7 +73,7 @@ There is no customer collection GET or customer-by-ID GET endpoint. The administ
 |---|---|---|---|
 | `GET /api/inventory/products` | `page=0`, `size=20`, `sortBy=sku`, `direction=ASC` | `InventoryProductPage` | Any authenticated principal. Returns stock snapshots for all catalog products, including inactive products. |
 | `GET /api/inventory/products/{productId}` | UUID path | `StockBalanceSnapshot` | Any authenticated principal. Missing balance is represented as zero; read does not create a balance row. |
-| `POST /api/inventory/products/{productId}/opening-balance` | `{ "quantity": positiveInteger, "note": optionalString }` | 201, `StockBalanceSnapshot` | INVENTORY_OPERATOR or ADMINISTRATOR. One-time opening balance; note maximum 500 characters. |
+| `POST /api/inventory/products/{productId}/opening-balance` | `{ "quantity": positiveInteger, "note": optionalString }` | 201, `StockBalanceSnapshot` | INVENTORY_OPERATOR or ADMINISTRATOR. One-time opening balance; note maximum 500 characters (enforced by the inventory application service). |
 | `POST /api/inventory/products/{productId}/adjustments` | `{ "delta": integer, "reasonCode": enum, "note": optionalString }` | 200, `StockBalanceSnapshot` | INVENTORY_OPERATOR or ADMINISTRATOR. Requires opening balance first; nonzero delta and reason/sign rules are enforced by the domain. |
 
 **StockBalanceSnapshot** contains only `productId`, `onHand`, `reserved`, and `available` (integer quantities). The paged response contains `content`, `page`, `size`, `totalElements`, and `totalPages`.
@@ -153,15 +153,15 @@ Do not display raw internal details blindly. Never log tokens, CPF/CNPJ, credent
 
 ## 5. OpenAPI generation implementation and remaining acceptance
 
-The reviewed repository revision has no OpenAPI YAML/JSON artifact, no OpenAPI source file, and no `springdoc` dependency in `backend/pom.xml`. ADR 0008 explicitly requires OpenAPI to be generated from implementation. A hand-maintained speculative YAML would violate that decision and risk drifting from controllers and DTOs.
+The baseline revision had no OpenAPI artifact or `springdoc` dependency. ADR 0008 requires OpenAPI to be generated from implementation; therefore the feature branch adds the API-only springdoc starter and enriches the generated model rather than maintaining a speculative hand-written contract.
 
 **Implementation selected on the feature branch:** `org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0` is added to the backend. The API-only starter generates JSON/YAML from the running Spring MVC implementation without adding Swagger UI. The official compatibility matrix lists 3.3.x for Spring Boot 4.2.x, and the 3.3.0 release is built on Spring Boot 4.2.0. References: [springdoc documentation](https://springdoc.org/) and [springdoc 3.3.0 release notes](https://github.com/springdoc/springdoc-openapi/releases/tag/v3.3.0).
 
 **Security implementation:** `/v3/api-docs`, its subpaths and `/v3/api-docs.yaml` are explicitly restricted to `ROLE_ADMINISTRATOR`. The existing `anyRequest().denyAll()` rule remains intact; no public documentation exception or Swagger UI route is introduced. All five API controllers declare the bearer JWT security scheme and endpoint-level descriptions record role and ownership restrictions that Spring Security annotations alone cannot infer.
 
-**Current implementation revision:** feature branch `feat/stage-6-openapi-generation`, commit `8c6b2ad4a6be93602784aba3b9a5336d5acee1dd`. This is not yet merged to `main` and has not yet been validated locally.
+**Current implementation revision:** feature branch `feat/stage-6-openapi-generation`; implementation includes explicit correction of response status/schema for order creation, cancellation and processing transitions; response media types; paging/sort/filter constraints; request-schema constraints; and documented error responses. The branch is not yet merged to `main`.
 
-**Exit status:** source-backed endpoint/request/response/error/pagination/role/CORS inventory is complete and the generator/security implementation is present on the feature branch. ST-06-02 remains **Partially verified** until the JDK 25 Maven verification passes, the admin-only JSON/YAML export is generated, the artifact is reviewed against this inventory and committed under `docs/api/`. Step 03 remains blocked until that evidence exists.
+**Exit status:** source-backed endpoint/request/response/error/pagination/role/CORS inventory is complete. ST-06-02 remains **Partially verified** until JDK 25 Maven verification passes, the administrator-only JSON export is generated and inspected against this inventory, and the reviewed artifact is committed under `docs/api/`. Step 03 remains blocked until that evidence exists.
 
 ## 6. Source references
 
