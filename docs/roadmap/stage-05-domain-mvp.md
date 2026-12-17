@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure and implementation increments 5.1–5.5 are complete and locally verified. The consolidated Stage 5.5 verification passed on 2026-12-16: 155 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`; executable JAR packaged. All six Stage 5.6 increments (5.6.1–5.6.6) are implemented and documented on `main`; consolidated JDK 25/PostgreSQL 19 local verification is pending. Stage 5.6 is not formally closed until that build succeeds and the final documentation sync is confirmed. Stage 5.7 remains pending. The one consolidated GitHub Actions run remains deferred under the approved quota policy; workflow is manual-dispatch-only.
+- **Status:** Stage 5.0 design closure and implementation increments 5.1–5.5 are complete and locally verified. The consolidated Stage 5.5 verification passed with 155 tests. All six Stage 5.6 increments (5.6.1–5.6.6) are implemented and documented on `main`; the consolidated JDK 25/PostgreSQL 19 local verification passed on 2026-12-16 with **174 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS** and the executable JAR packaged. Final synchronization confirmation is the remaining administrative closure gate for Stage 5.6; Stage 5.7 remains gated until then. GitHub Actions remains manual-dispatch-only and no run was triggered under the approved quota policy.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
@@ -306,7 +306,7 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 
 ### 5.6.6 — Notifications isolation and cross-cutting acceptance consolidation
 
-**Status:** All six Stage 5.6 source increments and their documentation are published to main. Consolidated JDK 25/PostgreSQL 19 verification remains pending; Stage 5.7 cannot begin until that verification and final documentation synchronization succeed.
+**Status:** All six Stage 5.6 source increments and their documentation are published to main. Consolidated JDK 25/PostgreSQL 19 verification passed: 174 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS. Final documentation synchronization confirmation remains; Stage 5.7 cannot begin until Stage 5.6 is formally closed.
 
 - Added an explicit ArchUnit rule prohibiting Identity, Customers, Catalog, Inventory, Orders, Processing and Audit from depending on Notifications.
 - Added a component-scanning test asserting that the Notifications package contributes no runtime Spring components.
@@ -315,3 +315,8 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 - Consolidated acceptance evidence for 5.6.1–5.6.6 in the architecture matrix, security architecture, acceptance matrix and execution log.
 - The final local validation must cover the complete Flyway V1–V8 chain, ArchUnit matrix and logger guardrails, append-only audit/atomicity, role and ownership tests, real Keycloak PKCE token-to-live-backend HTTP test, and Notifications isolation test.
 - No CI run has been started. The single manual CI run remains deferred under the explicit quota policy until the consolidated local build succeeds and the user authorizes it.
+
+
+### Stage 5.6 consolidated verification evidence (2026-12-16)
+
+The single user-run JDK 25.0.5.1 `./mvnw -B clean verify` completed from `backend/` with **BUILD SUCCESS**: 174 tests, 0 failures, 0 errors and 0 skipped; total time 2m17s. PostgreSQL 19 Testcontainers and the real Keycloak 26.8.3 Authorization Code + PKCE flow passed, including the live backend HTTP security chain. `ModuleBoundaryTest` passed 14/14, `NotificationsIsolationTest` passed 1/1, and the executable Spring Boot JAR was packaged. The only source correction after the initial run removed an unused Mockito stub from the cancellation-reason authorization test; no production behavior or business rule changed. Flyway's PostgreSQL 19 verification warning and Hikari connection-validation warnings were non-fatal. No CI run was triggered. Formal Stage 5.6 closure awaits confirmation that the final documentation/source updates are synchronized locally.
