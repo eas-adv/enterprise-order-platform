@@ -115,7 +115,7 @@ Important API limitations:
 - The `/v3/api-docs` endpoint must not become public by relaxing `anyRequest().denyAll()`. Select and validate an administrator-protected or controlled local/build-time export path when implementing the generator.
 - Do not create a hand-maintained OpenAPI YAML as a substitute for generated documentation.
 
-**Step 02 exit decision:** endpoint and DTO inventory, authorization, error, pagination, idempotency and CORS review are complete. However, the generated OpenAPI artifact and its secure export are not yet available. ST-06-02 is therefore **Partially verified**, not Verified. Under the approved sequencing rules, do not initialize the Angular workspace (Step 03) until the generator/export gap is implemented and the generated artifact is reviewed. No backend source, dependency, runtime configuration or test was changed during this review.
+**Step 02 current exit decision:** endpoint and DTO inventory, authorization, error, pagination, idempotency and CORS review are complete. The springdoc 3.3.0 API-only generator, bearer JWT metadata, endpoint role descriptions, administrator-only documentation route and security integration tests are implemented on feature branch `feat/stage-6-openapi-generation` (commit `8c6b2ad4a6be93602784aba3b9a5336d5acee1dd`). The branch is not yet locally validated and the generated JSON/YAML artifact has not yet been exported or reviewed. ST-06-02 remains **Partially verified**, not Verified. Do not initialize the Angular workspace (Step 03) until local Maven verification, secured export, artifact review and publication are complete.
 
 ## 3. User roles and workflow scope
 

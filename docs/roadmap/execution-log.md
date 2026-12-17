@@ -390,3 +390,16 @@ This log records actual repository changes and validation evidence for the eight
 - **Acceptance:** ST-06-02 is **Partially verified**. Source-level API contract inventory is complete, but generated OpenAPI and secure export/review remain outstanding. Step 02 is not closed; Step 03 Angular workspace initialization remains blocked by the approved sequencing rule.
 - **Validation boundary:** documentation-only GitHub changes. No Maven, Docker, local Ubuntu operation or GitHub Actions run.
 - **Next action:** implement and validate the selected OpenAPI generation/export mechanism without weakening API security, then review the generated artifact against the published inventory before starting Step 03.
+
+
+## Stage 06 — OpenAPI generator and documentation security implementation
+
+- **Date:** 2026-12-17.
+- **Base:** `main` at `bc9dee5df97d90878295337527a8ad2c849d638c`.
+- **Feature branch:** `feat/stage-6-openapi-generation`.
+- **Implementation commit:** `8c6b2ad4a6be93602784aba3b9a5336d5acee1dd`.
+- **Changes:** add `springdoc-openapi-starter-webmvc-api:3.3.0` (API-only, no Swagger UI); define API title/version and HTTP bearer JWT scheme; tag all five API controller groups; document endpoint-level role/ownership constraints; explicitly restrict `/v3/api-docs`, nested docs paths and `/v3/api-docs.yaml` to ADMINISTRATOR; add HTTP integration tests for unauthenticated rejection, non-admin denial and administrator access.
+- **Security boundary:** `anyRequest().denyAll()` remains unchanged. OpenAPI is not anonymously exposed. No production secrets, token values or real customer data are added.
+- **Compatibility basis:** springdoc 3.3.x supports Spring Boot 4.2.x; 3.3.0 is built on Spring Boot 4.2.0. API-only starter intentionally avoids Swagger UI.
+- **Acceptance boundary:** implementation is on a feature branch only. It is not merged to `main`, not yet compiled or tested locally, and no generated OpenAPI JSON/YAML artifact has yet been exported or reviewed. ST-06-02 remains Partially verified; Step 03 remains blocked.
+- **Validation policy:** next run the backend Maven verification with process-scoped Java 25. Docker should be started only if the selected tests require Testcontainers. Do not trigger GitHub Actions.

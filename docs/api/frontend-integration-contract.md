@@ -151,15 +151,17 @@ Do not display raw internal details blindly. Never log tokens, CPF/CNPJ, credent
 6. Do not treat role-based route visibility as authorization; the API is authoritative.
 7. Do not implement customer directory, inventory history, proof upload, payment, freight, returns, partial fulfillment, or notification features without a separately approved API capability.
 
-## 5. OpenAPI generation gap and proposed resolution
+## 5. OpenAPI generation implementation and remaining acceptance
 
 The reviewed repository revision has no OpenAPI YAML/JSON artifact, no OpenAPI source file, and no `springdoc` dependency in `backend/pom.xml`. ADR 0008 explicitly requires OpenAPI to be generated from implementation. A hand-maintained speculative YAML would violate that decision and risk drifting from controllers and DTOs.
 
-**Recommended technical resolution (not yet implemented):** add `org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0` to the backend, generate the OpenAPI JSON/YAML from the running Spring MVC application, enrich operations where annotations cannot infer business rules, and retain a reviewed artifact under `docs/api/`. The official springdoc compatibility matrix lists 3.3.x for Spring Boot 4.2.x; the 3.3.0 release is built on Spring Boot 4.2.0. References: [springdoc documentation](https://springdoc.org/) and [springdoc 3.3.0 release notes](https://github.com/springdoc/springdoc-openapi/releases/tag/v3.3.0).
+**Implementation selected on the feature branch:** `org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0` is added to the backend. The API-only starter generates JSON/YAML from the running Spring MVC implementation without adding Swagger UI. The official compatibility matrix lists 3.3.x for Spring Boot 4.2.x, and the 3.3.0 release is built on Spring Boot 4.2.0. References: [springdoc documentation](https://springdoc.org/) and [springdoc 3.3.0 release notes](https://github.com/springdoc/springdoc-openapi/releases/tag/v3.3.0).
 
-Security must be designed before exposing `/v3/api-docs`: `SecurityConfiguration` currently denies all non-`/api/**` routes except health. Prefer keeping documentation generation/export restricted to an authenticated administrator or a controlled local/build-time process; do not make the schema public by weakening the global deny rule. The API-only starter avoids adding Swagger UI to the runtime.
+**Security implementation:** `/v3/api-docs`, its subpaths and `/v3/api-docs.yaml` are explicitly restricted to `ROLE_ADMINISTRATOR`. The existing `anyRequest().denyAll()` rule remains intact; no public documentation exception or Swagger UI route is introduced. All five API controllers declare the bearer JWT security scheme and endpoint-level descriptions record role and ownership restrictions that Spring Security annotations alone cannot infer.
 
-**Exit status:** source-backed endpoint/request/response/error/pagination/role/CORS inventory is complete. ST-06-02 remains **Partially verified** until the recommended generator is implemented, the generated artifact is reviewed against this inventory, and the documentation endpoint/export security behavior is validated. This gap is explicit and does not block the design of the API client, but it must be closed before Step 03 workspace initialization under the approved step sequencing.
+**Current implementation revision:** feature branch `feat/stage-6-openapi-generation`, commit `8c6b2ad4a6be93602784aba3b9a5336d5acee1dd`. This is not yet merged to `main` and has not yet been validated locally.
+
+**Exit status:** source-backed endpoint/request/response/error/pagination/role/CORS inventory is complete and the generator/security implementation is present on the feature branch. ST-06-02 remains **Partially verified** until the JDK 25 Maven verification passes, the admin-only JSON/YAML export is generated, the artifact is reviewed against this inventory and committed under `docs/api/`. Step 03 remains blocked until that evidence exists.
 
 ## 6. Source references
 
