@@ -71,10 +71,12 @@ public class OpenApiConfiguration {
 
             for (Map.Entry<String, PathItem> pathEntry : openApi.getPaths().entrySet()) {
                 String path = pathEntry.getKey();
-                for (Operation operation : pathEntry.getValue().readOperations()) {
+                for (Map.Entry<PathItem.HttpMethod, Operation> operationEntry
+                        : pathEntry.getValue().readOperationsMap().entrySet()) {
+                    Operation operation = operationEntry.getValue();
                     normalizeJsonResponses(operation);
                     applyParameterConstraints(path, operation);
-                    addApplicableErrorResponses(path, operation);
+                    addApplicableErrorResponses(path, operationEntry.getKey(), operation);
                 }
             }
 
@@ -97,7 +99,7 @@ public class OpenApiConfiguration {
         };
     }
 
-    private void addApplicableErrorResponses(String path, Operation operation) {
+    private void addApplicableErrorResponses(String path, PathItem.HttpMethod method, Operation operation) {
         Content problemContent = new Content().addMediaType("application/problem+json",
                 new MediaType().schema(new Schema<>().$ref("#/components/schemas/ProblemDetail")));
 
@@ -107,9 +109,7 @@ public class OpenApiConfiguration {
         operation.getResponses().addApiResponse("403", new ApiResponse()
                 .description("Authenticated principal is not authorized. The security filter chain does not guarantee a Problem Details body."));
 
-        String method = operation.getExtensions() == null ? "" : "";
-        // All current operations can reject malformed input; collection reads validate pagination,
-        // while writes validate request bodies and path identifiers.
+        // Collection reads validate pagination; writes validate request bodies and path identifiers.
         operation.getResponses().addApiResponse("400", new ApiResponse()
                 .description("Malformed, invalid or unsupported request parameters or body, where applicable.")
                 .content(problemContent));
@@ -122,13 +122,9 @@ public class OpenApiConfiguration {
 
         // Conflict responses are limited to state-changing operations; read operations do not
         // advertise business conflicts that their handlers do not produce.
-        if (operation.getResponses().containsKey("201")
-                || operation.getResponses().containsKey("204")
-                || path.equals("/api/orders")
-                || path.equals("/api/products")
-                || path.equals("/api/customers")
-                || path.contains("/adjustments")
-                || path.contains("/opening-balance")) {
+        if (method == PathItem.HttpMethod.POST
+                || method == PathItem.HttpMethod.PUT
+                || method == PathItem.HttpMethod.PATCH) {
             operation.getResponses().addApiResponse("409", new ApiResponse()
                     .description("Business, lifecycle, inventory or idempotency conflict.")
                     .content(problemContent));
