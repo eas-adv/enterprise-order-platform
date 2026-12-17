@@ -281,3 +281,20 @@ This log records actual repository changes and validation evidence for the eight
 - **Published correction commits:** contract `0c17b3ecb02fcdeeded89b16f89806fc0069dbed`; Identity adapter `1269036d55be6c77e09a989613f62cfd7ecba3e1`; Customers contract consumption `853b20bae6ec6dbf02d3888f3afadad2c6f8a93f`; cancellation authorization ordering `be8e5136aee90b3d312be107fed2de2b165f079e`.
 - **Other observed results:** Notifications isolation test passed; Inventory integration (24 tests), Orders→Inventory integration (19), Orders PostgreSQL integration (6), Customers integration (12), Catalog integration (14), persistence/Flyway, JWT decoder, role converter and audience validator passed in this run. The ArchUnit suite failed only on the now-corrected Customers → Identity implementation-package dependency.
 - **Next:** synchronize the corrected source and documentation, then perform the one consolidated JDK 25 `./mvnw -B clean verify` after 5.6.6. Stage 5.6 remains open; Stage 5.7 is gated. GitHub Actions remains untriggered under the approved quota policy.
+
+
+## Stage 05.6 — Consolidated local verification passed
+
+- **Date:** 2026-12-16 (local execution completed at 23:42, America/Sao_Paulo).
+- **Status:** The single consolidated Stage 5.6 local verification passed. Final documentation synchronization and clean-checkout confirmation remain the administrative closure gate; Stage 5.7 remains gated until that synchronization is confirmed.
+- **Environment:** OpenJDK 25.0.5.1; Maven Wrapper; Docker/Testcontainers; PostgreSQL 19.0; Keycloak 26.8.3 for the live OIDC end-to-end test.
+- **Command:** `./mvnw -B clean verify`, executed from `backend/`.
+- **Result:** **BUILD SUCCESS**; **174 tests, 0 failures, 0 errors, 0 skipped**; total Maven time 2 minutes 17 seconds.
+- **Coverage:** Customers, Catalog, Orders, PostgreSQL/Flyway persistence, JWT decoder, role conversion, API audience validation, live Keycloak Authorization Code + PKCE token through the running backend HTTP security chain, HTTP security, Notifications isolation, Inventory, and the complete ArchUnit module-boundary suite all passed.
+- **Keycloak evidence:** `KeycloakEndToEndIntegrationTest` passed 1/1 using Keycloak 26.8.3 and PostgreSQL 19 Testcontainers. The live access token passed issuer, JWKS signature/time, audience, subject and ROLE_CUSTOMER checks; unauthenticated access returned 401 and CUSTOMER access to an administrator-only operation returned 403.
+- **Architecture evidence:** `ModuleBoundaryTest` passed 14/14 and `NotificationsIsolationTest` passed 1/1.
+- **Test correction:** the consolidated run initially exposed one Mockito `UnnecessaryStubbing` in `customerMayOnlyUseCustomerRequestCancellationReason`. The test had stubbed `store.findDetail` even though the service correctly rejects non-`CUSTOMER_REQUEST` reasons before order lookup. The unused fixture/stub was removed; production behavior and authorization rules were not changed. The complete suite then passed.
+- **Artifact:** Spring Boot executable JAR packaged at `backend/target/enterprise-order-platform-0.1.0-SNAPSHOT.jar`.
+- **Non-fatal environment warnings:** Flyway reports PostgreSQL 19 is newer than its latest verified major version 18. Hikari emitted connection-validation warnings for connections closed by the Testcontainers lifecycle. Neither warning caused a test failure or build failure.
+- **CI policy:** no GitHub Actions run was triggered. The workflow remains manual-only and the approved Actions quota policy is preserved.
+- **Next gate:** synchronize these final source/documentation commits into the user's local `main`, confirm `HEAD == origin/main` and a clean working tree, then formally close Stage 5.6 and begin the separately scoped Stage 5.7 acceptance work.
