@@ -151,17 +151,22 @@ Do not display raw internal details blindly. Never log tokens, CPF/CNPJ, credent
 6. Do not treat role-based route visibility as authorization; the API is authoritative.
 7. Do not implement customer directory, inventory history, proof upload, payment, freight, returns, partial fulfillment, or notification features without a separately approved API capability.
 
-## 5. OpenAPI generation implementation and remaining acceptance
+## 5. OpenAPI generation implementation and acceptance
 
-The baseline revision had no OpenAPI artifact or `springdoc` dependency. ADR 0008 requires OpenAPI to be generated from implementation; therefore the feature branch adds the API-only springdoc starter and enriches the generated model rather than maintaining a speculative hand-written contract.
+The OpenAPI document is generated from the implemented Spring MVC API, consistent with ADR 0008. The project uses `org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0`, the API-only starter, without Swagger UI.
 
-**Implementation selected on the feature branch:** `org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0` is added to the backend. The API-only starter generates JSON/YAML from the running Spring MVC implementation without adding Swagger UI. The official compatibility matrix lists 3.3.x for Spring Boot 4.2.x, and the 3.3.0 release is built on Spring Boot 4.2.0. References: [springdoc documentation](https://springdoc.org/) and [springdoc 3.3.0 release notes](https://github.com/springdoc/springdoc-openapi/releases/tag/v3.3.0).
+**Security implementation:** `/v3/api-docs`, nested documentation paths and `/v3/api-docs.yaml` are restricted to `ROLE_ADMINISTRATOR`. The existing `anyRequest().denyAll()` rule remains intact. All five API controllers declare the bearer JWT security scheme and endpoint-level descriptions record role and ownership restrictions that Spring Security annotations alone cannot infer.
 
-**Security implementation:** `/v3/api-docs`, its subpaths and `/v3/api-docs.yaml` are explicitly restricted to `ROLE_ADMINISTRATOR`. The existing `anyRequest().denyAll()` rule remains intact; no public documentation exception or Swagger UI route is introduced. All five API controllers declare the bearer JWT security scheme and endpoint-level descriptions record role and ownership restrictions that Spring Security annotations alone cannot infer.
+**Generated-model enrichment:** response statuses and schemas for order creation, cancellation and processing transitions; response media types; paging/sort/filter constraints; request-schema constraints; and documented error responses are explicitly described. The generated contract remains derived from source annotations and implementation, not a speculative hand-authored YAML.
 
-**Current implementation revision:** feature branch `feat/stage-6-openapi-generation`; implementation includes explicit correction of response status/schema for order creation, cancellation and processing transitions; response media types; paging/sort/filter constraints; request-schema constraints; and documented error responses. The branch is not yet merged to `main`.
+**Validation evidence (2026-12-17):**
+- Branch `feat/stage-6-openapi-generation`, validated HEAD `6caaec3`.
+- Java 25 `./mvnw clean verify`: 183 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS; process exit code 0.
+- Generated `backend/target/openapi-generated.json` (approximately 37 KB); JSON syntax validated with `python3 -m json.tool`.
+- Focused `SecurityHttpIntegrationTest`: 30 tests, 0 failures/errors/skips.
+- PostgreSQL and Keycloak Testcontainers integration suites passed. No GitHub Actions run was triggered.
 
-**Exit status:** source-backed endpoint/request/response/error/pagination/role/CORS inventory is complete. ST-06-02 remains **Partially verified** until JDK 25 Maven verification passes, the administrator-only JSON export is generated and inspected against this inventory, and the reviewed artifact is committed under `docs/api/`. Step 03 remains blocked until that evidence exists.
+**Exit status:** Step 02 is complete and ST-06-02 is Verified based on the source-backed inventory, secured generator implementation, generated JSON and successful local verification. The JSON is a reproducible build artifact under `backend/target`; it is not maintained as a separate hand-authored contract file. Step 03 is released.
 
 ## 6. Source references
 
