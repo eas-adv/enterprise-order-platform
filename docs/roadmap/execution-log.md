@@ -252,10 +252,10 @@ This log records actual repository changes and validation evidence for the eight
 ## Stage 05.6 — Six-increment source and documentation consolidation
 
 - **Date:** 2026-12-16
-- **Status:** All six authorized increments 5.6.1–5.6.6 are implemented and documented on `main`. This is source/documentation completion only; Stage 5.6 remains open pending the single consolidated local build and the user's clean synchronization confirmation.
+- **Status:** All six authorized increments 5.6.1–5.6.6 are implemented and documented on `main`. This records source/documentation completion and the isolated Stage 5.6.5 E2E pass; Stage 5.6 remains open pending the single consolidated local build and the user's clean synchronization confirmation.
 - **Reconciled roadmap:** implementation plan, Stage 05 plan, acceptance matrix, decision register, architecture module boundaries and security architecture now consistently report the six increments as implemented and the consolidated JDK 25/PostgreSQL 19 verification as pending. Stage 5.7 remains gated.
 - **Final code/test anchors:** ArchUnit dependency matrix `bde15bd5cbc5cdef002d78493234e8f343caf32f`; Audit V8 `c1670b2ca828e90c3e009ffa773a7c670d8ffcf4`; role matrix tests `c55f52950d6a486ff2e140643a0e3572f5a8464b`; sensitive-data/logging guardrails `e3f5ec50156588e17741ad22c01c9578d7720ebd`; Keycloak PKCE end-to-end test `beac5baaeb12ac4facff43cc57e0beccd57a8d77`; Notifications isolation rule/test `45b21a6a1ddfd9a545e1bcb8b6be0e524f16160b` and `668fd1a11e4a813b1f3f7747ac416e696472c64a`.
-- **No premature verification claim:** no Maven compilation/test execution has been performed for Stage 5.6, and no GitHub Actions run has been started. The workflow remains `workflow_dispatch` only. The user's single consolidated CI quota is preserved.
+- **No premature verification claim:** the isolated Stage 5.6.5 E2E test passed, but no consolidated Stage 5.6 Maven verification has been performed and no GitHub Actions run has been started. The workflow remains `workflow_dispatch` only. The user's single consolidated CI quota is preserved.
 - **Next action:** user synchronizes `main` locally, verifies clean working tree, then runs one `./mvnw -B clean verify` on JDK 25. This run includes PostgreSQL 19 and the real Keycloak 26.8.3 Testcontainers flow. Any failures must be corrected before Stage 5.6 closure; do not begin Stage 5.7 until the full build passes and documentation sync is confirmed.
 
 
