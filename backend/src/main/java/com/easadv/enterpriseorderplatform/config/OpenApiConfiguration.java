@@ -8,8 +8,10 @@ import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
 import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityScheme;
@@ -47,78 +49,98 @@ public class OpenApiConfiguration {
     @Bean
     OpenApiCustomizer frontendContractCustomizer() {
         return openApi -> {
-            // A fixed server URL is deliberately omitted: the API port and host are environment-configurable.
+            // The API origin is environment-configurable; do not publish a misleading fixed server.
             openApi.setServers(List.of());
 
+            // readAll registers the root DTO and every transitively referenced DTO.
             Map<String, Schema> orderSchemas = ModelConverters.getInstance()
-                    .read(OrderCreatedView.class);
+                    .readAll(OrderCreatedView.class);
             orderSchemas.forEach((name, schema) -> openApi.getComponents().addSchemas(name, schema));
 
             Schema<?> problemSchema = new Schema<>()
                     .type("object")
                     .description("RFC 9457 Problem Details. The code extension is present on controller-advice responses; fields may be absent on authentication-filter responses.")
-                    .addProperties("type", new Schema<>().type("string").format("uri-reference"))
-                    .addProperties("title", new Schema<>().type("string"))
-                    .addProperties("status", new Schema<>().type("integer").format("int32"))
-                    .addProperties("detail", new Schema<>().type("string"))
-                    .addProperties("instance", new Schema<>().type("string").format("uri-reference"))
-                    .addProperties("code", new Schema<>().type("string"));
+                    .addProperties("type", new StringSchema().format("uri-reference"))
+                    .addProperties("title", new StringSchema())
+                    .addProperties("status", new IntegerSchema().format("int32"))
+                    .addProperties("detail", new StringSchema())
+                    .addProperties("instance", new StringSchema().format("uri-reference"))
+                    .addProperties("code", new StringSchema());
             openApi.getComponents().addSchemas("ProblemDetail", problemSchema);
             enrichRequestSchemas(openApi);
 
             for (Map.Entry<String, PathItem> pathEntry : openApi.getPaths().entrySet()) {
                 String path = pathEntry.getKey();
-                PathItem pathItem = pathEntry.getValue();
-                for (Operation operation : pathItem.readOperations()) {
+                for (Operation operation : pathEntry.getValue().readOperations()) {
                     normalizeJsonResponses(operation);
                     applyParameterConstraints(path, operation);
-                    Content problemContent = new Content().addMediaType("application/problem+json",
-                            new MediaType().schema(new Schema<>().$ref("#/components/schemas/ProblemDetail")));
-                    operation.getResponses().addApiResponse("400", new ApiResponse()
-                            .description("Malformed, invalid or unsupported request where applicable.")
-                            .content(problemContent));
-                    operation.getResponses().addApiResponse("401", new ApiResponse()
-                            .description("Missing or invalid bearer token. The security filter chain does not guarantee a Problem Details body."));
-                    operation.getResponses().addApiResponse("403", new ApiResponse()
-                            .description("Authenticated principal is not authorized. The security filter chain does not guarantee a Problem Details body."));
-                    operation.getResponses().addApiResponse("404", new ApiResponse()
-                            .description("Requested resource is absent or intentionally hidden by ownership policy, where applicable.")
-                            .content(problemContent));
-                    operation.getResponses().addApiResponse("409", new ApiResponse()
-                            .description("Business, lifecycle, inventory or idempotency conflict, where applicable.")
-                            .content(problemContent));
-                    operation.getResponses().addApiResponse("default", new ApiResponse()
-                            .description("Other error response not otherwise described."));
-                }
-
-                if ("/api/orders".equals(path) && pathItem.getPost() != null) {
-                    Operation operation = pathItem.getPost();
-                    operation.getResponses().remove("200");
-                    operation.getResponses().addApiResponse("201", new ApiResponse()
-                            .description("Order created, or the original representation replayed for an identical idempotent retry.")
-                            .content(new Content().addMediaType("application/json",
-                                    new MediaType().schema(new Schema<>().$ref("#/components/schemas/OrderCreatedView")))));
-                }
-
-                if ("/api/orders/{orderId}/cancellation".equals(path) && pathItem.getPost() != null) {
-                    pathItem.getPost().getResponses().remove("200");
-                    pathItem.getPost().getResponses().addApiResponse("204",
-                            new ApiResponse().description("Order cancelled. No response body."));
-                }
-
-                if ("/api/processing/orders/{orderId}/start".equals(path) && pathItem.getPost() != null) {
-                    pathItem.getPost().getResponses().remove("200");
-                    pathItem.getPost().getResponses().addApiResponse("204",
-                            new ApiResponse().description("Processing started. No response body."));
-                }
-
-                if ("/api/processing/orders/{orderId}/completion".equals(path) && pathItem.getPost() != null) {
-                    pathItem.getPost().getResponses().remove("200");
-                    pathItem.getPost().getResponses().addApiResponse("204",
-                            new ApiResponse().description("Fulfillment completed. No response body."));
+                    addApplicableErrorResponses(path, operation);
                 }
             }
+
+            PathItem orders = openApi.getPaths().get("/api/orders");
+            if (orders != null && orders.getPost() != null) {
+                Operation operation = orders.getPost();
+                operation.getResponses().remove("200");
+                operation.getResponses().addApiResponse("201", new ApiResponse()
+                        .description("Order created, or the original representation replayed for an identical idempotent retry.")
+                        .content(new Content().addMediaType("application/json",
+                                new MediaType().schema(new Schema<>().$ref("#/components/schemas/OrderCreatedView")))));
+            }
+
+            addNoContentSuccess(openApi, "/api/orders/{orderId}/cancellation",
+                    "Order cancelled. No response body.");
+            addNoContentSuccess(openApi, "/api/processing/orders/{orderId}/start",
+                    "Processing started. No response body.");
+            addNoContentSuccess(openApi, "/api/processing/orders/{orderId}/completion",
+                    "Fulfillment completed. No response body.");
         };
+    }
+
+    private void addApplicableErrorResponses(String path, Operation operation) {
+        Content problemContent = new Content().addMediaType("application/problem+json",
+                new MediaType().schema(new Schema<>().$ref("#/components/schemas/ProblemDetail")));
+
+        // Authentication and authorization are enforced for every business operation.
+        operation.getResponses().addApiResponse("401", new ApiResponse()
+                .description("Missing or invalid bearer token. The security filter chain does not guarantee a Problem Details body."));
+        operation.getResponses().addApiResponse("403", new ApiResponse()
+                .description("Authenticated principal is not authorized. The security filter chain does not guarantee a Problem Details body."));
+
+        String method = operation.getExtensions() == null ? "" : "";
+        // All current operations can reject malformed input; collection reads validate pagination,
+        // while writes validate request bodies and path identifiers.
+        operation.getResponses().addApiResponse("400", new ApiResponse()
+                .description("Malformed, invalid or unsupported request parameters or body, where applicable.")
+                .content(problemContent));
+
+        if (path.contains("{") || path.endsWith("/me")) {
+            operation.getResponses().addApiResponse("404", new ApiResponse()
+                    .description("Requested resource is absent or intentionally hidden by ownership policy.")
+                    .content(problemContent));
+        }
+
+        // Conflict responses are limited to state-changing operations; read operations do not
+        // advertise business conflicts that their handlers do not produce.
+        if (operation.getResponses().containsKey("201")
+                || operation.getResponses().containsKey("204")
+                || path.equals("/api/orders")
+                || path.equals("/api/products")
+                || path.equals("/api/customers")
+                || path.contains("/adjustments")
+                || path.contains("/opening-balance")) {
+            operation.getResponses().addApiResponse("409", new ApiResponse()
+                    .description("Business, lifecycle, inventory or idempotency conflict.")
+                    .content(problemContent));
+        }
+    }
+
+    private void addNoContentSuccess(OpenAPI openApi, String path, String description) {
+        PathItem item = openApi.getPaths().get(path);
+        if (item == null || item.getPost() == null) return;
+        item.getPost().getResponses().remove("200");
+        item.getPost().getResponses().addApiResponse("204",
+                new ApiResponse().description(description));
     }
 
     private void enrichRequestSchemas(OpenAPI openApi) {
