@@ -41,7 +41,7 @@
           }
         }
       ],
-      "defaultClientScopes": ["web-origins", "acr", "roles", "profile", "email"]
+      "defaultClientScopes": ["basic", "web-origins", "acr", "roles", "profile", "email"]
     }
   ],
   "scopeMappings": [
