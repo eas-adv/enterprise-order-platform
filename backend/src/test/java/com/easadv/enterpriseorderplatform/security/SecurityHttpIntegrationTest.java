@@ -499,6 +499,9 @@ class SecurityHttpIntegrationTest {
         assertEquals("#/components/schemas/OrderCreatedView",
                 orderCreate.path("responses").path("201").path("content")
                         .path("application/json").path("schema").path("$ref").asText());
+        assertEquals(true, root.path("components").path("schemas").has("OrderCreatedView"));
+        assertEquals(false, orderCreate.path("responses").path("401").has("content"));
+        assertEquals(true, root.findParents("*/*").isEmpty());
 
         assertEquals(true, paths.path("/api/orders/{orderId}/cancellation")
                 .path("post").path("responses").has("204"));
@@ -519,6 +522,14 @@ class SecurityHttpIntegrationTest {
                 .path("enum").toString().contains("updatedAt"));
         assertEquals(true, findParameter(listProducts, "status").path("schema")
                 .path("enum").toString().contains("ALL"));
+        JsonNode inventoryList = paths.path("/api/inventory/products").path("get");
+        assertEquals(100, findParameter(inventoryList, "size").path("schema").path("maximum").asInt());
+
+        JsonNode orderList = paths.path("/api/orders").path("get");
+        assertEquals(true, findParameter(orderList, "sort").path("schema")
+                .path("enum").toString().contains("createdAt"));
+        assertEquals(true, findParameter(orderList, "direction").path("schema")
+                .path("enum").toString().contains("desc"));
 
         JsonNode orderHeader = findParameter(orderCreate, "Idempotency-Key");
         assertEquals(true, orderHeader.path("required").asBoolean());
