@@ -1,6 +1,6 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Step 01 (scope, entry gates and acceptance baseline) complete; Step 02 pending; frontend implementation not started.
+- **Status:** Steps 01–02 complete; Step 03 (Angular 22 workspace and toolchain) authorized and ready to begin; frontend application implementation not started.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub main at 28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
@@ -97,25 +97,25 @@ Important API limitations:
 
 ## 2.6 Step 02 — API contract inventory and OpenAPI review
 
-**Review result (2026-12-17): source-level inventory complete; OpenAPI artifact gap unresolved.** The controllers, request/response DTOs, application services, role annotations, SecurityConfiguration, local/test CORS properties and existing security HTTP tests were reviewed at source revision `169e52b8870d56151e09726ab688e706abddad8c`. The complete frontend-facing route and DTO map is maintained in [Frontend API Integration Contract Inventory](../api/frontend-integration-contract.md).
+**Review result (2026-12-17): Step 02 complete and accepted.** The source-backed endpoint/request/response/error/pagination/authorization/idempotency/CORS inventory is maintained in [Frontend API Integration Contract Inventory](../api/frontend-integration-contract.md). The OpenAPI generation implementation is published on `feat/stage-6-openapi-generation` and was validated locally.
 
-**Confirmed contract details**
-- All business APIs use `/api`, bearer JWT, stateless security and method-level role checks; ownership and business rules remain server-side.
-- Customer profile/provisioning, Catalog product/page, Inventory stock/page, Order create/list/detail/cancel and Processing start/complete/evidence routes are enumerated with request and response DTO fields.
-- Product and Inventory pages use the Catalog sort allowlist; Orders uses its own sort allowlist. All pages are zero-based, default to 20 and cap at 100.
-- Inventory page results contain stock snapshots only, include all catalog products (including inactive products), and do not include product labels. No inventory movement history endpoint exists.
-- Order creation returns a 201 response and requires a 1–128 printable-ASCII Idempotency-Key; exact same-request retry replays the original response, while a changed payload with the same key conflicts.
-- Cancellation reasons, customer ownership hiding, processing transitions and optional opaque fulfillment proof reference are documented.
-- CORS uses one explicit origin, permits Authorization/Content-Type/Accept/Idempotency-Key and disables credentials. Existing HTTP tests cover the Angular origin, Idempotency-Key preflight and rejection of an unconfigured origin.
-- Controller ProblemDetail handlers are not fully uniform: Customer/Catalog/Inventory set `type`; Orders/Processing rely on the default type; security filter-chain 401/403 responses are not normalized by these controller advices. The shared frontend mapper must tolerate this.
+**Implementation and security**
+- Added `org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0`, API-only, without Swagger UI.
+- All five API controller groups expose bearer JWT metadata and endpoint-level role/ownership descriptions.
+- `/v3/api-docs`, nested documentation paths and `/v3/api-docs.yaml` are restricted to `ROLE_ADMINISTRATOR`; the existing `anyRequest().denyAll()` rule remains intact.
+- Response statuses/schemas, media types, paging/sorting/filter constraints, request-schema constraints and error responses were refined in the generated model.
 
-**OpenAPI finding and recommended resolution**
-- No OpenAPI artifact, source YAML, or springdoc dependency exists in the reviewed tree. This is a real gap against ADR 0008, which requires generation from implementation.
-- Recommended generator: `org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0`. Official springdoc documentation lists 3.3.x as compatible with Spring Boot 4.2.x, and the 3.3.0 release is built on Spring Boot 4.2.0. This is a recommendation only; no dependency or runtime endpoint has been added.
-- The `/v3/api-docs` endpoint must not become public by relaxing `anyRequest().denyAll()`. Select and validate an administrator-protected or controlled local/build-time export path when implementing the generator.
-- Do not create a hand-maintained OpenAPI YAML as a substitute for generated documentation.
+**Validation evidence**
+- Feature branch: `feat/stage-6-openapi-generation`; validated source HEAD: `6caaec3` (`6caaec3 (fix(api): declare object schemas using OpenAPI 3.1 types)`).
+- User-run Java 25 Maven `clean verify`: **183 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS; process exit code 0**.
+- Testcontainers-backed PostgreSQL and Keycloak integration tests completed successfully.
+- Generated `backend/target/openapi-generated.json` (approximately 37 KB) and validated JSON syntax with `python3 -m json.tool`.
+- Focused `SecurityHttpIntegrationTest`: 30 tests, 0 failures/errors/skips. Unauthenticated and non-administrator documentation access remained denied; administrator access was covered by the integration suite.
+- Local working tree was clean at the recorded validation checkpoint. No GitHub Actions workflow was triggered.
 
-**Step 02 current exit decision:** endpoint and DTO inventory, authorization, error, pagination, idempotency and CORS review are complete. The springdoc 3.3.0 API-only generator, bearer JWT metadata, endpoint role descriptions, administrator-only documentation route and security integration tests are implemented on feature branch `feat/stage-6-openapi-generation` (commit `8c6b2ad4a6be93602784aba3b9a5336d5acee1dd`). The branch is not yet locally validated and the generated JSON/YAML artifact has not yet been exported or reviewed. ST-06-02 remains **Partially verified**, not Verified. Do not initialize the Angular workspace (Step 03) until local Maven verification, secured export, artifact review and publication are complete.
+**Exit decision:** Step 02 is **complete and accepted**. The endpoint inventory and generated OpenAPI implementation were reviewed against the backend contract; ST-06-02 is **Verified**. The generated JSON is a build output under `backend/target`, not a hand-maintained source specification. Step 03 is therefore released.
+
+**Known non-blocking warnings:** Flyway's PostgreSQL support-version notice, Mockito/Byte Buddy dynamic-agent warnings, SpringDoc default-endpoint notice, expected SQL errors from negative tests and Hikari connection warnings did not cause test failures. They remain visible for later review; no warning was suppressed as part of this step.
 
 ## 3. User roles and workflow scope
 
