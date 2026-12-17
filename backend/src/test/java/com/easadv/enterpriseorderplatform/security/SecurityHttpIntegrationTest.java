@@ -22,8 +22,16 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.util.List;
+import java.util.Set;
+import java.util.Iterator;
+import java.util.stream.Collectors;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -427,6 +435,66 @@ class SecurityHttpIntegrationTest {
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
+
+    @Test
+    void openApiDocumentMustExposeTheCompleteFrontendContractAndExportJson() throws Exception {
+        MvcResult result = mockMvc.perform(get("/v3/api-docs")
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")
+                        )))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("application/json")))
+                .andReturn();
+
+        String document = result.getResponse().getContentAsString();
+        JsonNode root = new ObjectMapper().readTree(document);
+        JsonNode paths = root.path("paths");
+
+        Set<String> expectedPaths = Set.of(
+                "/api/customers",
+                "/api/customers/me",
+                "/api/customers/{customerId}/status",
+                "/api/products",
+                "/api/products/{productId}",
+                "/api/products/{productId}/status",
+                "/api/inventory/products",
+                "/api/inventory/products/{productId}",
+                "/api/inventory/products/{productId}/opening-balance",
+                "/api/inventory/products/{productId}/adjustments",
+                "/api/orders",
+                "/api/orders/{orderId}",
+                "/api/orders/{orderId}/cancellation",
+                "/api/processing/orders/{orderId}/start",
+                "/api/processing/orders/{orderId}/completion"
+        );
+        Set<String> actualPaths = paths.fieldNames().hasNext()
+                ? java.util.stream.StreamSupport.stream(
+                        java.util.Spliterators.spliteratorUnknownSize(
+                                paths.fieldNames(), java.util.Spliterator.ORDERED),
+                        false).collect(Collectors.toSet())
+                : Set.of();
+
+        assertEquals(expectedPaths, actualPaths, "OpenAPI paths must match the reviewed 15-route inventory");
+
+        Set<String> httpMethods = Set.of("get", "post", "put", "patch", "delete", "options", "head", "trace");
+        int operationCount = 0;
+        Iterator<JsonNode> pathItems = paths.elements();
+        while (pathItems.hasNext()) {
+            JsonNode pathItem = pathItems.next();
+            for (String method : httpMethods) {
+                if (pathItem.has(method)) {
+                    operationCount++;
+                }
+            }
+        }
+        assertEquals(20, operationCount, "OpenAPI must expose all 20 reviewed business operations");
+        assertEquals("bearer", root.path("components").path("securitySchemes")
+                .path("bearerAuth").path("scheme").asText());
+
+        Path export = Path.of("target", "openapi-generated.json");
+        Files.createDirectories(export.getParent());
+        Files.writeString(export, document);
+    }
 
     @Test
     void openApiDocumentMustRejectUnauthenticatedRequests() throws Exception {
