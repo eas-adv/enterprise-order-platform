@@ -493,6 +493,50 @@ class SecurityHttpIntegrationTest {
         assertEquals("bearer", root.path("components").path("securitySchemes")
                 .path("bearerAuth").path("scheme").asText());
 
+        JsonNode orderCreate = paths.path("/api/orders").path("post");
+        assertEquals(true, orderCreate.path("responses").has("201"));
+        assertEquals(false, orderCreate.path("responses").has("200"));
+        assertEquals("#/components/schemas/OrderCreatedView",
+                orderCreate.path("responses").path("201").path("content")
+                        .path("application/json").path("schema").path("$ref").asText());
+
+        assertEquals(true, paths.path("/api/orders/{orderId}/cancellation")
+                .path("post").path("responses").has("204"));
+        assertEquals(false, paths.path("/api/orders/{orderId}/cancellation")
+                .path("post").path("responses").has("200"));
+        assertEquals(true, paths.path("/api/processing/orders/{orderId}/start")
+                .path("post").path("responses").has("204"));
+        assertEquals(true, paths.path("/api/processing/orders/{orderId}/completion")
+                .path("post").path("responses").has("204"));
+
+        JsonNode listProducts = paths.path("/api/products").path("get");
+        JsonNode pageParameter = findParameter(listProducts, "page");
+        JsonNode sizeParameter = findParameter(listProducts, "size");
+        assertEquals(0, pageParameter.path("schema").path("minimum").asInt());
+        assertEquals(1, sizeParameter.path("schema").path("minimum").asInt());
+        assertEquals(100, sizeParameter.path("schema").path("maximum").asInt());
+        assertEquals(true, findParameter(listProducts, "sortBy").path("schema")
+                .path("enum").toString().contains("updatedAt"));
+        assertEquals(true, findParameter(listProducts, "status").path("schema")
+                .path("enum").toString().contains("ALL"));
+
+        JsonNode orderHeader = findParameter(orderCreate, "Idempotency-Key");
+        assertEquals(true, orderHeader.path("required").asBoolean());
+        assertEquals(1, orderHeader.path("schema").path("minLength").asInt());
+        assertEquals(128, orderHeader.path("schema").path("maxLength").asInt());
+        assertEquals("[\\\\x20-\\\\x7E]{1,128}",
+                orderHeader.path("schema").path("pattern").asText());
+
+        JsonNode adjustmentSchema = root.path("components").path("schemas").path("StockAdjustmentRequest");
+        assertEquals(true, adjustmentSchema.path("required").toString().contains("delta"));
+        assertEquals(true, adjustmentSchema.path("required").toString().contains("reasonCode"));
+        assertEquals(500, root.path("components").path("schemas").path("OpeningBalanceRequest")
+                .path("properties").path("note").path("maxLength").asInt());
+        assertEquals(true, orderCreate.path("responses").path("400").path("content")
+                .has("application/problem+json"));
+        assertEquals(true, root.path("components").path("schemas").has("ProblemDetail"));
+        assertEquals(false, root.path("servers").elements().hasNext());
+
         Path export = Path.of("target", "openapi-generated.json");
         Files.createDirectories(export.getParent());
         Files.writeString(export, document);
@@ -523,6 +567,13 @@ class SecurityHttpIntegrationTest {
                 .andExpect(header().string("Content-Type", containsString("application/json")))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string(containsString("/api/orders")));
+    }
+
+    private JsonNode findParameter(JsonNode operation, String name) {
+        for (JsonNode parameter : operation.path("parameters")) {
+            if (name.equals(parameter.path("name").asText())) return parameter;
+        }
+        throw new AssertionError("OpenAPI parameter not found: " + name);
     }
 
     @TestConfiguration(proxyBeanMethods = false)
