@@ -428,3 +428,17 @@ This log records actual repository changes and validation evidence for the eight
 - **Isolation:** no global Node/Java setting will be changed. Angular CLI will be a local project dependency; exact transitive and patch versions will be captured in the lockfile.
 - **Next execution:** synchronize the documentation commits to the Ubuntu checkout; install/select the project-scoped Node version; then create and validate the Angular workspace on this feature branch.
 - **CI policy:** no GitHub Actions run will be triggered.
+
+
+## Stage 06 — Step 03 Angular workspace implementation and acceptance
+
+- **Date:** 2026-12-17.
+- **Status:** **Step 03 complete and accepted; ST-06-03 Verified locally. Step 04 released.**
+- **Branch and published commit:** `feat/stage-6-openapi-generation`; `feec364e0682f179ed1280bc8aaa8a0c820da006` — `feat(frontend): establish Angular 22 workspace baseline`. The user-run publication completed with push exit code 0; a subsequent fetch confirmed local HEAD and `origin/feat/stage-6-openapi-generation` both at the same commit. The working tree was clean after publication.
+- **Workspace:** generated the Angular 22 standalone application under `frontend/`, with routing, strict TypeScript/Angular template checks, Vitest/jsdom unit-test integration, npm manifest and lockfile, NVM version file, editor/format/git configuration, and operational README linked to the Stage 06 plan. No competing root-level package manifest or lockfile was introduced.
+- **Exact runtime and dependencies:** Node.js 24.23.0; npm 11.21.3; Angular framework packages 22.3.4; Angular CLI and Build 22.3.2; TypeScript 6.0.3; RxJS 7.8.2; Vitest 5.1.2; jsdom 31.3.0; Prettier 3.10.3; tslib 2.9.1. All 15 direct dependencies are exact versions in `package.json`; the lockfile is version 3 and contains no direct-version divergences.
+- **Validation:** `npm ls --depth=0`, clean `npm ci --no-audit --no-fund`, `npm run build`, `npm test -- --no-watch --no-progress`, `npm audit`, manifest/lockfile consistency check and `git diff --check` all returned exit code 0. Vitest reported 1 test file and **2 tests passed**. npm audit reported **0 vulnerabilities**. Lockfile SHA-256: `270c2b63717531d752bbd8e87a1d394a64c4a85757d4a36775e2401fbf8809b7`.
+- **Warnings and coverage boundary:** npm reported four install scripts not covered by the current allowlist (`@parcel/watcher`, `esbuild`, `lmdb`, `msgpackr-extract`); they were not automatically approved. Installation, build and tests passed without that approval. The two current tests verify scaffold creation/basic rendering only; they do not constitute business workflow or feature coverage.
+- **CI policy:** no GitHub Actions workflow was triggered. No machine-wide Node.js or Java defaults were changed; frontend validation used the project-scoped Node runtime.
+- **Acceptance decision:** the workspace, exact dependency baseline, reproducible lockfile, README and required local technical checks satisfy Step 03. ST-06-03 is Verified locally. This does not mark ST-06-04 or any business/OIDC/API workflow complete.
+- **Next action:** proceed to Step 04 — application shell and frontend architecture, preserving the approved host-native runtime and feature-oriented structure.
