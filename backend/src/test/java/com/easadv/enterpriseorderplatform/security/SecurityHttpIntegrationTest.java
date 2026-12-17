@@ -499,8 +499,24 @@ class SecurityHttpIntegrationTest {
         assertEquals("#/components/schemas/OrderCreatedView",
                 orderCreate.path("responses").path("201").path("content")
                         .path("application/json").path("schema").path("$ref").asText());
-        assertEquals(true, root.path("components").path("schemas").has("OrderCreatedView"));
+        JsonNode schemas = root.path("components").path("schemas");
+        assertEquals(true, schemas.has("OrderCreatedView"));
+        assertEquals(true, schemas.has("OrderAddressView"));
+        assertEquals(true, schemas.has("OrderLineView"));
+        assertEquals("object", schemas.path("OrderCreatedView").path("type").asText());
+        assertEquals("object", schemas.path("OrderAddressView").path("type").asText());
+        assertEquals("object", schemas.path("OrderLineView").path("type").asText());
+        assertEquals("string", schemas.path("ProblemDetail").path("properties").path("title").path("type").asText());
+        assertEquals("integer", schemas.path("ProblemDetail").path("properties").path("status").path("type").asText());
+        assertEquals("string", schemas.path("ProblemDetail").path("properties").path("code").path("type").asText());
+        assertAllSchemaReferencesResolve(root, schemas);
         assertEquals(false, orderCreate.path("responses").path("401").has("content"));
+        assertEquals(false, paths.path("/api/products").path("get").path("responses").has("409"),
+                "Read-only catalog listing must not advertise business conflicts");
+        assertEquals(false, paths.path("/api/orders").path("get").path("responses").has("409"),
+                "Read-only order listing must not advertise business conflicts");
+        assertEquals(true, paths.path("/api/products/{productId}").path("get").path("responses").has("404"));
+        assertEquals(false, paths.path("/api/products").path("get").path("responses").has("404"));
         assertEquals(true, root.findParents("*/*").isEmpty());
 
         assertEquals(true, paths.path("/api/orders/{orderId}/cancellation")
@@ -578,6 +594,26 @@ class SecurityHttpIntegrationTest {
                 .andExpect(header().string("Content-Type", containsString("application/json")))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                         .string(containsString("/api/orders")));
+    }
+
+    private void assertAllSchemaReferencesResolve(JsonNode node, JsonNode schemas) {
+        if (node.isObject()) {
+            JsonNode reference = node.get("$ref");
+            if (reference != null) {
+                String value = reference.asText();
+                String prefix = "#/components/schemas/";
+                if (value.startsWith(prefix)) {
+                    String schemaName = value.substring(prefix.length());
+                    if (!schemas.has(schemaName)) {
+                        throw new AssertionError("Unresolved OpenAPI schema reference: " + value);
+                    }
+                }
+            }
+            node.fields().forEachRemaining(entry ->
+                    assertAllSchemaReferencesResolve(entry.getValue(), schemas));
+        } else if (node.isArray()) {
+            node.forEach(child -> assertAllSchemaReferencesResolve(child, schemas));
+        }
     }
 
     private JsonNode findParameter(JsonNode operation, String name) {
