@@ -1,0 +1,170 @@
+# Frontend API Integration Contract Inventory
+
+- **Review date:** 2026-12-17.
+- **Source revision:** `169e52b8870d56151e09726ab688e706abddad8c` (GitHub `main`).
+- **Purpose:** source-backed contract inventory for the Stage 06 Angular client. This document records observed controller, DTO, application-service, security and configuration behavior. It is not a substitute for generated OpenAPI.
+- **Status:** endpoint and DTO inventory reviewed; generated OpenAPI remains an explicit unresolved artifact gap.
+
+## 1. Global transport and security contract
+
+| Concern | Observed contract |
+|---|---|
+| Local API origin | `http://localhost:8080` by default (server port is environment-configurable). |
+| Resource prefix | All business routes are under `/api`; no version prefix. |
+| Authentication | Bearer JWT. The API validates issuer, signature/JWKS, time claims and configured audience. |
+| Stateless behavior | Spring Security session policy is stateless; CSRF is disabled for the bearer-token API. |
+| Authentication gate | `/actuator/health` is public; `/api/**` requires authentication; all other paths are denied unless explicitly configured. |
+| Role enforcement | Method-level authorization plus application-level ownership/reason checks. Client route guards are UX only. |
+| CORS origin | One explicit configured origin, default `http://localhost:4200`, controlled by `CORS_ALLOWED_ORIGIN` (or test equivalent). |
+| CORS methods | GET, POST, PUT, PATCH, DELETE, OPTIONS. |
+| CORS request headers | Authorization, Content-Type, Accept, Idempotency-Key. |
+| CORS credentials | Disabled. Do not configure credentialed cross-origin cookies for this bearer-token API. |
+| CORS evidence | Existing HTTP integration tests assert allowed Angular origin, allowed Idempotency-Key preflight, and rejection of an unconfigured origin. |
+| JSON/time/value conventions | UUID strings; enum names as strings; timestamps as ISO-8601 UTC instants; money as decimal strings plus currency; quantities as integers. |
+
+The configured Angular origin must match the browser origin exactly. Do not use wildcard origins. The frontend should use the configured API base URL and attach the access token using the selected OIDC integration.
+
+## 2. Endpoint inventory
+
+### 2.1 Customers
+
+| Method and path | Request | Success response | Authorization and behavior |
+|---|---|---|---|
+| `GET /api/customers/me` | None | `CustomerResponse` | CUSTOMER only; issuer+subject resolves the caller's own profile. |
+| `PUT /api/customers/me` | `CustomerProfileRequest` | `CustomerResponse` | CUSTOMER only; updates own profile. |
+| `POST /api/customers` | `ProvisionCustomerRequest` | 201, `CustomerResponse` | ADMINISTRATOR only; identity subject is supplied by administrator; issuer is derived from administrator JWT. Provisioning is audited. |
+| `PATCH /api/customers/{customerId}/status` | `{ "status": "ACTIVE" | "INACTIVE" }` | `CustomerResponse` | ADMINISTRATOR only; audited status change. |
+
+**CustomerProfileRequest**
+- `type`: required enum `INDIVIDUAL` or `COMPANY`.
+- `fullName`, `legalName`, `tradeName`: optional strings, maximum 200 characters each; domain rules determine which are required for the selected customer type.
+- `taxIdentifier`: required string, maximum 30 characters. Treat as sensitive personal/business data.
+- `email`: required valid email, maximum 254 characters.
+- `phone`: required string, maximum 30 characters.
+- `ProvisionCustomerRequest` adds required `identitySubject` (maximum 255) and a required nested `profile`.
+
+**CustomerResponse** contains `id`, `type`, `commercialName`, `fullName`, `legalName`, `tradeName`, `taxIdentifier`, `email`, `phone`, `status`, `createdAt`, and `updatedAt`. The tax identifier is returned by this API; do not place it in logs, telemetry, browser persistence, or error diagnostics.
+
+There is no customer collection GET or customer-by-ID GET endpoint. The administrator UI is limited to provisioning and status change; do not build a customer directory, search, or detail screen.
+
+### 2.2 Catalog
+
+| Method and path | Request/query | Success response | Authorization and behavior |
+|---|---|---|---|
+| `GET /api/products` | `page=0`, `size=20`, `sortBy=sku`, `direction=ASC`, optional `status` | `ProductPageResponse` | Any authenticated principal. Default filter is ACTIVE. INACTIVE or ALL requires ADMINISTRATOR. |
+| `GET /api/products/{productId}` | UUID path | `ProductResponse` | Any authenticated principal for ACTIVE product; inactive product is hidden as 404 from non-admin. |
+| `POST /api/products` | `ProductRequest` | 201, `ProductResponse` | ADMINISTRATOR only; audited. |
+| `PUT /api/products/{productId}` | `ProductRequest` | `ProductResponse` | ADMINISTRATOR only; audited when commercial fields change. |
+| `PATCH /api/products/{productId}/status` | `{ "status": "ACTIVE" | "INACTIVE" }` | `ProductResponse` | ADMINISTRATOR only; audited. |
+
+**ProductRequest**
+- `sku`: required, nonblank, maximum 64 characters.
+- `description`: required, nonblank, maximum 1,000 characters.
+- `price`: required decimal string, nonnegative, up to 17 integer digits and up to 2 fractional digits; no exponent notation. Response is normalized to two decimal places.
+- Currency is not accepted from the client; the current backend uses BRL.
+
+**ProductResponse** contains `id`, `sku`, `description`, `price` (decimal string), `currency`, `status`, `createdAt`, and `updatedAt`.
+
+**ProductPageResponse** contains `content`, `page`, `size`, `totalElements`, and `totalPages`. Allowed `sortBy` values are `id`, `sku`, `description`, `price`, `status`, `createdAt`, and `updatedAt`; direction is ASC or DESC. Page is zero-based; size must be 1–100.
+
+### 2.3 Inventory
+
+| Method and path | Request/query | Success response | Authorization and behavior |
+|---|---|---|---|
+| `GET /api/inventory/products` | `page=0`, `size=20`, `sortBy=sku`, `direction=ASC` | `InventoryProductPage` | Any authenticated principal. Returns stock snapshots for all catalog products, including inactive products. |
+| `GET /api/inventory/products/{productId}` | UUID path | `StockBalanceSnapshot` | Any authenticated principal. Missing balance is represented as zero; read does not create a balance row. |
+| `POST /api/inventory/products/{productId}/opening-balance` | `{ "quantity": positiveInteger, "note": optionalString }` | 201, `StockBalanceSnapshot` | INVENTORY_OPERATOR or ADMINISTRATOR. One-time opening balance; note maximum 500 characters. |
+| `POST /api/inventory/products/{productId}/adjustments` | `{ "delta": integer, "reasonCode": enum, "note": optionalString }` | 200, `StockBalanceSnapshot` | INVENTORY_OPERATOR or ADMINISTRATOR. Requires opening balance first; nonzero delta and reason/sign rules are enforced by the domain. |
+
+**StockBalanceSnapshot** contains only `productId`, `onHand`, `reserved`, and `available` (integer quantities). The paged response contains `content`, `page`, `size`, `totalElements`, and `totalPages`.
+
+Inventory sorting uses the Catalog product sort allowlist above. Inventory's paging contract is delegated to Catalog. The response deliberately does not include product name, SKU, description, or price. If the UI needs labels, combine the inventory page with catalog data by product ID; do not assume an enriched inventory response or issue an unbounded per-product request loop.
+
+Adjustment reason values are `OPENING_BALANCE`, `RECEIPT`, `FOUND_STOCK`, `DAMAGE`, `LOSS`, and `COUNT_CORRECTION`. Positive deltas are required for OPENING_BALANCE/RECEIPT/FOUND_STOCK; negative deltas for DAMAGE/LOSS; COUNT_CORRECTION accepts either sign. Zero is invalid. Opening balance is a separate one-time operation and must precede all other stock movements.
+
+There is no inventory adjustment-history endpoint. The UI may show current balance and the result of the just-submitted operation, but not a historical movement ledger.
+
+### 2.4 Orders
+
+| Method and path | Request/query | Success response | Authorization and behavior |
+|---|---|---|---|
+| `POST /api/orders` | `PlaceOrderRequest` plus required `Idempotency-Key` header | 201, JSON `OrderCreatedView` | CUSTOMER only; customer identity is derived from JWT issuer+subject. |
+| `GET /api/orders` | `page=0`, `size=20`, `sort=createdAt`, `direction=desc` | `OrderPageResponse` | CUSTOMER (own orders only), FULFILLMENT_OPERATOR, ADMINISTRATOR. INVENTORY_OPERATOR is denied. |
+| `GET /api/orders/{orderId}` | UUID path | `OrderResponse` | CUSTOMER (own order only), FULFILLMENT_OPERATOR, ADMINISTRATOR. A different customer's order is hidden as 404. |
+| `POST /api/orders/{orderId}/cancellation` | `{ "reason": enum, "note": optionalString }` | 204, no body | CUSTOMER, FULFILLMENT_OPERATOR, ADMINISTRATOR; role-specific reason restrictions and ownership apply. |
+
+**PlaceOrderRequest**
+- `fulfillmentMethod`: required `CUSTOMER_COLLECTION` or `DIRECT_DELIVERY`.
+- `lines`: required nonempty array; each line has UUID `productId` and positive integer `quantity`. Duplicate product IDs are rejected.
+- `deliveryAddress`: required for DIRECT_DELIVERY: `postalCode`, `street`, `number`, `district`, `city`, `state`, and `country` must be nonblank. State and country are normalized uppercase two-character codes. `complement` and `recipient` are optional. For CUSTOMER_COLLECTION the backend stores no address.
+- The server derives product prices and currency; the client must not submit authoritative prices.
+
+**Order creation response** contains `id`, `customerId`, `customerCommercialName`, `status`, `fulfillmentMethod`, `deliveryAddress`, `total`, `currency`, `createdAt`, and `lines`. Each line contains `productId`, `sku`, `description`, `quantity`, `unitPrice`, `lineTotal`, and `currency`.
+
+**Order list summary** contains `id`, `status`, `fulfillmentMethod`, `total`, `currency`, and `createdAt`. **Order detail** additionally contains `customerId`, `customerCommercialName`, optional `deliveryAddress`, and line snapshots.
+
+Order list sorting is restricted to `createdAt`, `total`, or `status`; direction is `asc` or `desc`. Page is zero-based; size is 1–100. A CUSTOMER's query scope is derived server-side; do not send a customer ID to select or widen the result set.
+
+**Idempotency-Key**
+- Required for every new logical order submission.
+- Trimmed by the backend; 1–128 printable ASCII characters.
+- Same customer + operation + key + same normalized request replays the original 201 response representation.
+- Reusing the key with a different normalized request returns 409.
+- Reuse the same key only when retrying the identical submission after an uncertain outcome. Generate a new key for a new or changed order. Do not generate a new key on every HTTP retry.
+- Backend canonicalization normalizes UUIDs, sorts unique product lines, includes fulfillment/address and excludes server-derived prices.
+
+Cancellation reason values: `CUSTOMER_REQUEST`, `DUPLICATE_ORDER`, `OPERATIONAL_ISSUE`, `ADMINISTRATIVE_CORRECTION`. CUSTOMER may use only CUSTOMER_REQUEST and only for own CONFIRMED orders. FULFILLMENT_OPERATOR may use CUSTOMER_REQUEST, DUPLICATE_ORDER, or OPERATIONAL_ISSUE. ADMINISTRATOR may use all four. Optional note is trimmed and maximum 500 characters. A lifecycle conflict returns 409; unauthorized reason returns 403; a customer attempting another customer's order receives 404.
+
+### 2.5 Processing and fulfillment
+
+| Method and path | Request | Success response | Authorization and behavior |
+|---|---|---|---|
+| `POST /api/processing/orders/{orderId}/start` | No body | 204, no body | FULFILLMENT_OPERATOR or ADMINISTRATOR. CONFIRMED → PROCESSING. |
+| `POST /api/processing/orders/{orderId}/completion` | Optional body `{ "proofReference": optionalString }` | 204, no body | FULFILLMENT_OPERATOR or ADMINISTRATOR. Maximum proof reference length 512. PROCESSING → COMPLETED; full reservation consumption and evidence persistence are atomic. |
+| `GET /api/processing/orders/{orderId}/completion` | None | 200, `FulfillmentCompletionResponse` | CUSTOMER (own order only), FULFILLMENT_OPERATOR, ADMINISTRATOR. Other-customer evidence is hidden as 404. |
+
+Completion response contains `fulfillmentMethod`, `completedAt` (UTC instant), and optional opaque `proofReference`. There is no file upload, file URL, or proof storage endpoint. A completion is actual collection/delivery, not partial fulfillment.
+
+## 3. Common error contract and observed inconsistency
+
+The API uses Spring ProblemDetail/RFC 9457 responses in controller advice. The common fields are `type`, `title`, `status`, and `detail`; controller handlers also add a stable `code` extension.
+
+| HTTP status | Meaning for the client | Representative observed codes |
+|---|---|---|
+| 400 | Invalid shape, enum, pagination, validation or malformed request | `invalid-customer-request`, `invalid-product-request`, `invalid-inventory-request`, `invalid-order-request`, `invalid-processing-request` |
+| 401 | Missing/invalid bearer token | Security filter chain; not normalized by the controller advice |
+| 403 | Authenticated role/identity lacks permission | Security filter chain or controller/application authorization |
+| 404 | Resource absent or intentionally hidden by ownership policy | `customer-not-found`, `product-not-found`, `inventory-product-not-found`, `order-not-found`, `fulfillment-completion-not-found` |
+| 409 | Business/lifecycle/stock/idempotency conflict | `customer-conflict`, `product-conflict`, `insufficient-stock`, `inventory-conflict`, `idempotency-conflict`, `order-lifecycle-conflict`, `processing-start-conflict`, `processing-completion-conflict` |
+
+**Observed inconsistency to preserve and later normalize:** Customer, Catalog and Inventory handlers explicitly set a problem `type` URI. Orders and Processing handlers set status/title/detail/code but do not set `type`, leaving the framework's default `about:blank`. The authentication filter-chain's 401/403 representation is not defined by these controller advices. The frontend error mapper must therefore use HTTP status and the optional `code` extension, tolerate missing `type`/detail, and never assume every 401/403 has the same ProblemDetail body. A backend contract-hardening change should normalize this before the broader Stage 07 contract-quality review.
+
+Do not display raw internal details blindly. Never log tokens, CPF/CNPJ, credentials, or complete sensitive customer payloads.
+
+## 4. Frontend integration consequences
+
+1. Use typed request/response models based on this inventory and the generated OpenAPI once available.
+2. Keep API DTOs separate from UI view models; in particular, enrich inventory rows from Catalog data only where needed.
+3. Preserve decimal money strings and currency. Do not use binary floating-point as the authoritative representation for monetary values.
+4. Treat all timestamps as UTC instants and localize only for display.
+5. Centralize bearer attachment, Problem Details parsing, pagination, safe error presentation, and idempotency behavior in the shared API layer.
+6. Do not treat role-based route visibility as authorization; the API is authoritative.
+7. Do not implement customer directory, inventory history, proof upload, payment, freight, returns, partial fulfillment, or notification features without a separately approved API capability.
+
+## 5. OpenAPI generation gap and proposed resolution
+
+The reviewed repository revision has no OpenAPI YAML/JSON artifact, no OpenAPI source file, and no `springdoc` dependency in `backend/pom.xml`. ADR 0008 explicitly requires OpenAPI to be generated from implementation. A hand-maintained speculative YAML would violate that decision and risk drifting from controllers and DTOs.
+
+**Recommended technical resolution (not yet implemented):** add `org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0` to the backend, generate the OpenAPI JSON/YAML from the running Spring MVC application, enrich operations where annotations cannot infer business rules, and retain a reviewed artifact under `docs/api/`. The official springdoc compatibility matrix lists 3.3.x for Spring Boot 4.2.x; the 3.3.0 release is built on Spring Boot 4.2.0. References: [springdoc documentation](https://springdoc.org/) and [springdoc 3.3.0 release notes](https://github.com/springdoc/springdoc-openapi/releases/tag/v3.3.0).
+
+Security must be designed before exposing `/v3/api-docs`: `SecurityConfiguration` currently denies all non-`/api/**` routes except health. Prefer keeping documentation generation/export restricted to an authenticated administrator or a controlled local/build-time process; do not make the schema public by weakening the global deny rule. The API-only starter avoids adding Swagger UI to the runtime.
+
+**Exit status:** source-backed endpoint/request/response/error/pagination/role/CORS inventory is complete. ST-06-02 remains **Partially verified** until the recommended generator is implemented, the generated artifact is reviewed against this inventory, and the documentation endpoint/export security behavior is validated. This gap is explicit and does not block the design of the API client, but it must be closed before Step 03 workspace initialization under the approved step sequencing.
+
+## 6. Source references
+
+- Controllers: Customers, Catalog, Inventory, Orders, Processing under `backend/src/main/java/com/easadv/enterpriseorderplatform/*/api/`.
+- Request/response DTOs in the same `api/` packages.
+- Pagination and business behavior: Catalog `ProductPageRequest` / `CatalogProductPageRequest`; Inventory `InventoryQueryService`; Orders `OrderPlacementService`.
+- Security/CORS: `security/SecurityConfiguration.java`; `application-local.yml`; `SecurityHttpIntegrationTest.java`.
+- Canonical rules: [API Contracts](../architecture/api-contracts.md), [API conventions](conventions.md), [Security Architecture](../architecture/security-architecture.md), ADR 0007 and ADR 0008.

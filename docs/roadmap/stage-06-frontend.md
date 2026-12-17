@@ -95,6 +95,28 @@ Important API limitations:
 
 **Step 01 exit decision:** scope, role workflows, exclusions, dependencies and all 13 ST-06 IDs are reconciled. No unresolved prerequisite is hidden. Step 01 is closed; proceed to Step 02 API contract inventory and OpenAPI review. This is planning/contract evidence only and does not mark frontend implementation or any other ST-06 criterion as complete.
 
+## 2.6 Step 02 — API contract inventory and OpenAPI review
+
+**Review result (2026-12-17): source-level inventory complete; OpenAPI artifact gap unresolved.** The controllers, request/response DTOs, application services, role annotations, SecurityConfiguration, local/test CORS properties and existing security HTTP tests were reviewed at source revision `169e52b8870d56151e09726ab688e706abddad8c`. The complete frontend-facing route and DTO map is maintained in [Frontend API Integration Contract Inventory](../api/frontend-integration-contract.md).
+
+**Confirmed contract details**
+- All business APIs use `/api`, bearer JWT, stateless security and method-level role checks; ownership and business rules remain server-side.
+- Customer profile/provisioning, Catalog product/page, Inventory stock/page, Order create/list/detail/cancel and Processing start/complete/evidence routes are enumerated with request and response DTO fields.
+- Product and Inventory pages use the Catalog sort allowlist; Orders uses its own sort allowlist. All pages are zero-based, default to 20 and cap at 100.
+- Inventory page results contain stock snapshots only, include all catalog products (including inactive products), and do not include product labels. No inventory movement history endpoint exists.
+- Order creation returns a 201 response and requires a 1–128 printable-ASCII Idempotency-Key; exact same-request retry replays the original response, while a changed payload with the same key conflicts.
+- Cancellation reasons, customer ownership hiding, processing transitions and optional opaque fulfillment proof reference are documented.
+- CORS uses one explicit origin, permits Authorization/Content-Type/Accept/Idempotency-Key and disables credentials. Existing HTTP tests cover the Angular origin, Idempotency-Key preflight and rejection of an unconfigured origin.
+- Controller ProblemDetail handlers are not fully uniform: Customer/Catalog/Inventory set `type`; Orders/Processing rely on the default type; security filter-chain 401/403 responses are not normalized by these controller advices. The shared frontend mapper must tolerate this.
+
+**OpenAPI finding and recommended resolution**
+- No OpenAPI artifact, source YAML, or springdoc dependency exists in the reviewed tree. This is a real gap against ADR 0008, which requires generation from implementation.
+- Recommended generator: `org.springdoc:springdoc-openapi-starter-webmvc-api:3.3.0`. Official springdoc documentation lists 3.3.x as compatible with Spring Boot 4.2.x, and the 3.3.0 release is built on Spring Boot 4.2.0. This is a recommendation only; no dependency or runtime endpoint has been added.
+- The `/v3/api-docs` endpoint must not become public by relaxing `anyRequest().denyAll()`. Select and validate an administrator-protected or controlled local/build-time export path when implementing the generator.
+- Do not create a hand-maintained OpenAPI YAML as a substitute for generated documentation.
+
+**Step 02 exit decision:** endpoint and DTO inventory, authorization, error, pagination, idempotency and CORS review are complete. However, the generated OpenAPI artifact and its secure export are not yet available. ST-06-02 is therefore **Partially verified**, not Verified. Under the approved sequencing rules, do not initialize the Angular workspace (Step 03) until the generator/export gap is implemented and the generated artifact is reviewed. No backend source, dependency, runtime configuration or test was changed during this review.
+
 ## 3. User roles and workflow scope
 
 ### CUSTOMER

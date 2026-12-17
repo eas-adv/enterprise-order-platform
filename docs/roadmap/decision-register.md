@@ -64,6 +64,7 @@ The user approved the complete Catalog decision package on 2026-12-16. The imple
 | AWS deployment topology | Deferred | After local MVP and CI stabilize |
 | Production secrets/key rotation | Deferred | Before production operations |
 | Exact dependency patch versions | Pin in Maven/npm/Compose/wrapper files | Workspace initialization and CI verification |
+| OpenAPI generation | No generated specification or springdoc dependency exists; ADR 0008 requires generation from implementation. Recommend evaluating `springdoc-openapi-starter-webmvc-api:3.3.0` (officially compatible with Spring Boot 4.2.x) and a protected/local export path; not yet implemented or accepted as runtime configuration | Close the Stage 06 Step 02 artifact/security gap before Angular workspace initialization |
 | Global frontend state library | No NgRx initially; use Angular-native state | Demonstrated cross-feature state complexity |
 
 ## Governance

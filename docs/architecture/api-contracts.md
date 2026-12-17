@@ -24,6 +24,10 @@ Serialize money as decimal strings with an explicit currency field (initially BR
 ## Order idempotency
 Order creation requires Idempotency-Key, scoped by authenticated customer and operation. Persist normalized request hash, order reference, original response status, and response representation needed for replay. Same key/same request returns original result; same key/different request returns 409. Database uniqueness protects concurrent duplicates. Derive customer identity from authenticated identity mapping, not a client-supplied ownership claim.
 
+## Frontend integration inventory
+
+The source-backed endpoint/request/response/role/error/pagination/CORS map for the Angular client is maintained in [Frontend API Integration Contract Inventory](../api/frontend-integration-contract.md). It is a reviewed source inventory, not a generated OpenAPI artifact. The repository currently has no OpenAPI generator dependency or generated specification; ADR 0008 remains the requirement to generate OpenAPI from the running implementation. The generation gap and recommended resolution are recorded in the inventory.
+
 ## Authorization and OpenAPI
 Enforce roles and resource ownership server-side. Generate OpenAPI from implementation; do not maintain speculative YAML before endpoints exist. Prefer additive compatible contract changes and document externally visible business errors. Implementation conventions are in [API conventions](../api/conventions.md).
 

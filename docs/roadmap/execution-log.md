@@ -376,3 +376,17 @@ This log records actual repository changes and validation evidence for the eight
 - **Acceptance status:** ST-06-01 is **Verified** as a planning/contract review only. ST-06-02 through ST-06-13 remain **Not started**. No frontend implementation or runtime evidence is claimed.
 - **Scope boundary:** documentation-only changes. No Angular workspace, backend/API source, dependencies, tests, runtime configuration, Maven, Docker or GitHub Actions were changed or executed. The approved Actions quota policy remains intact.
 - **Next action:** Step 02 — API contract inventory and OpenAPI review, before initializing the Angular workspace.
+
+
+## Stage 06 — Step 02 API contract inventory and OpenAPI review
+
+- **Date:** 2026-12-17.
+- **Source revision:** GitHub `main` at `169e52b8870d56151e09726ab688e706abddad8c`.
+- **Reviewed source:** all five API controllers and their request/response DTOs; Catalog pagination contracts; Inventory query composition; Order placement/query/cancellation behavior; Processing completion behavior; Spring Security/CORS configuration; local/test properties; API conventions; ADRs 0007/0008; existing security HTTP integration tests.
+- **Published artifact:** [Frontend API Integration Contract Inventory](../api/frontend-integration-contract.md), linked from [API Contracts](../architecture/api-contracts.md) and the Stage 06 plan.
+- **Confirmed:** route inventory, payload fields, response shapes, role gates, customer ownership hiding, product visibility, sort allowlists, offset pagination, decimal-string money, UTC timestamps, order idempotency, cancellation reason restrictions, processing transitions, optional proof reference, CORS allowlist and Idempotency-Key preflight behavior.
+- **Important findings:** Inventory list returns stock snapshots for all products (including inactive), not product metadata; no customer list/detail, inventory movement history or proof upload endpoints exist. Orders/Processing ProblemDetail type handling differs from Customer/Catalog/Inventory; filter-chain 401/403 are not normalized by controller advices.
+- **OpenAPI gap:** no generated OpenAPI artifact/source and no springdoc dependency exist in the source revision. ADR 0008 requires generated documentation. Official springdoc docs list version 3.3.x for Spring Boot 4.2.x and the 3.3.0 release is built on Spring Boot 4.2.0. Recommended candidate: `springdoc-openapi-starter-webmvc-api:3.3.0`, with documentation generation/export protected from public access. No dependency, backend source, runtime configuration or tests were changed.
+- **Acceptance:** ST-06-02 is **Partially verified**. Source-level API contract inventory is complete, but generated OpenAPI and secure export/review remain outstanding. Step 02 is not closed; Step 03 Angular workspace initialization remains blocked by the approved sequencing rule.
+- **Validation boundary:** documentation-only GitHub changes. No Maven, Docker, local Ubuntu operation or GitHub Actions run.
+- **Next action:** implement and validate the selected OpenAPI generation/export mechanism without weakening API security, then review the generated artifact against the published inventory before starting Step 03.
