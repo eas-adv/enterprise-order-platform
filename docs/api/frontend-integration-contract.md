@@ -80,7 +80,7 @@ There is no customer collection GET or customer-by-ID GET endpoint. The administ
 
 Inventory sorting uses the Catalog product sort allowlist above. Inventory's paging contract is delegated to Catalog. The response deliberately does not include product name, SKU, description, or price. If the UI needs labels, combine the inventory page with catalog data by product ID; do not assume an enriched inventory response or issue an unbounded per-product request loop.
 
-Adjustment reason values are `OPENING_BALANCE`, `RECEIPT`, `FOUND_STOCK`, `DAMAGE`, `LOSS`, and `COUNT_CORRECTION`. Positive deltas are required for OPENING_BALANCE/RECEIPT/FOUND_STOCK; negative deltas for DAMAGE/LOSS; COUNT_CORRECTION accepts either sign. Zero is invalid. Opening balance is a separate one-time operation and must precede all other stock movements.
+The reason enum contains `OPENING_BALANCE`, `RECEIPT`, `FOUND_STOCK`, `DAMAGE`, `LOSS`, and `COUNT_CORRECTION`. For the adjustments endpoint, only RECEIPT, FOUND_STOCK, DAMAGE, LOSS, and COUNT_CORRECTION are valid: the command explicitly rejects OPENING_BALANCE and requires the dedicated opening-balance endpoint. Positive deltas are required for RECEIPT/FOUND_STOCK; negative deltas for DAMAGE/LOSS; COUNT_CORRECTION accepts either sign. Zero is invalid. Opening balance is a separate one-time operation and must precede all other stock movements.
 
 There is no inventory adjustment-history endpoint. The UI may show current balance and the result of the just-submitted operation, but not a historical movement ledger.
 
