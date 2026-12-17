@@ -427,6 +427,34 @@ class SecurityHttpIntegrationTest {
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
+
+    @Test
+    void openApiDocumentMustRejectUnauthenticatedRequests() throws Exception {
+        mockMvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void openApiDocumentMustRejectNonAdministratorRoles() throws Exception {
+        mockMvc.perform(get("/v3/api-docs")
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_CUSTOMER")
+                        )))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void openApiDocumentMustBeAvailableToAdministrators() throws Exception {
+        mockMvc.perform(get("/v3/api-docs")
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")
+                        )))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("application/json")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                        .string(containsString("/api/orders")));
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class TestControllerConfiguration {
 

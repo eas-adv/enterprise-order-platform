@@ -1,5 +1,7 @@
 package com.easadv.enterpriseorderplatform.catalog.api;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.easadv.enterpriseorderplatform.catalog.application.*;
 import com.easadv.enterpriseorderplatform.catalog.domain.Product;
 import com.easadv.enterpriseorderplatform.catalog.domain.ProductStatus;
@@ -14,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Tag(name = "Catalog", description = "Product catalog and administrator product maintenance.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/products")
 public class ProductController {

@@ -1,5 +1,7 @@
 package com.easadv.enterpriseorderplatform.inventory.api;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.easadv.enterpriseorderplatform.inventory.application.InventoryApplicationService;
 import com.easadv.enterpriseorderplatform.inventory.application.InventoryQueryService;
 import com.easadv.enterpriseorderplatform.inventory.application.InventoryProductPage;
@@ -12,6 +14,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Tag(name = "Inventory", description = "Stock balance queries, opening balances and authorized stock adjustments.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/inventory/products")
 public class InventoryController {

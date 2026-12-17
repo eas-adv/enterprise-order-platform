@@ -1,5 +1,7 @@
 package com.easadv.enterpriseorderplatform.customers.api;
-import com.easadv.enterpriseorderplatform.customers.application.*;
+
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;import com.easadv.enterpriseorderplatform.customers.application.*;
 import com.easadv.enterpriseorderplatform.customers.domain.Customer;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -8,6 +10,8 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 import java.util.UUID;
+@Tag(name = "Customers", description = "Customer self-service profile and administrator provisioning/status operations.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController @RequestMapping("/api/customers")
 public class CustomerController {
  private final CustomerApplicationService customers;

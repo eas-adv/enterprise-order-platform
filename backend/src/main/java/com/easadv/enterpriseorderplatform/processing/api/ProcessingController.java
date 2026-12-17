@@ -1,5 +1,7 @@
 package com.easadv.enterpriseorderplatform.processing.api;
 
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import com.easadv.enterpriseorderplatform.processing.application.ProcessingApplicationService;
 import org.springframework.http.ResponseEntity;
 import jakarta.validation.Valid;
@@ -12,6 +14,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.UUID;
 
+@Tag(name = "Processing", description = "Order processing transitions and fulfillment completion evidence.")
+@SecurityRequirement(name = "bearerAuth")
 @RestController
 @RequestMapping("/api/processing/orders")
 public class ProcessingController {
