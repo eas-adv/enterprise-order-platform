@@ -403,3 +403,16 @@ This log records actual repository changes and validation evidence for the eight
 - **Compatibility basis:** springdoc 3.3.x supports Spring Boot 4.2.x; 3.3.0 is built on Spring Boot 4.2.0. API-only starter intentionally avoids Swagger UI.
 - **Acceptance boundary:** implementation is on a feature branch only. It is not merged to `main`, not yet compiled or tested locally, and no generated OpenAPI JSON/YAML artifact has yet been exported or reviewed. ST-06-02 remains Partially verified; Step 03 remains blocked.
 - **Validation policy:** next run the backend Maven verification with process-scoped Java 25. Docker should be started only if the selected tests require Testcontainers. Do not trigger GitHub Actions.
+
+
+## Stage 06 — Step 02 API contract and OpenAPI acceptance
+
+- **Date:** 2026-12-17.
+- **Status:** **Step 02 complete and accepted; ST-06-02 Verified locally.**
+- **Branch and revision:** `feat/stage-6-openapi-generation`, validated HEAD `6caaec3`.
+- **Implementation:** springdoc API-only 3.3.0; bearer JWT metadata for all five API controller groups; endpoint-level role/ownership descriptions; administrator-only JSON/YAML documentation endpoints; generated-model enrichment for response status/schema, media types, pagination/sorting/filtering, request constraints and error responses.
+- **Validation:** user-run Java 25 Maven `clean verify` completed with **183 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS; process exit code 0**. PostgreSQL and Keycloak Testcontainers integration suites passed. Focused `SecurityHttpIntegrationTest` passed 30/30. The generated `backend/target/openapi-generated.json` (approximately 37 KB) passed `python3 -m json.tool`.
+- **Security:** unauthenticated and non-administrator access to OpenAPI documentation remained denied; administrator access was covered by the focused integration suite. Existing `anyRequest().denyAll()` was preserved.
+- **Warnings:** Flyway PostgreSQL support notice, Mockito/Byte Buddy dynamic-agent warnings, SpringDoc default endpoint notice, expected negative-test SQL errors and Hikari connection warnings were non-blocking; no test failed.
+- **CI policy:** no GitHub Actions workflow was triggered.
+- **Step 03 gate:** released. The Angular workspace/toolchain work may begin under the approved six-substep plan. No Angular workspace or frontend dependency has yet been created.
