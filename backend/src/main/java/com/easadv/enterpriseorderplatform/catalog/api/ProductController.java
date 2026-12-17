@@ -1,5 +1,6 @@
 package com.easadv.enterpriseorderplatform.catalog.api;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.easadv.enterpriseorderplatform.catalog.application.*;
@@ -27,6 +28,7 @@ public class ProductController {
         this.products = products;
     }
 
+    @Operation(summary = "Create a product", description = "Administrator only. Creates and audits a catalog product.")
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasRole('ADMINISTRATOR')")
@@ -36,6 +38,7 @@ public class ProductController {
                 request.priceAmount(), actor(jwt)));
     }
 
+    @Operation(summary = "List products", description = "Any authenticated role. Defaults to ACTIVE products; INACTIVE or ALL filters require ADMINISTRATOR. Pagination is zero-based and size is 1–100.")
     @GetMapping
     public ProductPageResponse list(
             @RequestParam(defaultValue = "0") int page,
@@ -64,6 +67,7 @@ public class ProductController {
         return ProductPageResponse.from(products.list(filter, request));
     }
 
+    @Operation(summary = "Get a product", description = "Any authenticated role may read an active product. Inactive products are visible only to ADMINISTRATOR; other roles receive 404.")
     @GetMapping("/{productId}")
     public ProductResponse get(@PathVariable UUID productId, Authentication authentication) {
         Product product = products.getById(productId);
@@ -73,6 +77,7 @@ public class ProductController {
         return ProductResponse.from(product);
     }
 
+    @Operation(summary = "Update a product", description = "Administrator only. Updates catalog commercial fields and records the applicable audit event.")
     @PutMapping("/{productId}")
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public ProductResponse update(@PathVariable UUID productId,
@@ -82,6 +87,7 @@ public class ProductController {
                 request.description(), request.priceAmount(), actor(jwt)));
     }
 
+    @Operation(summary = "Change product status", description = "Administrator only. Activates or deactivates a catalog product.")
     @PatchMapping("/{productId}/status")
     @PreAuthorize("hasRole('ADMINISTRATOR')")
     public ProductResponse changeStatus(@PathVariable UUID productId,

@@ -1,5 +1,6 @@
 package com.easadv.enterpriseorderplatform.orders.api;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.easadv.enterpriseorderplatform.orders.application.*;
@@ -23,6 +24,7 @@ public class OrdersController {
     private final OrderPlacementService orders;
     public OrdersController(OrderPlacementService orders) { this.orders = orders; }
 
+    @Operation(summary = "Place an order", description = "CUSTOMER only. Requires Idempotency-Key; the customer and product prices are resolved server-side. Reuse the key only for an identical retry.")
     @PostMapping
     @PreAuthorize("hasRole('CUSTOMER')")
     public ResponseEntity<String> place(@RequestHeader("Idempotency-Key") String key,
@@ -39,6 +41,7 @@ public class OrdersController {
         return ResponseEntity.status(HttpStatus.CREATED).contentType(MediaType.APPLICATION_JSON).body(body);
     }
 
+    @Operation(summary = "Cancel an order", description = "CUSTOMER, FULFILLMENT_OPERATOR or ADMINISTRATOR. CUSTOMER may cancel only an own CONFIRMED order using CUSTOMER_REQUEST; operator and administrator reasons are role-restricted.")
     @PostMapping("/{orderId}/cancellation")
     @PreAuthorize("hasAnyRole('CUSTOMER','FULFILLMENT_OPERATOR','ADMINISTRATOR')")
     public ResponseEntity<Void> cancel(@PathVariable UUID orderId,
@@ -55,6 +58,7 @@ public class OrdersController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "List orders", description = "CUSTOMER sees own orders; FULFILLMENT_OPERATOR and ADMINISTRATOR see operational orders. INVENTORY_OPERATOR is denied. Pagination is zero-based and size is 1–100.")
     @GetMapping
     @PreAuthorize("hasAnyRole('CUSTOMER','FULFILLMENT_OPERATOR','ADMINISTRATOR')")
     public OrderPageResponse list(@AuthenticationPrincipal Jwt jwt,
@@ -69,6 +73,7 @@ public class OrdersController {
                 result.page(), result.size(), result.totalElements(), result.totalPages());
     }
 
+    @Operation(summary = "Get order details", description = "CUSTOMER may read only an own order; FULFILLMENT_OPERATOR and ADMINISTRATOR may read operational orders. Other-customer orders are hidden as 404.")
     @GetMapping("/{orderId}")
     @PreAuthorize("hasAnyRole('CUSTOMER','FULFILLMENT_OPERATOR','ADMINISTRATOR')")
     public OrderResponse get(@PathVariable UUID orderId, @AuthenticationPrincipal Jwt jwt, Authentication authentication) {

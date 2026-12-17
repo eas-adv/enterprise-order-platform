@@ -1,5 +1,6 @@
 package com.easadv.enterpriseorderplatform.inventory.api;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.easadv.enterpriseorderplatform.inventory.application.InventoryApplicationService;
@@ -27,11 +28,13 @@ public class InventoryController {
         this.queries = queries;
     }
 
+    @Operation(summary = "Get stock balance", description = "Any authenticated role. Returns the current stock snapshot; a missing balance is represented as zero.")
     @GetMapping("/{productId}")
     public StockBalanceSnapshot get(@PathVariable UUID productId) {
         return queries.getAvailability(productId);
     }
 
+    @Operation(summary = "List stock balances", description = "Any authenticated role. Returns stock snapshots for catalog products, including inactive products; product metadata is not included.")
     @GetMapping
     public InventoryProductPage list(
             @RequestParam(defaultValue = "0") int page,
@@ -41,6 +44,7 @@ public class InventoryController {
         return queries.list(page, size, sortBy, direction);
     }
 
+    @Operation(summary = "Open stock balance", description = "INVENTORY_OPERATOR or ADMINISTRATOR. Creates the one-time positive opening balance before other stock movements.")
     @PostMapping("/{productId}/opening-balance")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('INVENTORY_OPERATOR','ADMINISTRATOR')")
@@ -50,6 +54,7 @@ public class InventoryController {
         return inventory.openBalance(productId, request.quantity(), request.note());
     }
 
+    @Operation(summary = "Adjust stock", description = "INVENTORY_OPERATOR or ADMINISTRATOR. Requires an opening balance; reason code and delta sign must satisfy domain rules. OPENING_BALANCE is not accepted here.")
     @PostMapping("/{productId}/adjustments")
     @PreAuthorize("hasAnyRole('INVENTORY_OPERATOR','ADMINISTRATOR')")
     public StockBalanceSnapshot adjust(@PathVariable UUID productId,

@@ -1,5 +1,6 @@
 package com.easadv.enterpriseorderplatform.processing.api;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.easadv.enterpriseorderplatform.processing.application.ProcessingApplicationService;
@@ -25,6 +26,7 @@ public class ProcessingController {
         this.processing = processing;
     }
 
+    @Operation(summary = "Get fulfillment completion evidence", description = "CUSTOMER may read own order evidence; FULFILLMENT_OPERATOR and ADMINISTRATOR may read operational evidence. Other-customer evidence is hidden as 404.")
     @GetMapping("/{orderId}/completion")
     @PreAuthorize("hasAnyRole('CUSTOMER','FULFILLMENT_OPERATOR','ADMINISTRATOR')")
     public ResponseEntity<FulfillmentCompletionResponse> getCompletion(
@@ -40,6 +42,7 @@ public class ProcessingController {
                 completion.fulfillmentMethod(), completion.completedAt(), completion.proofReference()));
     }
 
+    @Operation(summary = "Complete fulfillment", description = "FULFILLMENT_OPERATOR or ADMINISTRATOR. Completes the full order atomically; optional proofReference is opaque and limited to 512 characters.")
     @PostMapping("/{orderId}/completion")
     @PreAuthorize("hasAnyRole('FULFILLMENT_OPERATOR','ADMINISTRATOR')")
     public ResponseEntity<Void> complete(@PathVariable UUID orderId,
@@ -50,6 +53,7 @@ public class ProcessingController {
         return ResponseEntity.noContent().build();
     }
 
+    @Operation(summary = "Start order processing", description = "FULFILLMENT_OPERATOR or ADMINISTRATOR. Transitions a CONFIRMED order to PROCESSING.")
     @PostMapping("/{orderId}/start")
     @PreAuthorize("hasAnyRole('FULFILLMENT_OPERATOR','ADMINISTRATOR')")
     public ResponseEntity<Void> start(@PathVariable UUID orderId,
