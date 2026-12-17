@@ -33,7 +33,7 @@ The trusted principal key is the exact pair (issuer, subject). Identity owns the
 
 ## MVP role and resource authorization matrix
 
-The following matrix is the backend authorization contract. Every API route first requires an authenticated bearer token; method-level authorization and resource ownership then apply. Multiple roles combine their grants, but ownership checks are never bypassed by a CUSTOMER grant.
+The following matrix is the backend authorization contract. Every API route first requires an authenticated bearer token; method-level authorization and resource ownership then apply. Multiple roles combine their grants, but ownership checks are never bypassed by a CUSTOMER grant. Reads of active catalog products and inventory balances are available to any authenticated JWT principal; the four named application roles below are examples, not an exhaustive allowlist for those two read capabilities. Write operations remain restricted to their explicitly listed roles.
 
 | Capability | CUSTOMER | INVENTORY_OPERATOR | FULFILLMENT_OPERATOR | ADMINISTRATOR |
 |---|---|---|---|---|
