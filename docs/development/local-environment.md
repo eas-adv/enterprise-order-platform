@@ -73,3 +73,59 @@ Do not use `docker compose down -v` as a routine stop command. It removes the na
 ## Verification boundary
 
 Healthy Compose status proves only that infrastructure containers report healthy. It does not prove Flyway migrations, backend connectivity, Keycloak realm/client configuration, Angular integration, or OIDC login. Those are validated in their respective roadmap stages and recorded in the acceptance matrix.
+
+
+## Java and Docker operational procedure
+
+The host machine uses Java 21 as its global default. This is intentional
+and must be preserved. Never change the system-wide Java alternative
+solely to execute this project.
+
+The project validation baseline is Java 25. Select it explicitly for
+each Maven process:
+
+```bash
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
+PATH="/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH" \
+java -version
+
+JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
+PATH="/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH" \
+./mvnw -B clean verify
+```
+
+The Java 25 environment is assigned independently to each process.
+It must not change the interactive shell's persistent environment or
+the host's global Java 21 default.
+
+Docker is intentionally disabled when not needed to conserve machine
+resources. Before executing tests that use Testcontainers, start Docker
+on demand:
+
+```bash
+sudo systemctl start docker
+docker info
+docker version
+```
+
+A successful Docker server response is required before starting the
+Maven validation. Docker may be stopped again after container-dependent
+validation is complete, provided no other project activity needs it.
+
+For long-running Maven validations, use `nohup` so closing the terminal
+does not terminate the process. Persist logs and exit codes outside
+`/tmp`, in:
+
+```text
+~/.local/state/enterprise-order-platform/validation/
+```
+
+Use a distinct log and exit-code file for each execution. Do not delete
+previous validation evidence before inspecting and recording its result.
+A validation is successful only when Maven reports `BUILD SUCCESS` and
+the persisted process exit code is zero. Inspect test reports to confirm
+that integration tests actually ran.
+
+These procedures are mandatory operational conventions for local
+validation. They do not authorize changes to application code,
+production configuration, or the machine-wide Java default.
