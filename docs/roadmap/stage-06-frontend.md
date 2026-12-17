@@ -1,11 +1,11 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Steps 01–02 complete; Step 03 (Angular 22 workspace and toolchain) in progress; the initial workspace has been generated and locally validated, while exact manifest pins, final documentation alignment and acceptance review remain pending; frontend feature implementation has not started.
+- **Status:** Steps 01–03 complete; Step 04 (application shell and frontend architecture) is the next authorized implementation step; frontend business features, browser OIDC and API workflows have not started.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub main at 28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
 - **Related decisions:** ADR 0003 (platform baseline), ADR 0007 (OIDC and authorization), ADR 0008 (REST/API contracts), ADR 0011 (host-native workspace topology), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md).
-- **Execution boundary:** This document is a plan and acceptance contract. It does not claim an Angular workspace, frontend feature, browser flow, or frontend test already exists.
+- **Execution boundary:** This document is the plan and acceptance contract. The Angular 22 workspace/toolchain baseline for Step 03 is implemented, validated locally and published on `feat/stage-6-openapi-generation`; no business feature, browser OIDC flow or API workflow is claimed yet.
 
 ## 1. Objective
 
@@ -119,7 +119,7 @@ Important API limitations:
 
 ## 2.7 Step 03 — Angular workspace and toolchain baseline
 
-**Authorization and current state:** Step 03 was released after Step 02 acceptance. The Angular workspace has now been generated under `frontend/`; this section records the approved and implemented baseline. Final acceptance remains pending until exact manifest pins, documentation alignment and the complete exit evidence are reviewed.
+**Acceptance result (2026-12-17): Step 03 complete and accepted.** The Angular workspace under `frontend/` is committed and published. Exact direct-dependency pins, the lockfile, operational README and local validation evidence have been reviewed. ST-06-03 is Verified locally. Step 04 is now released; no business feature implementation is implied by this foundation step.
 
 **Project-scoped runtime**
 - Pin Node.js **24.23.0** in the frontend project using `.nvmrc`; use NVM to install/select it. Do not change the machine-wide Node default or any Java configuration.
@@ -142,7 +142,7 @@ Important API limitations:
 4. Document NVM activation, npm installation, development server, production build, tests and dependency audit in `frontend/README.md`, in English and linked to this plan.
 5. Validate a clean `npm ci`, production build, Vitest run and `npm audit`; record actual versions and test totals.
 
-**Step 03 exit evidence:** `.nvmrc`, Angular workspace/configuration, exact direct-dependency manifest and lockfile, Vitest integration/spec, operational README, successful clean install, production build, tests and dependency audit. The initial local validation currently records `npm ci` success, production build success, 2 scaffold tests passing and zero npm audit vulnerabilities; these results do not establish business-feature coverage. Step 04 remains blocked until final documentation, exact pins and all evidence are reviewed and accepted.
+**Step 03 exit evidence and acceptance:** Commit `feec364e0682f179ed1280bc8aaa8a0c820da006` (`feat(frontend): establish Angular 22 workspace baseline`) is published on `feat/stage-6-openapi-generation`; the post-push fetch confirmed local and remote HEAD equality. The commit contains the Angular workspace, project configuration, exact direct-dependency manifest, npm lockfile, initial Vitest spec and operational README. Validated runtime: Node.js `24.23.0`, npm `11.21.3`; Angular framework `22.3.4`, CLI/Build `22.3.2`, TypeScript `6.0.3`, RxJS `7.8.2`, Vitest `5.1.2`, jsdom `31.3.0`, Prettier `3.10.3` and tslib `2.9.1`. `npm ls --depth=0`, clean `npm ci`, production `npm run build`, `npm test -- --no-watch --no-progress` (1 file, 2 tests passed), `npm audit` (0 vulnerabilities), manifest/lockfile consistency (0 divergences; lockfile v3) and `git diff --check` all returned exit code 0. Lockfile SHA-256: `270c2b63717531d752bbd8e87a1d394a64c4a85757d4a36775e2401fbf8809b7`. Four dependency install scripts remain unapproved (`@parcel/watcher`, `esbuild`, `lmdb`, `msgpackr-extract`); clean install, build and tests passed without approving them. The two tests are scaffold-only and do not establish business-feature coverage. No GitHub Actions workflow was triggered. **Exit decision:** Step 03 is complete and accepted; ST-06-03 is Verified locally. Step 04 is released.
 
 ## 3. User roles and workflow scope
 
