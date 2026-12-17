@@ -55,7 +55,12 @@ public class OpenApiConfiguration {
             // readAll registers the root DTO and every transitively referenced DTO.
             Map<String, Schema> orderSchemas = ModelConverters.getInstance()
                     .readAll(OrderCreatedView.class);
-            orderSchemas.forEach((name, schema) -> openApi.getComponents().addSchemas(name, schema));
+            orderSchemas.forEach((name, schema) -> {
+                if (schema.getProperties() != null && schema.getType() == null) {
+                    schema.setType("object");
+                }
+                openApi.getComponents().addSchemas(name, schema);
+            });
 
             Schema<?> problemSchema = new Schema<>()
                     .type("object")
