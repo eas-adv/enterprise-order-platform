@@ -524,7 +524,7 @@ class SecurityHttpIntegrationTest {
         assertEquals(true, orderHeader.path("required").asBoolean());
         assertEquals(1, orderHeader.path("schema").path("minLength").asInt());
         assertEquals(128, orderHeader.path("schema").path("maxLength").asInt());
-        assertEquals("[\\\\x20-\\\\x7E]{1,128}",
+        assertEquals("[\\x20-\\x7E]{1,128}",
                 orderHeader.path("schema").path("pattern").asText());
 
         JsonNode adjustmentSchema = root.path("components").path("schemas").path("StockAdjustmentRequest");
