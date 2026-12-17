@@ -292,14 +292,17 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 
 ### 5.6.5 — Real Keycloak-issued JWT through the live backend HTTP chain
 
-**Status:** End-to-end integration test and fixture published to main; execution remains pending the consolidated Stage 5.6 build.
+**Status:** Isolated end-to-end test passed (1/1) on JDK 25.0.5.1 with Keycloak 26.8.3 and PostgreSQL 19 Testcontainers; consolidated Stage 5.6 verification remains pending.
 
 - Added a Testcontainers-based Keycloak 26.8.3 instance using the approved realm configuration and PostgreSQL 19 for the backend.
+- The realm fixture includes the built-in `basic` client scope in `defaultClientScopes`, which activates Keycloak's standard OIDC `sub` mapper. Omitting `basic` caused the access token to lack `sub`; the test now asserts that the signed token subject equals the ephemeral user UUID. No custom subject mapper or `preferred_username` fallback is used.
+- Java's `CookieManager` does not implement the browser secure-cookie exception for loopback HTTP. A test-local `LoopbackSecureCookieManager` applies HTTPS cookie matching only for `localhost`/`127.0.0.1`; Keycloak server configuration, OIDC/PKCE and backend JWT validation remain unchanged.
 - The test generates an ephemeral CUSTOMER user and password at runtime; no static demo user or credential is committed.
 - Obtains the access token using the public client's Authorization Code + PKCE S256 flow and authorization-code exchange. The web client remains public and Direct Access Grants remain disabled.
 - Sends the real bearer token over HTTP to a randomly port-bound Spring Boot backend. The test asserts issuer, subject, API audience and ROLE_CUSTOMER conversion; it also verifies unauthenticated 401 and CUSTOMER-to-ADMINISTRATOR 403.
 - This exercises the live Nimbus decoder/JWKS signature path and actual Spring Security filter/method-authorization chain, not a mocked JWT.
-- **Evidence boundary:** implementation is published but not yet executed; successful real-token validation is not claimed until the consolidated local Maven run passes.
+- **Isolated evidence:** user-run `./mvnw -B -Dtest=KeycloakEndToEndIntegrationTest test` on JDK 25.0.5.1 passed: 1 test, 0 failures, 0 errors, 0 skipped. Keycloak 26.8.3 and PostgreSQL 19 Testcontainers started; the actual access token passed live backend HTTP security; subject/issuer/audience/ROLE_CUSTOMER assertions passed; CUSTOMER-to-ADMINISTRATOR returned 403 and unauthenticated access returned 401.
+- **Evidence boundary:** this isolated pass does not replace the single consolidated Stage 5.6 `./mvnw -B clean verify`; Stage 5.6 remains open and CI remains untriggered under the quota policy.
 
 ### 5.6.6 — Notifications isolation and cross-cutting acceptance consolidation
 
