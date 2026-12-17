@@ -14,7 +14,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -33,8 +37,15 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.MOCK)
+@AutoConfigureMockMvc
 @ActiveProfiles("test")
 @Testcontainers
 class OrdersPostgreSQLIntegrationTest {
@@ -57,6 +68,7 @@ class OrdersPostgreSQLIntegrationTest {
     }
 
     @Autowired OrderPlacementService orders;
+    @Autowired MockMvc mockMvc;
     @Autowired JdbcTemplate jdbc;
     @MockitoBean CustomerIdentityLookup identities;
     @MockitoBean CustomerOrderDirectory customers;
@@ -143,6 +155,107 @@ class OrdersPostgreSQLIntegrationTest {
                 () -> orders.get(ISSUER, "other-subject", true, orderId));
     }
 
+
+    @Test
+    void placeOrderHttpReturns201AndJsonRepresentation() throws Exception {
+        mockMvc.perform(post("/api/orders")
+                        .header("Idempotency-Key", "http-success-key")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fulfillmentMethod":"CUSTOMER_COLLECTION","lines":[
+                                {"productId":"20000000-0000-0000-0000-000000000001","quantity":1}]}
+                                """)
+                        .with(jwt().jwt(token -> token.issuer(ISSUER).subject(SUBJECT))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isCreated())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.id").isNotEmpty())
+                .andExpect(jsonPath("$.total").value("12.50"))
+                .andExpect(jsonPath("$.currency").value("BRL"));
+        assertEquals(1, count("orders.order_header"));
+        assertEquals(1, count("orders.idempotency_record"));
+    }
+
+    @Test
+    void missingIdempotencyKeyReturns400ProblemDetail() throws Exception {
+        mockMvc.perform(post("/api/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fulfillmentMethod":"CUSTOMER_COLLECTION","lines":[
+                                {"productId":"20000000-0000-0000-0000-000000000001","quantity":1}]}
+                                """)
+                        .with(jwt().jwt(token -> token.issuer(ISSUER).subject(SUBJECT))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("invalid-order-request"));
+        assertEquals(0, count("orders.order_header"));
+        assertEquals(0, count("orders.idempotency_record"));
+    }
+
+    @Test
+    void sameKeyDifferentPayloadReturns409ProblemDetailOverHttp() throws Exception {
+        String requestOne = """
+                {"fulfillmentMethod":"CUSTOMER_COLLECTION","lines":[
+                {"productId":"20000000-0000-0000-0000-000000000001","quantity":1}]}
+                """;
+        String requestTwo = """
+                {"fulfillmentMethod":"CUSTOMER_COLLECTION","lines":[
+                {"productId":"20000000-0000-0000-0000-000000000001","quantity":2}]}
+                """;
+        var customer = jwt().jwt(token -> token.issuer(ISSUER).subject(SUBJECT))
+                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"));
+
+        mockMvc.perform(post("/api/orders").header("Idempotency-Key", "http-conflict-key")
+                        .contentType(MediaType.APPLICATION_JSON).content(requestOne).with(customer))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/orders").header("Idempotency-Key", "http-conflict-key")
+                        .contentType(MediaType.APPLICATION_JSON).content(requestTwo).with(customer))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.code").value("idempotency-conflict"));
+
+        assertEquals(1, count("orders.order_header"));
+        assertEquals(1, count("orders.idempotency_record"));
+        verify(inventory, times(1)).reserveForOrder(any(UUID.class), anyList());
+    }
+
+    @Test
+    void inventoryConflictReturns409ProblemDetailOverHttp() throws Exception {
+        when(inventory.reserveForOrder(any(UUID.class), anyList()))
+                .thenThrow(new OrderInventoryConflictException());
+
+        mockMvc.perform(post("/api/orders").header("Idempotency-Key", "http-stock-conflict")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"fulfillmentMethod":"CUSTOMER_COLLECTION","lines":[
+                                {"productId":"20000000-0000-0000-0000-000000000001","quantity":1}]}
+                                """)
+                        .with(jwt().jwt(token -> token.issuer(ISSUER).subject(SUBJECT))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.code").value("inventory-conflict"));
+
+        assertEquals(0, count("orders.order_header"));
+        assertEquals(0, count("orders.idempotency_record"));
+    }
+
+    @Test
+    void customerCannotReadAnotherCustomersOrderOverHttp() throws Exception {
+        orders.place(ISSUER, SUBJECT, "http-owner-key", collection(1L));
+        UUID orderId = jdbc.queryForObject("SELECT id FROM orders.order_header", UUID.class);
+        when(identities.findCustomerId(ISSUER, "other-http-subject"))
+                .thenReturn(Optional.of(UUID.randomUUID()));
+
+        mockMvc.perform(get("/api/orders/{orderId}", orderId)
+                        .with(jwt().jwt(token -> token.issuer(ISSUER).subject("other-http-subject"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.code").value("order-not-found"));
+    }
+
     @Test
     void simultaneousSameKeyRequestsCreateOnlyOneOrderAndReservation() throws Exception {
         CountDownLatch firstReservationEntered = new CountDownLatch(1);
@@ -170,6 +283,7 @@ class OrdersPostgreSQLIntegrationTest {
                 return orders.place(ISSUER, SUBJECT, "pg-concurrent-key", collection(1L));
             });
             assertTrue(secondRequestStarted.await(10, TimeUnit.SECONDS));
+            awaitConcurrentIdempotencyInsertLock();
             releaseFirstReservation.countDown();
 
             String firstBody = first.get(20, TimeUnit.SECONDS);
@@ -182,6 +296,24 @@ class OrdersPostgreSQLIntegrationTest {
             releaseFirstReservation.countDown();
             executor.shutdownNow();
         }
+    }
+
+
+    private void awaitConcurrentIdempotencyInsertLock() throws InterruptedException {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            Integer waiting = jdbc.queryForObject("""
+                    SELECT COUNT(*)
+                    FROM pg_stat_activity
+                    WHERE datname = current_database()
+                      AND pid <> pg_backend_pid()
+                      AND wait_event_type = 'Lock'
+                      AND query ILIKE 'insert into orders.idempotency_record%'
+                    """, Integer.class);
+            if (waiting != null && waiting > 0) return;
+            Thread.sleep(25);
+        }
+        fail("Second request never waited on the PostgreSQL idempotency unique-key insert");
     }
 
     private PlaceOrderCommand collection(long quantity) {
