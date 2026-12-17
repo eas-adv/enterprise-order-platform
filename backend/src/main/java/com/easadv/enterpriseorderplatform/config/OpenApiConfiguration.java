@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Configuration;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Configuration
 public class OpenApiConfiguration {
@@ -55,12 +56,19 @@ public class OpenApiConfiguration {
             // readAll registers the root DTO and every transitively referenced DTO.
             Map<String, Schema> orderSchemas = ModelConverters.getInstance()
                     .readAll(OrderCreatedView.class);
-            orderSchemas.forEach((name, schema) -> {
-                if (schema.getProperties() != null && schema.getType() == null) {
-                    schema.setType("object");
+            orderSchemas.forEach(openApi.getComponents()::addSchemas);
+
+            // swagger-core may omit the explicit type on record schemas when the resolved
+            // model has no inline properties (for example, when it is represented by a ref).
+            // These three response DTOs are object contracts; declare that explicitly without
+            // replacing their generated properties or nested references.
+            for (String schemaName : Set.of("OrderCreatedView", "OrderAddressView", "OrderLineView")) {
+                Schema<?> schema = openApi.getComponents().getSchemas().get(schemaName);
+                if (schema == null) {
+                    throw new IllegalStateException("Missing generated OpenAPI schema: " + schemaName);
                 }
-                openApi.getComponents().addSchemas(name, schema);
-            });
+                schema.setType("object");
+            }
 
             Schema<?> problemSchema = new Schema<>()
                     .type("object")
