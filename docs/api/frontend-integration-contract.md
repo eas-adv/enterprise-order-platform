@@ -1,7 +1,7 @@
 # Frontend API Integration Contract Inventory
 
 - **Review date:** 2026-12-17.
-- **Source revision:** `0fef07eef31d75e7a34c6a9bc372fa752b099031` (feature branch `feat/stage-6-openapi-generation`).
+- **Source revision:** `a14803d1e576131b04ffc949889af1983177ef42` (feature branch `feat/stage-6-openapi-generation`).
 - **Purpose:** source-backed contract inventory for the Stage 06 Angular client. This document records observed controller, DTO, application-service, security and configuration behavior. It is not a substitute for generated OpenAPI.
 - **Status:** source-backed endpoint and DTO inventory reviewed; OpenAPI generation and contract enrichment are implemented on the feature branch. Final generated-artifact validation and publication remain pending.
 
