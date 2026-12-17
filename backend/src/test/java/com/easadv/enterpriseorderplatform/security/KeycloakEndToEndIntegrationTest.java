@@ -93,6 +93,15 @@ class KeycloakEndToEndIntegrationTest {
     void realKeycloakAuthorizationCodePkceTokenMustAuthenticateAgainstLiveBackendHttp() throws Exception {
         String accessToken = obtainAuthorizationCodePkceToken();
 
+        com.nimbusds.jwt.SignedJWT decodedToken =
+                com.nimbusds.jwt.SignedJWT.parse(accessToken);
+        com.nimbusds.jwt.JWTClaimsSet decodedClaims = decodedToken.getJWTClaimsSet();
+        assertEquals(
+                TEST_USER_ID,
+                decodedClaims.getSubject(),
+                "Keycloak access token must contain the OIDC subject of the ephemeral user"
+        );
+
         HttpClient backend = HttpClient.newHttpClient();
         HttpResponse<String> accepted = backend.send(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
