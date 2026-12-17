@@ -6,6 +6,7 @@ import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
 import io.swagger.v3.oas.models.PathItem;
+import io.swagger.v3.oas.models.parameters.Parameter;
 import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
@@ -17,6 +18,8 @@ import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import java.math.BigDecimal;
+import java.util.List;
 import java.util.Map;
 
 @Configuration
@@ -46,7 +49,7 @@ public class OpenApiConfiguration {
     OpenApiCustomizer frontendContractCustomizer() {
         return openApi -> {
             // A fixed server URL is deliberately omitted: the API port and host are environment-configurable.
-            openApi.setServers(null);
+            openApi.setServers(List.of());
 
             Map<String, Schema> orderSchemas = ModelConverters.getInstance()
                     .read(OrderCreatedView.class);
@@ -62,12 +65,14 @@ public class OpenApiConfiguration {
                     .addProperties("instance", new Schema<>().type("string").format("uri-reference"))
                     .addProperties("code", new Schema<>().type("string"));
             openApi.getComponents().addSchemas("ProblemDetail", problemSchema);
+            enrichRequestSchemas(openApi);
 
             for (Map.Entry<String, PathItem> pathEntry : openApi.getPaths().entrySet()) {
                 String path = pathEntry.getKey();
                 PathItem pathItem = pathEntry.getValue();
                 for (Operation operation : pathItem.readOperations()) {
                     normalizeJsonResponses(operation);
+                    applyParameterConstraints(path, operation);
                     operation.getResponses().addApiResponse("default", new ApiResponse()
                             .description("Error response. Controller validation and business errors use RFC 9457 Problem Details; authentication-filter responses may omit some fields.")
                             .content(new Content().addMediaType("application/problem+json",
@@ -102,6 +107,75 @@ public class OpenApiConfiguration {
                 }
             }
         };
+    }
+
+    private void enrichRequestSchemas(OpenAPI openApi) {
+        Schema<?> adjustment = openApi.getComponents().getSchemas().get("StockAdjustmentRequest");
+        if (adjustment != null) {
+            adjustment.setRequired(List.of("delta", "reasonCode"));
+            if (adjustment.getProperties() != null && adjustment.getProperties().get("delta") instanceof Schema<?> delta) {
+                delta.setDescription("Non-zero stock delta. Positive for RECEIPT and FOUND_STOCK; negative for DAMAGE and LOSS; either sign for COUNT_CORRECTION.");
+            }
+        }
+
+        Schema<?> opening = openApi.getComponents().getSchemas().get("OpeningBalanceRequest");
+        if (opening != null && opening.getProperties() != null
+                && opening.getProperties().get("note") instanceof Schema<?> note) {
+            note.setMaxLength(500);
+        }
+
+        Schema<?> placeOrder = openApi.getComponents().getSchemas().get("PlaceOrderRequest");
+        if (placeOrder != null && placeOrder.getProperties() != null
+                && placeOrder.getProperties().get("deliveryAddress") instanceof Schema<?> address) {
+            address.setDescription("Required and complete only when fulfillmentMethod is DIRECT_DELIVERY. Not used for CUSTOMER_COLLECTION. State and country must be two-character codes.");
+        }
+    }
+
+    private void applyParameterConstraints(String path, Operation operation) {
+        if (operation.getParameters() == null) return;
+        for (Parameter parameter : operation.getParameters()) {
+            if (!"query".equals(parameter.getIn()) || parameter.getSchema() == null) {
+                if ("Idempotency-Key".equals(parameter.getName()) && parameter.getSchema() != null) {
+                    parameter.setRequired(true);
+                    parameter.setDescription("Required for every logical order submission. Reuse only for an identical retry; create a new key for a new or changed order.");
+                    parameter.getSchema().setMinLength(1);
+                    parameter.getSchema().setMaxLength(128);
+                    parameter.getSchema().setPattern("[\\x20-\\x7E]{1,128}");
+                }
+                continue;
+            }
+
+            Schema<?> schema = parameter.getSchema();
+            switch (parameter.getName()) {
+                case "page" -> {
+                    schema.setMinimum(BigDecimal.ZERO);
+                    parameter.setDescription("Zero-based page index.");
+                }
+                case "size" -> {
+                    schema.setMinimum(BigDecimal.ONE);
+                    schema.setMaximum(BigDecimal.valueOf(100));
+                    parameter.setDescription("Page size; minimum 1, maximum 100.");
+                }
+                case "sortBy" -> {
+                    schema.setEnum(List.of("id", "sku", "description", "price", "status", "createdAt", "updatedAt"));
+                    parameter.setDescription("Allowed product sort field.");
+                }
+                case "sort" -> {
+                    schema.setEnum(List.of("createdAt", "total", "status"));
+                    parameter.setDescription("Allowed order sort field.");
+                }
+                case "direction" -> {
+                    schema.setEnum(path.equals("/api/orders")
+                            ? List.of("asc", "desc") : List.of("ASC", "DESC"));
+                    parameter.setDescription("Sort direction.");
+                }
+                case "status" -> {
+                    schema.setEnum(List.of("ACTIVE", "INACTIVE", "ALL"));
+                    parameter.setDescription("Product status filter. INACTIVE and ALL require ADMINISTRATOR.");
+                }
+                default -> { }
+            }
+        }
     }
 
     private void normalizeJsonResponses(Operation operation) {
