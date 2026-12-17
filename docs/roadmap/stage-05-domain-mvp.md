@@ -1,6 +1,6 @@
 # Stage 05 — MVP Domain and Business Capabilities
 
-- **Status:** Stage 5.0 design closure and implementation increments 5.1–5.5 are complete and locally verified. The consolidated Stage 5.5 verification passed with 155 tests. All six Stage 5.6 increments (5.6.1–5.6.6) are implemented and documented on `main`; the consolidated JDK 25/PostgreSQL 19 local verification passed on 2026-12-16 with **174 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS** and the executable JAR packaged. Final synchronization confirmation is the remaining administrative closure gate for Stage 5.6; Stage 5.7 remains gated until then. GitHub Actions remains manual-dispatch-only and no run was triggered under the approved quota policy.
+- **Status:** Stage 5.0 design closure and implementation increments 5.1–5.5 are complete and locally verified. The consolidated Stage 5.5 verification passed with 155 tests. All six Stage 5.6 increments (5.6.1–5.6.6) are implemented and documented on `main`; the consolidated JDK 25/PostgreSQL 19 local verification passed on 2026-12-16 with **174 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS** and the executable JAR packaged. Local synchronization was confirmed on 2026-12-17 at `79a61ea`, with a clean working tree and clean `git diff --check`. The formal Stage 5.6 closure record is pending publication; Stage 5.7 remains gated until then. GitHub Actions remains manual-dispatch-only and no run was triggered under the approved quota policy.
 - **Repository:** eas-adv/enterprise-order-platform
 - **Branch:** main
 - **Planning baseline:** `21c22c08305511b064f944ff267437fb3286d89e`
@@ -63,7 +63,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 8. Define notification scope and failure isolation without introducing external delivery infrastructure.
 9. Map each requirement to module owner, API/use case, migration, tests and acceptance evidence.
 
-**Audit integration direction (approved):** Audit owns its append-only records and publishes a narrow application recording contract. Business modules that must record a success fact call that contract from their application layer inside the existing transaction. Audit does not depend on business-module internals; producers depend only on the published Audit contract. The dependency matrix and application contracts are now updated. Complete executable ArchUnit dependency-matrix enforcement was implemented in Stage 5.6.1; consolidated local verification is pending after Stage 5.6.6. Do not write audit tables directly from other modules.
+**Audit integration direction (approved):** Audit owns its append-only records and publishes a narrow application recording contract. Business modules that must record a success fact call that contract from their application layer inside the existing transaction. Audit does not depend on business-module internals; producers depend only on the published Audit contract. The dependency matrix and application contracts are now updated. Complete executable ArchUnit dependency-matrix enforcement was implemented in Stage 5.6.1 and passed the consolidated local Stage 5.6 verification, including 14/14 ModuleBoundaryTest checks. Do not write audit tables directly from other modules.
 
 **Identity mapping (approved):** external identity is keyed by issuer + subject and resolves to an internal actor/customer association. Customers remains owner of the commercial profile; Identity owns the external-subject mapping and actor resolution. A customer request must fail closed when no valid mapping exists. Resource ownership is always checked in the backend.
 
@@ -238,6 +238,8 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 
 **Stage 5.3 authorization:** The user approved the consolidated Inventory design package on 2026-12-16. The binding design and decisions are recorded in [Stage 5.3 Inventory specification](stage-05-3-inventory-design.md). Implementation is authorized but has not started.
 
+> **Historical evidence note:** The increment-level status and evidence boundaries below record what had been implemented and verified when each increment was documented. Statements that consolidated verification was pending are historical snapshots, superseded for current acceptance purposes by the consolidated Stage 5.6 verification record (174 tests passed, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS) and the formal synchronization reconciliation in `execution-log.md`.
+
 ### 5.6.1 — Complete executable module dependency matrix
 
 **Status:** Implemented on `main`; final compile/test verification is deferred to the consolidated Stage 5.6 build after all six increments.
@@ -306,7 +308,7 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 
 ### 5.6.6 — Notifications isolation and cross-cutting acceptance consolidation
 
-**Status:** All six Stage 5.6 source increments and their documentation are published to main. Consolidated JDK 25/PostgreSQL 19 verification passed: 174 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS. Final documentation synchronization confirmation remains; Stage 5.7 cannot begin until Stage 5.6 is formally closed.
+**Status:** All six Stage 5.6 source increments and their documentation are published to main. Consolidated JDK 25/PostgreSQL 19 verification passed: 174 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS. Local documentation/source synchronization was confirmed on 2026-12-17 at `79a61ea`. Publication of the formal closure record remains outstanding; Stage 5.7 cannot begin until Stage 5.6 is formally closed.
 
 - Added an explicit ArchUnit rule prohibiting Identity, Customers, Catalog, Inventory, Orders, Processing and Audit from depending on Notifications.
 - Added a component-scanning test asserting that the Notifications package contributes no runtime Spring components.
@@ -319,4 +321,4 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 
 ### Stage 5.6 consolidated verification evidence (2026-12-16)
 
-The single user-run JDK 25.0.5.1 `./mvnw -B clean verify` completed from `backend/` with **BUILD SUCCESS**: 174 tests, 0 failures, 0 errors and 0 skipped; total time 2m17s. PostgreSQL 19 Testcontainers and the real Keycloak 26.8.3 Authorization Code + PKCE flow passed, including the live backend HTTP security chain. `ModuleBoundaryTest` passed 14/14, `NotificationsIsolationTest` passed 1/1, and the executable Spring Boot JAR was packaged. The only source correction after the initial run removed an unused Mockito stub from the cancellation-reason authorization test; no production behavior or business rule changed. Flyway's PostgreSQL 19 verification warning and Hikari connection-validation warnings were non-fatal. No CI run was triggered. Formal Stage 5.6 closure awaits confirmation that the final documentation/source updates are synchronized locally.
+The single user-run JDK 25.0.5.1 `./mvnw -B clean verify` completed from `backend/` with **BUILD SUCCESS**: 174 tests, 0 failures, 0 errors and 0 skipped; total time 2m17s. PostgreSQL 19 Testcontainers and the real Keycloak 26.8.3 Authorization Code + PKCE flow passed, including the live backend HTTP security chain. `ModuleBoundaryTest` passed 14/14, `NotificationsIsolationTest` passed 1/1, and the executable Spring Boot JAR was packaged. The only source correction after the initial run removed an unused Mockito stub from the cancellation-reason authorization test; no production behavior or business rule changed. Flyway's PostgreSQL 19 verification warning and Hikari connection-validation warnings were non-fatal. No CI run was triggered. The consolidated technical verification passed, and local synchronization was confirmed on 2026-12-17 at `79a61ea`. Formal closure documentation is being reconciled and must be published before Stage 5.7 begins.
