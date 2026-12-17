@@ -14,12 +14,12 @@ Docker is started on demand and does not need to start automatically at system b
 - Environment sample: root `.env.example` contains placeholders only; copy it to ignored local `.env` and replace every placeholder before starting services.
 - Git ignore: root `.gitignore` excludes populated environment files. Never commit credentials.
 - Database initialization creates separate `enterprise_order_platform` and `keycloak` databases with separate login roles.
-- Flyway migrations V1–V8 are implemented; PostgreSQL 19 Testcontainers integration verifies the migration chain and backend persistence behavior. Stage 5.7 still requires a fresh consolidated acceptance run.
+- Flyway migrations V1–V8 are implemented; the consolidated Stage 5.7 JDK 25.0.5.1 clean verification passed on 2026-12-17 with 179 tests, 0 failures, 0 errors and 0 skipped against PostgreSQL 19 Testcontainers.
 
 ## Approved baseline
 
 - JDK 25, configured project-locally.
-- Maven Wrapper implementation 3.3.4; committed distribution URL currently selects Maven 3.10.3. ADR 0003 documents Maven 3.9.x; this mismatch remains open in the decision register.
+- Maven Wrapper implementation 3.3.4; `backend/.mvn/wrapper/maven-wrapper.properties` selects Maven distribution 3.10.3, aligned with ADR 0003.
 - Node.js 24.x and npm; exact versions will be pinned when the frontend workspace is initialized.
 - Angular 22 and strict TypeScript.
 - PostgreSQL image `postgres:19.0-alpine3.25`.
@@ -85,12 +85,15 @@ The project validation baseline is Java 25. Select it explicitly for
 each Maven process:
 
 ```bash
-JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
-PATH="/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH" \
+java_home="/usr/lib/jvm/java-25-openjdk-amd64"
+cd backend
+
+JAVA_HOME="$java_home" \
+PATH="$java_home/bin:$PATH" \
 java -version
 
-JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 \
-PATH="/usr/lib/jvm/java-25-openjdk-amd64/bin:$PATH" \
+JAVA_HOME="$java_home" \
+PATH="$java_home/bin:$PATH" \
 ./mvnw -B clean verify
 ```
 
