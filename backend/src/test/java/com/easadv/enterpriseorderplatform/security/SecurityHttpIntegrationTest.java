@@ -1,5 +1,7 @@
 package com.easadv.enterpriseorderplatform.security;
 
+import io.swagger.v3.oas.annotations.Hidden;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -532,6 +534,7 @@ class SecurityHttpIntegrationTest {
         }
     }
 
+    @Hidden
     @RestController
     static class TestSecurityController {
 
