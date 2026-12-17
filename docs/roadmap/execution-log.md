@@ -319,3 +319,13 @@ This log records actual repository changes and validation evidence for the eight
 - **Documentation scope:** current status statements in the acceptance matrix, decision register, implementation plan and Stage 05 plan are reconciled with the passed technical evidence and publication. Earlier execution entries are intentionally preserved as historical snapshots and are not retroactively rewritten.
 - **CI policy:** no GitHub Actions workflow was triggered. The workflow remains manual-dispatch-only and the approved Actions quota policy is preserved.
 - **Stage 5.7 gate:** the sole formal-publication prerequisite is satisfied. Stage 5.7 is now unblocked and ready for its separately scoped acceptance audit; no Stage 5.7 acceptance result is claimed by this closure record.
+
+
+## Stage 05.7 — GitHub source audit and documentation alignment
+
+- **Date:** 2026-12-17.
+- **Source baseline:** `main` at `7db369ea73409319f4c8779f21951726bbd0dd2d`.
+- **Status:** GitHub source review identified documentation drift in the local environment status, authenticated-read policy wording, Maven distribution baseline, and current Stage 5.6/5.7 synchronization references. The audit also identified an empty, unreferenced `InventoryAdjustmentController` placeholder; it is removed in the same source-alignment publication.
+- **Changes:** align local-environment documentation with the implemented eight-module backend and Flyway V1–V8; state that active catalog and inventory-balance reads are available to any authenticated JWT principal while retaining role-restricted writes; align ADR 0003 and the decision register with Maven Wrapper distribution 3.10.3, supported by the successful 174-test JDK 25 verification; refresh acceptance-matrix and roadmap status without rewriting historical execution checkpoints.
+- **Acceptance boundary:** this is a static GitHub source/documentation audit. It does not constitute the Stage 5.7 JDK 25 build, fresh Flyway/Testcontainers run, deterministic concurrency execution, or local synchronization confirmation. Stage 5.7 remains open.
+- **CI policy:** no GitHub Actions workflow was run or dispatched. The approved quota policy remains unchanged.
