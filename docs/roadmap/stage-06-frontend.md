@@ -117,6 +117,32 @@ Important API limitations:
 
 **Known non-blocking warnings:** Flyway's PostgreSQL support-version notice, Mockito/Byte Buddy dynamic-agent warnings, SpringDoc default-endpoint notice, expected SQL errors from negative tests and Hikari connection warnings did not cause test failures. They remain visible for later review; no warning was suppressed as part of this step.
 
+## 2.7 Step 03 — Angular workspace and toolchain baseline
+
+**Authorization:** Step 03 is released after Step 02 acceptance. The workspace remains uncreated; this section fixes the implementation approach and evidence required before any frontend feature work.
+
+**Project-scoped runtime**
+- Pin Node.js **24.23.0** in the frontend project using `.nvmrc`; use NVM to install/select it. Do not change the machine-wide Node default or any Java configuration.
+- Run Angular and npm commands from `frontend/`. Keep the frontend host-native on Ubuntu, outside Docker.
+- Use npm as the sole package manager and commit `frontend/package-lock.json`. Reproducible dependency installation uses `npm ci`.
+- Keep Angular CLI local to the workspace; do not depend on the globally installed CLI for builds or acceptance.
+
+**Framework and testing**
+- Angular framework and CLI: **22.1.6** baseline, with aligned Angular package versions.
+- TypeScript: **6.0.x**, strict mode. Use the exact compatible patch selected by the Angular CLI dependency set and preserve it in `package-lock.json`; do not guess a patch in documentation.
+- RxJS: Angular-supported **7.x**, exact package version recorded by the generated manifest/lockfile.
+- Test runner: **Vitest with jsdom**, using Angular CLI 22's supported default integration. Do not add Karma unless a concrete compatibility requirement emerges.
+- Use Angular standalone components and feature-oriented organization. Keep initial state Angular-native; do not add NgRx, a UI component framework, or OIDC/authentication libraries in this step.
+
+**Workspace creation and validation**
+1. Add `.nvmrc` with `24.23.0` and configure the frontend package manifest's supported Node engine.
+2. Generate the Angular 22 standalone workspace under `frontend/`, with routing, strict TypeScript and Vitest.
+3. Pin exact dependencies and commit the npm lockfile. Ensure no root-level competing package manifest or lockfile is introduced.
+4. Document NVM activation, npm installation, development server, production build and test commands in `frontend/README.md`.
+5. Validate a clean `npm ci`, production build and Vitest run; record actual versions and test totals.
+
+**Step 03 exit evidence:** `.nvmrc`, Angular workspace/configuration, exact package manifest and lockfile, Vitest configuration/spec, operational README, successful clean install, production build and tests. Step 04 remains blocked until these are reviewed and accepted.
+
 ## 3. User roles and workflow scope
 
 ### CUSTOMER
