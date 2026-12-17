@@ -308,3 +308,14 @@ This log records actual repository changes and validation evidence for the eight
 - **CI policy:** No GitHub Actions workflow was triggered. The manual-dispatch-only workflow and approved Actions quota policy remain unchanged.
 - **Documentation reconciliation:** Current status references in the acceptance matrix, implementation plan, decision register and Stage 05 plan are aligned with the verified result and synchronization evidence. Earlier execution entries are intentionally preserved as historical records of the state observed at those dates.
 - **Closure boundary:** Technical verification and local synchronization gates are satisfied. Formal documentary closure remains pending publication of this reconciliation update to `origin/main`. Stage 5.7 must not begin before that publication is confirmed.
+
+
+## Stage 05.6 — Formal documentary closure published
+
+- **Date:** 2026-12-17.
+- **Status:** Stage 5.6 is formally closed. The documentary reconciliation required by the prior closure gate has now been published to `main`; the six increments 5.6.1–5.6.6 remain technically verified and unchanged.
+- **Technical evidence:** the user-run JDK 25.0.5.1 `./mvnw -B clean verify` completed with **BUILD SUCCESS: 174 tests, 0 failures, 0 errors, 0 skipped**. PostgreSQL 19/Testcontainers, Keycloak 26.8.3 Authorization Code + PKCE through the live backend HTTP security chain, audit append-only/rollback, role and ownership checks, 14 ArchUnit boundary tests and Notifications isolation passed.
+- **Synchronization evidence:** the user confirmed `HEAD` and `origin/main` at `79a61ea`, clean working tree and clean `git diff --check` before the subsequent documentation-only commit `7cecd554`. That commit is the current published `main` parent of this reconciliation. The local checkout must fast-forward to the resulting published `main` before any further local validation; this does not invalidate the already recorded clean synchronization checkpoint.
+- **Documentation scope:** current status statements in the acceptance matrix, decision register, implementation plan and Stage 05 plan are reconciled with the passed technical evidence and publication. Earlier execution entries are intentionally preserved as historical snapshots and are not retroactively rewritten.
+- **CI policy:** no GitHub Actions workflow was triggered. The workflow remains manual-dispatch-only and the approved Actions quota policy is preserved.
+- **Stage 5.7 gate:** the sole formal-publication prerequisite is satisfied. Stage 5.7 is now unblocked and ready for its separately scoped acceptance audit; no Stage 5.7 acceptance result is claimed by this closure record.
