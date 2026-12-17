@@ -416,3 +416,15 @@ This log records actual repository changes and validation evidence for the eight
 - **Warnings:** Flyway PostgreSQL support notice, Mockito/Byte Buddy dynamic-agent warnings, SpringDoc default endpoint notice, expected negative-test SQL errors and Hikari connection warnings were non-blocking; no test failed.
 - **CI policy:** no GitHub Actions workflow was triggered.
 - **Step 03 gate:** released. The Angular workspace/toolchain work may begin under the approved six-substep plan. No Angular workspace or frontend dependency has yet been created.
+
+
+## Stage 06 — Step 03 toolchain baseline and authorization
+
+- **Date:** 2026-12-17.
+- **Status:** **Authorized; workspace generation not yet started.**
+- **Step 02 gate:** accepted; ST-06-02 Verified locally, with the evidence recorded above.
+- **Local environment audit:** branch `feat/stage-6-openapi-generation`; HEAD `6caaec3`; clean worktree; Node.js `24.19.0` selected through NVM; npm `12.0.2`; npm registry `https://registry.npmjs.org/`; NVM and Corepack available; global Angular CLI `22.1.6`; 583 GB free disk space. No frontend package manifest, lockfile or Angular workspace exists.
+- **Approved implementation baseline:** project-scoped Node.js `24.23.0` via `.nvmrc`; Angular/CLI `22.1.6`; TypeScript `6.0.x`; Angular-supported RxJS `7.x`; npm with committed `package-lock.json`; Vitest + jsdom; standalone Angular and feature-oriented organization; no NgRx, UI framework, OIDC client or Dockerized frontend in this step.
+- **Isolation:** no global Node/Java setting will be changed. Angular CLI will be a local project dependency; exact transitive and patch versions will be captured in the lockfile.
+- **Next execution:** synchronize the documentation commits to the Ubuntu checkout; install/select the project-scoped Node version; then create and validate the Angular workspace on this feature branch.
+- **CI policy:** no GitHub Actions run will be triggered.
