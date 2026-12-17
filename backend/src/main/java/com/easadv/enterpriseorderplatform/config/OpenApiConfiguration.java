@@ -73,10 +73,23 @@ public class OpenApiConfiguration {
                 for (Operation operation : pathItem.readOperations()) {
                     normalizeJsonResponses(operation);
                     applyParameterConstraints(path, operation);
+                    Content problemContent = new Content().addMediaType("application/problem+json",
+                            new MediaType().schema(new Schema<>().$ref("#/components/schemas/ProblemDetail")));
+                    operation.getResponses().addApiResponse("400", new ApiResponse()
+                            .description("Malformed, invalid or unsupported request where applicable.")
+                            .content(problemContent));
+                    operation.getResponses().addApiResponse("401", new ApiResponse()
+                            .description("Missing or invalid bearer token. The security filter chain does not guarantee a Problem Details body."));
+                    operation.getResponses().addApiResponse("403", new ApiResponse()
+                            .description("Authenticated principal is not authorized. The security filter chain does not guarantee a Problem Details body."));
+                    operation.getResponses().addApiResponse("404", new ApiResponse()
+                            .description("Requested resource is absent or intentionally hidden by ownership policy, where applicable.")
+                            .content(problemContent));
+                    operation.getResponses().addApiResponse("409", new ApiResponse()
+                            .description("Business, lifecycle, inventory or idempotency conflict, where applicable.")
+                            .content(problemContent));
                     operation.getResponses().addApiResponse("default", new ApiResponse()
-                            .description("Error response. Controller validation and business errors use RFC 9457 Problem Details; authentication-filter responses may omit some fields.")
-                            .content(new Content().addMediaType("application/problem+json",
-                                    new MediaType().schema(new Schema<>().$ref("#/components/schemas/ProblemDetail")))));
+                            .description("Other error response not otherwise described."));
                 }
 
                 if ("/api/orders".equals(path) && pathItem.getPost() != null) {
