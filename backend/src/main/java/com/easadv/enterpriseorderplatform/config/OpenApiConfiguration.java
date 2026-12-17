@@ -67,11 +67,11 @@ public class OpenApiConfiguration {
                 if (schema == null) {
                     throw new IllegalStateException("Missing generated OpenAPI schema: " + schemaName);
                 }
-                schema.setType("object");
+                schema.setTypes(Set.of("object"));
             }
 
             Schema<?> problemSchema = new Schema<>()
-                    .type("object")
+                    .types(Set.of("object"))
                     .description("RFC 9457 Problem Details. The code extension is present on controller-advice responses; fields may be absent on authentication-filter responses.")
                     .addProperties("type", new StringSchema().format("uri-reference"))
                     .addProperties("title", new StringSchema())
