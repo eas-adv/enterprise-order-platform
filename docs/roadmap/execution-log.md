@@ -363,3 +363,16 @@ This log records actual repository changes and validation evidence for the eight
 - **Audit findings carried into execution:** frontend directory is a placeholder without an Angular workspace; the backend APIs exist for Customers, Catalog, Inventory, Orders and Processing; CustomerController has no customer list/detail endpoint; InventoryController has no adjustment-history endpoint; ProcessingController accepts only an optional proof reference, not a file upload; the committed realm export omits the `basic` client scope described by the security execution evidence and must be reconciled before browser OIDC acceptance.
 - **Scope boundary:** no Angular source, runtime configuration, dependency, backend API or test code was changed by this planning publication. No Maven, Docker or GitHub Actions execution was performed.
 - **Next action:** begin Stage 06 Step 01 only after the planning package is reviewed; complete Step 02 contract inventory before initializing Angular implementation.
+
+
+## Stage 06 — Step 01 scope, entry gates and acceptance baseline
+
+- **Date:** 2026-12-17.
+- **Source publication reviewed:** GitHub `main` at `a5411690641926d730132c43db2d189c6ec6a871`; Stage 06 planning source baseline remains the earlier implementation snapshot `28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a`. The current publication adds planning/status documentation and does not alter the backend implementation baseline.
+- **Status:** **Step 01 complete.** Reviewed the business requirements, functional requirements, non-functional requirements, business rules, glossary, API contracts, security architecture, technology baseline, ADRs 0003/0007/0008/0010/0011, acceptance matrix, decision register and Stage 06 plan.
+- **Traceability:** added explicit mapping of requirement groups FR-CUS, FR-CAT, FR-INV, FR-ORD, FR-RES, FR-FUL, FR-SEC, FR-API and NFR-REL/SEC/MNT/REP/OBS/PER/ACC to the dependent Stage 06 steps and ST-06 acceptance IDs. Backend invariants remain backend-owned; the UI is not a trusted duplicate of business/security rules.
+- **Entry gates:** Stage 05 closure is recorded; approved technology/runtime/identity/API/testing decisions are present; role workflows and API limitations are explicit; all 13 ST-06 IDs remain distinct. The customer directory, inventory adjustment history and fulfillment file upload are not supported by current APIs and remain excluded. No unsupported feature is introduced.
+- **Known downstream gate:** the committed Keycloak realm export's `defaultClientScopes` omission of `basic` remains a documented Step 05 OIDC acceptance gate. Exact Angular package pins, OIDC library and test runner remain deferred to their dependent steps. Neither issue is hidden or incorrectly treated as a Step 01 blocker.
+- **Acceptance status:** ST-06-01 is **Verified** as a planning/contract review only. ST-06-02 through ST-06-13 remain **Not started**. No frontend implementation or runtime evidence is claimed.
+- **Scope boundary:** documentation-only changes. No Angular workspace, backend/API source, dependencies, tests, runtime configuration, Maven, Docker or GitHub Actions were changed or executed. The approved Actions quota policy remains intact.
+- **Next action:** Step 02 — API contract inventory and OpenAPI review, before initializing the Angular workspace.

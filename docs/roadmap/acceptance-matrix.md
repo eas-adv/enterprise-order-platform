@@ -104,7 +104,7 @@ Planning baseline: [Stage 06 — Angular Frontend](stage-06-frontend.md), 13 ord
 
 | ID | Source of truth | Acceptance criterion | Required evidence | Status |
 |---|---|---|---|---|
-| ST-06-01 | Stage 06 plan; requirements; ADRs 0003/0007/0008/0011 | Scope, customer/staff workflows, role matrix, exclusions and entry gates are explicit | Reviewed plan and reconciled acceptance IDs | Not started |
+| ST-06-01 | Stage 06 plan; business, functional and non-functional requirements; business rules; ADRs 0003/0007/0008/0010/0011; Security Architecture | Scope, customer/staff workflows, role matrix, exclusions, requirement traceability and entry gates are explicit | Step 01 traceability review and entry-gate decision recorded in Stage 06 plan and execution log | **Verified — planning/contract review only (2026-12-17); no implementation claimed** |
 | ST-06-02 | ADR 0008; API Contracts; backend controllers/DTOs | Frontend endpoint, request/response, error, pagination, authorization, OpenAPI and CORS contracts are reviewed | OpenAPI artifact/review and endpoint-contract map | Not started |
 | ST-06-03 | ADR 0003; Stage 06 plan | Reproducible Angular 22 workspace with exact dependencies and lockfile | package manifest, lockfile, clean install and build | Not started |
 | ST-06-04 | ADR 0003/0011; Stage 06 plan | Standalone/feature-oriented application shell with responsive, accessible navigation | Source review and component checks | Not started |

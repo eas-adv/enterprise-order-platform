@@ -1,6 +1,6 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Planning baseline approved for execution; implementation not started.
+- **Status:** Step 01 (scope, entry gates and acceptance baseline) complete; Step 02 pending; frontend implementation not started.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub main at 28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
@@ -64,6 +64,36 @@ Important API limitations:
 - Order creation requires Idempotency-Key. Generate a key for a new logical submission, preserve that same key when retrying the identical request after an uncertain network outcome, and use a new key for a materially changed/new submission.
 - The backend is authoritative for roles, ownership, eligibility, transitions and validation. Frontend guards and hidden controls are usability features, never security boundaries.
 - CORS must allow the browser origin and the Idempotency-Key request header for order placement. Verify preflight behavior in the local browser flow.
+
+## 2.5 Step 01 — scope and requirement traceability baseline
+
+**Review result (2026-12-17): Step 01 complete.** The approved business, functional, non-functional, business-rule, security, API, technology and runtime sources were reconciled against the 13-step sequence and ST-06 acceptance IDs. The scope below is the frontend consumption/presentation boundary; backend-owned invariants remain enforced by the API and are not reimplemented as trusted client rules.
+
+| Source requirements | Stage 06 coverage | Boundary / treatment |
+|---|---|---|
+| Business Requirements: customer profile, catalog, stock availability, order placement/tracking, inventory operations, fulfillment and audited staff actions | Steps 05–11; ST-06-05–ST-06-11 | Delivered through the existing APIs and role matrix. Audit facts remain backend-owned; no audit read console is implied. |
+| FR-CUS-01–FR-CUS-06 | Steps 08 and 10; ST-06-08/ST-06-10 | Customer self-service profile plus administrator provisioning/status change. CPF/CNPJ validation, uniqueness, lifecycle and order snapshots remain backend rules. No customer directory/detail view without a read endpoint. |
+| FR-CAT-01–FR-CAT-05 | Steps 08–09; ST-06-08/ST-06-09 | Active catalog browsing and administrator product maintenance. SKU, price, currency, lifecycle and historical snapshots remain API/domain responsibilities. |
+| FR-INV-01–FR-INV-06 | Step 09; ST-06-09 | Current balance/availability, one-time opening balance and permitted adjustments. One-warehouse model and stock invariants remain backend-owned; no adjustment-history screen without an endpoint. |
+| FR-ORD-01–FR-ORD-10; FR-RES-01–FR-RES-03 | Steps 07–08 and 11; ST-06-07/ST-06-08/ST-06-11 | Customer order placement/list/detail/cancellation and staff operational processing. Atomicity, reservation transitions, ownership, eligibility and idempotency are enforced by the backend; no direct reservation administration or expiry workflow. |
+| FR-FUL-01–FR-FUL-04 | Steps 08 and 11; ST-06-08/ST-06-11 | Collection/delivery completion and evidence read. Completion means actual collection/delivery; only the existing optional opaque proof reference is supported, not file upload or partial fulfillment. |
+| FR-SEC-01–FR-SEC-04; NFR-SEC-01–NFR-SEC-04 | Steps 05–07 and 08–11; ST-06-05–ST-06-11 | OIDC/PKCE, memory-only access tokens, role-aware UX, explicit CORS and privacy-safe handling. API authorization and ownership are authoritative. Production retention/anonymization (NFR-SEC-05) remains a production-readiness prerequisite, not a Stage 06 feature. |
+| FR-API-01–FR-API-03 | Steps 02 and 07; ST-06-02/ST-06-07 | REST DTOs, RFC 9457, pagination, sorting allowlists, money/time serialization and Idempotency-Key behavior. Exact endpoint schemas and generated OpenAPI are closed in Step 02, not assumed by this scope review. |
+| NFR-REL-01–NFR-REL-04 | Steps 07–12; ST-06-07/ST-06-08/ST-06-11/ST-06-12 | Frontend handles success, retry and conflict states without weakening backend atomicity/idempotency. Notification delivery is excluded; notification failure must not be introduced as a dependency. |
+| NFR-MNT-01–NFR-MNT-04; NFR-REP-01–NFR-REP-04 | Steps 03–04 and 12–13; ST-06-03/ST-06-04/ST-06-12/ST-06-13 | Frontend feature boundaries, pinned toolchain/lockfile and reproducible local validation. Backend module ownership and PostgreSQL integration testing remain existing backend concerns; full CI verification remains subject to the approved quota policy and later Stage 07/08 scope. |
+| NFR-OBS-01–NFR-OBS-03; NFR-PER-01 | Steps 07–12; ST-06-07/ST-06-12 | Do not expose sensitive diagnostics; preserve clear operational/error states. No latency target or frontend telemetry platform is invented; repeatable performance baselines require separate measurement/approval. |
+| NFR-ACC-01–NFR-ACC-02 | Steps 04 and 12; ST-06-04/ST-06-12 | Accessible labels, keyboard interaction, validation feedback, responsive layouts, and explicit loading/empty/success/error states are required. |
+
+**Entry-gate review**
+- Stage 05 is formally closed; its backend acceptance and the user's local synchronization confirmation are recorded in the execution log.
+- Accepted ADRs 0003, 0007, 0008, 0010 and 0011 provide the technology, identity, API, testing and host-native workspace decisions.
+- The business and security role matrix is authoritative. The four named roles and their workflow boundaries are explicit; backend authorization remains the security boundary.
+- Existing API limitations (no customer directory/detail read, no inventory adjustment-history read, no fulfillment file upload) are explicit scope constraints, not assumed capabilities.
+- The Keycloak `basic` default-client-scope discrepancy is a known, visible OIDC acceptance gate for Step 05. It does not block scope definition or API contract review and must be reconciled against the imported realm and actual browser token before OIDC acceptance.
+- Exact Angular/npm package pins, OIDC client and test runner are deliberately deferred to their dependent steps; no patch version or library is silently preselected.
+- Payments, freight, discounts, tax/fiscal services, returns, partial fulfillment, multiple warehouses, notification delivery, customer directory, inventory history, proof-file upload, production identity/deployment, broad performance targets and full-system quality hardening remain excluded or assigned to later stages as stated below.
+
+**Step 01 exit decision:** scope, role workflows, exclusions, dependencies and all 13 ST-06 IDs are reconciled. No unresolved prerequisite is hidden. Step 01 is closed; proceed to Step 02 API contract inventory and OpenAPI review. This is planning/contract evidence only and does not mark frontend implementation or any other ST-06 criterion as complete.
 
 ## 3. User roles and workflow scope
 
