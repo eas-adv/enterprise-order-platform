@@ -11,7 +11,6 @@ import io.swagger.v3.oas.models.media.Content;
 import io.swagger.v3.oas.models.media.MediaType;
 import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.responses.ApiResponse;
-import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springdoc.core.customizers.OpenApiCustomizer;
@@ -158,7 +157,7 @@ public class OpenApiConfiguration {
                 continue;
             }
 
-            Schema<?> schema = parameter.getSchema();
+            Schema schema = parameter.getSchema();
             switch (parameter.getName()) {
                 case "page" -> {
                     schema.setMinimum(BigDecimal.ZERO);
