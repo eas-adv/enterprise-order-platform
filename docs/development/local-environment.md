@@ -8,13 +8,13 @@ Docker is started on demand and does not need to start automatically at system b
 
 ## Current repository status
 
-- Backend: initial Maven/Spring Boot foundation is committed under `backend/`.
+- Backend: implemented modular monolith with eight business/technical modules, Spring Boot APIs, domain/application/persistence layers, and automated integration coverage.
 - Frontend: Angular workspace, package manifest and lockfile are pending.
 - Infrastructure: root `compose.yaml` defines PostgreSQL 19 and Keycloak for local development.
 - Environment sample: root `.env.example` contains placeholders only; copy it to ignored local `.env` and replace every placeholder before starting services.
 - Git ignore: root `.gitignore` excludes populated environment files. Never commit credentials.
 - Database initialization creates separate `enterprise_order_platform` and `keycloak` databases with separate login roles.
-- Flyway migrations and backend connectivity are pending later stages.
+- Flyway migrations V1–V8 are implemented; PostgreSQL 19 Testcontainers integration verifies the migration chain and backend persistence behavior. Stage 5.7 still requires a fresh consolidated acceptance run.
 
 ## Approved baseline
 
