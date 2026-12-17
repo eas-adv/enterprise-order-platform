@@ -344,3 +344,22 @@ This log records actual repository changes and validation evidence for the eight
 - **Synchronization checkpoint:** immediately before this documentation-only reconciliation, the user's local `HEAD` was `d8494c98381d6eab4c184d5deba987403c375e1a`, matching the then-published `main`, and the local working tree was clean. This publication advances GitHub `main`; the user must now fast-forward and confirm `HEAD == origin/main` with a clean working tree. No application source changes are required.
 - **CI policy:** no GitHub Actions workflow was triggered. The approved quota policy remains unchanged; local acceptance evidence is not represented as CI evidence.
 - **Closure boundary:** backend technical acceptance is complete, but formal Stage 05 closure is held only on final local synchronization. Angular browser workflows remain Stage 06; broader integrated quality and automation/production-readiness work remain Stages 07–08. This does not claim production penetration testing, production OIDC readiness, or deferred MVP capabilities.
+
+
+## Stage 05.7 — Local synchronization and formal closure
+
+- **Date:** 2026-12-17.
+- **Status:** **Stage 05 formally closed.** After the Stage 5.7 documentation reconciliation was published, the user confirmed the local checkout was synchronized with GitHub main at `28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a`, the working tree was clean, and `git diff --check` reported no issues.
+- **Technical acceptance:** the existing persisted JDK 25.0.5.1 clean Maven verification remains the acceptance evidence: BUILD SUCCESS, 179 tests, 0 failures, 0 errors, 0 skipped, process exit code 0. PostgreSQL 19 and Keycloak 26.8.3 Testcontainers, Flyway V1–V8, lifecycle/concurrency, security/ownership/audit and module-isolation checks passed.
+- **CI policy:** no GitHub Actions workflow was triggered. The approved Actions quota policy remains unchanged.
+- **Boundary:** this closes the backend MVP stage; it does not claim frontend implementation, production OIDC readiness, penetration testing, or deferred business capabilities.
+
+## Stage 06 — Planning baseline published
+
+- **Date:** 2026-12-17.
+- **Source baseline:** GitHub main at `28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a`.
+- **Status:** planning baseline published; implementation not started.
+- **Deliverables:** detailed 13-step plan, endpoint and role-scope audit, Stage 6 acceptance IDs, risk controls, explicit exclusions, Stage 7 handoff, and reconciled roadmap/acceptance/decision documentation.
+- **Audit findings carried into execution:** frontend directory is a placeholder without an Angular workspace; the backend APIs exist for Customers, Catalog, Inventory, Orders and Processing; CustomerController has no customer list/detail endpoint; InventoryController has no adjustment-history endpoint; ProcessingController accepts only an optional proof reference, not a file upload; the committed realm export omits the `basic` client scope described by the security execution evidence and must be reconciled before browser OIDC acceptance.
+- **Scope boundary:** no Angular source, runtime configuration, dependency, backend API or test code was changed by this planning publication. No Maven, Docker or GitHub Actions execution was performed.
+- **Next action:** begin Stage 06 Step 01 only after the planning package is reviewed; complete Step 02 contract inventory before initializing Angular implementation.

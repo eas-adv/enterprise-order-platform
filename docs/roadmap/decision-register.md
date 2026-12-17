@@ -107,3 +107,21 @@ The user approved the consolidated Stage 5.4 package on 2026-12-16. Canonical sp
 | API | POST /api/orders; GET /api/orders; GET /api/orders/{orderId}; customer ownership enforced; operational read roles FULFILLMENT_OPERATOR/ADMINISTRATOR |
 | Persistence | Global Flyway V5; orders schema; no cross-module customer/product foreign keys |
 | Sequencing | Placement and queries in Stage 5.4; cancellation, processing and completion in Stage 5.5 |
+
+
+## Stage 06 planning baseline — approved for execution
+
+The 13-step plan is maintained in [Stage 06 — Angular Frontend](stage-06-frontend.md). The following planning constraints apply; they do not claim implementation completion.
+
+| Topic | Planning decision | Canonical record |
+|---|---|---|
+| Frontend architecture | Angular 22 standalone components, feature-oriented structure, Angular-native state initially; no NgRx without a demonstrated need | ADR 0003; Stage 06 plan |
+| Browser identity | OIDC Authorization Code + PKCE; Keycloak local; provider-neutral boundary; access tokens memory-only | ADR 0007; Security Architecture |
+| OIDC library | Not selected yet; verify official Angular 22 compatibility and memory-only token behavior before pinning | Stage 06 step 05 |
+| Frontend test runner | Not selected yet; select an Angular 22-supported runner and pin it with the workspace | Stage 06 step 03 |
+| API integration | Typed shared client; bearer integration; RFC 9457; pagination; Idempotency-Key | ADR 0008; API Contracts |
+| Customer admin scope | Provisioning and status change only; no customer list/detail API exists in the inspected controller | Stage 06 plan |
+| Inventory history | Current balances and adjustments only; no adjustment-history endpoint exists in the inspected controller | Stage 06 plan |
+| Fulfillment proof | Optional opaque proof reference only; no file upload | API Contracts; Stage 06 plan |
+| UI framework | No component framework selected; avoid adding one until a concrete need and compatibility review | Stage 06 governance |
+| CI | No GitHub Actions dispatch under the approved quota policy | Delivery governance |

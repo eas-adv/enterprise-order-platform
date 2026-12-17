@@ -1,0 +1,213 @@
+# Stage 06 — Angular Frontend
+
+- **Status:** Planning baseline approved for execution; implementation not started.
+- **Planning date:** 2026-12-17.
+- **Source baseline:** GitHub main at 28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a.
+- **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
+- **Related decisions:** ADR 0003 (platform baseline), ADR 0007 (OIDC and authorization), ADR 0008 (REST/API contracts), ADR 0011 (host-native workspace topology), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md).
+- **Execution boundary:** This document is a plan and acceptance contract. It does not claim an Angular workspace, frontend feature, browser flow, or frontend test already exists.
+
+## 1. Objective
+
+Deliver a functional Angular 22 browser application integrated with the existing Spring Boot API and local Keycloak realm. The frontend must support the approved customer and staff workflows, use browser OIDC Authorization Code Flow with PKCE, respect the four application roles, and provide reproducible frontend test evidence.
+
+The work is deliberately divided into 13 ordered steps. Each step has an explicit output and exit condition. Do not advance by file presence alone.
+
+## 2. Baseline audit
+
+### 2.1 Repository state
+
+At the source baseline above:
+- The frontend directory contains only its README placeholder.
+- No Angular workspace, package manifest, lockfile, TypeScript configuration, application source, route configuration, HTTP client, or frontend tests exist.
+- The backend exposes Customers, Catalog, Inventory, Orders, and Processing APIs.
+- The backend is a Spring Boot modular monolith and its Stage 5.7 technical acceptance passed with 179 tests, zero failures, zero errors, zero skipped, BUILD SUCCESS, and process exit code 0. Stage 5 formal closure is recorded separately in the execution log after the user's local synchronization confirmation.
+- The local Keycloak realm export contains a public web client with standard flow enabled, redirect URI and web origin for http://localhost:4200, and the four application roles.
+- The committed realm export's defaultClientScopes list does not include basic, while the security architecture and Stage 5.6 execution evidence describe basic as explicitly included for the live PKCE test. Reconcile the actual imported realm, test fixture, and committed export before accepting browser OIDC. Do not silently assume the discrepancy is harmless or change runtime configuration without confirming the required scope and test behavior.
+
+### 2.2 Approved platform baseline
+
+Use the accepted ADR 0003 baseline:
+- Node.js 24.x, project-scoped.
+- Angular 22.x.
+- TypeScript 6.0.x.
+- An Angular-supported RxJS 7.x version.
+- Exact package versions and npm lockfile pinned when the workspace is created.
+- Select the test runner and browser OIDC client only after checking their official compatibility with Angular 22 and the approved token-handling requirements.
+
+Do not invent patch versions in this plan. Record the exact versions in package.json and the lockfile and validate them during the implementation steps.
+
+### 2.3 Existing API surface confirmed from controllers
+
+| Domain | Existing routes | Frontend capability |
+|---|---|---|
+| Customer self-service | GET/PUT /api/customers/me | View and update the authenticated customer's own profile |
+| Customer administration | POST /api/customers; PATCH /api/customers/{customerId}/status | Provision a customer and change customer status |
+| Catalog | GET /api/products; GET /api/products/{productId}; POST /api/products; PUT /api/products/{productId}; PATCH /api/products/{productId}/status | Browse active products; administrator product maintenance |
+| Inventory | GET /api/inventory/products; GET /api/inventory/products/{productId}; POST /api/inventory/products/{productId}/opening-balance; POST /api/inventory/products/{productId}/adjustments | Browse balances; authorized opening and adjustment operations |
+| Orders | POST /api/orders; GET /api/orders; GET /api/orders/{orderId}; POST /api/orders/{orderId}/cancellation | Place, list, inspect and cancel orders under backend ownership and role rules |
+| Processing | POST /api/processing/orders/{orderId}/start; POST /api/processing/orders/{orderId}/completion; GET /api/processing/orders/{orderId}/completion | Start processing, complete fulfillment and inspect completion evidence |
+
+Important API limitations:
+- There is no customer list or customer-by-ID read endpoint in the inspected CustomerController. The admin UI must not promise a customer directory or detail lookup until a separately approved backend capability exists.
+- There is no inventory-adjustment-history endpoint in the inspected InventoryController. The UI may show current balance and adjustment outcomes, but must not promise a stock movement history.
+- There is no file-upload endpoint for fulfillment proof. The API accepts an optional opaque proof reference only.
+- Notifications, payments, freight calculation, returns, partial fulfillment and multiple warehouses are outside this stage's approved scope.
+
+### 2.4 API contract behavior the frontend must preserve
+
+- REST resources are under /api; use the existing DTOs and generated/reviewed OpenAPI rather than reproducing backend domain entities.
+- Errors follow RFC 9457 Problem Details. Translate safe server messages into useful UI feedback without exposing internals.
+- Offset pagination defaults to 20 and has a maximum size of 100. Respect each endpoint's allowlisted sort fields and actual response shape.
+- Money is serialized as decimal strings with an explicit currency, initially BRL. Do not parse monetary values through binary floating-point for calculations or silently discard currency.
+- Timestamps are ISO 8601 UTC values; format them for display without changing the instant.
+- Order creation requires Idempotency-Key. Generate a key for a new logical submission, preserve that same key when retrying the identical request after an uncertain network outcome, and use a new key for a materially changed/new submission.
+- The backend is authoritative for roles, ownership, eligibility, transitions and validation. Frontend guards and hidden controls are usability features, never security boundaries.
+- CORS must allow the browser origin and the Idempotency-Key request header for order placement. Verify preflight behavior in the local browser flow.
+
+## 3. User roles and workflow scope
+
+### CUSTOMER
+- Read and update own profile.
+- Browse active products and current stock availability.
+- Place orders using the supported fulfillment methods and required delivery address fields.
+- List and inspect own orders.
+- Cancel own eligible order using CUSTOMER_REQUEST only.
+- Read own fulfillment completion evidence.
+
+### INVENTORY_OPERATOR
+- Browse active products and stock balances.
+- Open stock and submit permitted stock adjustments.
+- No customer self-service, order placement, order processing or fulfillment access.
+
+### FULFILLMENT_OPERATOR
+- Browse active products and stock balances.
+- List and inspect operational orders.
+- Cancel orders only with the backend-approved operational reasons.
+- Start processing and complete fulfillment.
+- Read operational completion evidence.
+
+### ADMINISTRATOR
+- Provision customers and change customer status.
+- Create, update, activate and deactivate products.
+- Open stock and submit authorized stock adjustments.
+- List and inspect operational orders; cancel with approved administrator reasons.
+- Start processing and complete fulfillment; inspect completion evidence.
+- Administrator role alone does not grant customer self-service profile access.
+
+The exact role matrix in Security Architecture and the backend method authorization remain authoritative. Do not infer permissions from menu visibility.
+
+## 4. Architecture and implementation constraints
+
+1. Use Angular standalone components and feature-oriented organization.
+2. Keep the initial application state Angular-native; NgRx remains excluded unless a concrete cross-feature state requirement is approved.
+3. Separate route composition, feature pages, shared UI, API clients, authentication and authorization concerns.
+4. Use a typed API integration layer. Avoid ad hoc fetch/HttpClient calls inside feature components.
+5. Attach bearer access tokens through the selected OIDC client's supported integration; never manually decode a token to make authorization decisions.
+6. Keep access tokens in memory. Do not persist access or refresh tokens in localStorage or sessionStorage. Follow the selected OIDC library's documented secure refresh behavior; do not invent custom token storage.
+7. Keep Keycloak as the local identity provider while preserving the provider-neutral OIDC boundary.
+8. Do not commit secrets, real customer data, tokens, or populated environment files.
+9. Use explicit UI states: loading, empty, success, validation failure, authorization failure, conflict, network/server failure.
+10. Make forms keyboard-operable, label controls, expose validation errors accessibly, and provide responsive layouts for the core workflows.
+11. Keep business rules in the backend. Do not duplicate order eligibility, inventory invariants, cancellation rules or fulfillment transitions as trusted client logic.
+12. Do not introduce a UI component framework, global state library, or additional service unless the need and compatibility are documented.
+
+## 5. The 13-step execution matrix
+
+| Step | Work package | Main dependencies | Exit condition / evidence |
+|---|---|---|---|
+| 01 | Scope, entry gates and acceptance baseline | Stage 5 closure record; ADRs; requirements; this plan | Scope, role workflows, exclusions and all Stage 6 acceptance IDs reconciled; no unresolved prerequisite hidden |
+| 02 | API contract inventory and OpenAPI review | Backend controllers, DTOs, API conventions, security architecture | Endpoint/request/response/error/pagination/authorization map reviewed; generated OpenAPI obtained or its generation gap explicitly resolved; Idempotency-Key and CORS requirements confirmed |
+| 03 | Angular 22 workspace and toolchain | ADR 0003; Node 24 availability | Angular workspace compiles; exact dependencies pinned; lockfile committed; supported test runner selected; reproducible install/build command documented |
+| 04 | Application shell and frontend architecture | Step 03 | Standalone application shell, feature route skeleton, layout/navigation, environment configuration and shared UI conventions in place; no business flow falsely marked complete |
+| 05 | Browser OIDC and Keycloak integration | Step 02; Step 04; ADR 0007 | Actual browser Authorization Code + PKCE login/logout succeeds; issuer/client/redirect/origin and basic scope discrepancy reconciled; token remains memory-only; authenticated API request succeeds |
+| 06 | Role-aware routing and navigation | Step 05; backend role matrix | CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR and ADMINISTRATOR navigation/guards behave as expected; negative navigation cases covered; backend remains authoritative |
+| 07 | Shared API client and cross-cutting HTTP behavior | Step 02; Step 05 | Typed clients, bearer integration, Problem Details mapping, pagination, safe error states and Idempotency-Key strategy implemented and tested |
+| 08 | Customer experience | Steps 06–07 | Profile, product/availability browsing, order placement, order list/detail, eligible cancellation and own completion evidence work against the real local API |
+| 09 | Catalog and inventory operations | Steps 06–07 | Authorized product maintenance, stock balance reads, opening balance and adjustments work; forbidden operations remain unavailable in UI and rejected by backend |
+| 10 | Customer administration | Steps 06–07 | Administrator can provision a customer and change status; UI does not invent customer list/detail features absent from the API |
+| 11 | Processing and fulfillment operations | Steps 06–07 | Fulfillment operator/administrator can list and inspect orders, start processing, complete fulfillment and inspect evidence; invalid transitions show safe conflict feedback |
+| 12 | Stage 6 frontend verification | Steps 03–11 | Clean dependency install, production build, unit/component tests, focused browser smoke/critical workflow checks, real Keycloak/API integration and accessibility/responsive review produce reproducible evidence |
+| 13 | Acceptance, documentation and handoff | Step 12; local synchronization | Every Stage 6 acceptance row has evidence or an explicitly approved deferral; docs and execution log reconciled; changes published and local checkout synchronized/clean; Stage 6 formally closed |
+
+### Step sequencing rules
+
+- Steps 01–02 are planning/contract work and must be closed before frontend implementation.
+- Steps 03–04 create the executable frontend foundation.
+- Step 05 must be accepted before role-dependent feature implementation is treated as functional.
+- Step 07 establishes the shared API behavior before feature pages consume backend services.
+- Steps 08–11 may be implemented as separate vertical slices after their shared dependencies are stable. Keep the documented order unless an explicit dependency review justifies a change.
+- Step 12 is the Stage 6 acceptance run; it does not replace the broader Stage 7 integration and quality work.
+- Step 13 is documentary and synchronization closure, not an additional feature sprint.
+
+## 6. Stage 6 acceptance criteria
+
+The stage is complete only when all applicable criteria below are Verified with source references and test or reproducible manual evidence.
+
+| ID | Acceptance criterion | Minimum evidence |
+|---|---|---|
+| ST-06-01 | Approved scope, workflows, role matrix, exclusions and entry gates are explicit | Reviewed plan and acceptance matrix |
+| ST-06-02 | API contracts used by the frontend are inventoried and consistent with backend implementation | OpenAPI artifact/review and endpoint-contract map |
+| ST-06-03 | Angular 22 workspace is reproducible with pinned dependencies | package manifest, lockfile, clean install and successful build |
+| ST-06-04 | Application shell uses standalone/feature-oriented architecture and supports responsive, accessible navigation | Source review and component checks |
+| ST-06-05 | Browser login/logout uses OIDC Authorization Code + PKCE with Keycloak | Browser login flow, callback, logout and authenticated API evidence |
+| ST-06-06 | Four roles receive appropriate navigation and route behavior | Role-based positive and negative route tests; backend authorization remains enforced |
+| ST-06-07 | Shared API client handles bearer token, RFC 9457 errors, pagination and order idempotency | Service/interceptor tests and HTTP contract checks |
+| ST-06-08 | Customer profile and commercial order workflows are functional | Customer profile, browse, order, list/detail, cancellation and evidence workflow checks |
+| ST-06-09 | Catalog and inventory workflows are functional for permitted roles | Product maintenance, balance, opening and adjustment checks |
+| ST-06-10 | Customer provisioning/status administration is functional without unsupported list/detail assumptions | Administrator provisioning and status-change checks |
+| ST-06-11 | Processing and fulfillment workflows are functional | Start, completion and evidence checks, including invalid transition behavior |
+| ST-06-12 | Frontend validation and focused browser integration evidence pass | Reproducible build/test reports, browser smoke/critical-flow evidence, accessibility/responsive review |
+| ST-06-13 | Documentation, evidence, synchronization and formal stage status are complete | Updated roadmap/matrix/log, clean synchronized checkout and closure record |
+
+## 7. Known risks and controls
+
+| Risk | Control |
+|---|---|
+| Angular 22 ecosystem compatibility lag | Verify exact OIDC/test/UI library compatibility before pinning; do not guess patch versions |
+| Keycloak realm/export drift for basic scope | Compare committed realm, imported local realm and live browser token claims; correct and retest before OIDC acceptance |
+| Browser token persistence | Enforce memory-only access-token handling and inspect browser storage during acceptance |
+| UI role logic diverges from backend | Derive UI affordances from documented role matrix; test negative API authorization independently |
+| Duplicate orders on retry | Preserve Idempotency-Key only for the same logical payload; test timeout/retry and changed-payload behavior |
+| Contract mismatch | Review generated OpenAPI and actual DTOs; typed client tests |
+| Missing API capabilities | Do not invent customer directory, inventory history, uploads or notification screens; request separate backend scope if needed |
+| Excessive scope in Stage 6 | Keep payments, returns, reporting, notifications, production identity and broad quality hardening in their approved later stages |
+| CI quota | Do not dispatch GitHub Actions without a separately approved quota decision; collect local reproducible evidence |
+
+## 8. Explicit exclusions and Stage 7 handoff
+
+Stage 6 does not include:
+- Payment processing, freight calculation, tax/fiscal documents, discounts or returns.
+- Partial fulfillment, multiple warehouses, reservation expiry or stock movement history.
+- Customer directory/search endpoints not provided by the backend.
+- Fulfillment file uploads or proof storage; only the existing optional proof reference is supported.
+- Notification delivery, email/SMS integrations or transactional outbox.
+- Production identity-provider selection, production secret rotation, retention/anonymization implementation or deployment.
+- Full system-wide end-to-end matrix, penetration testing, CI quota expansion, broad performance testing or production observability.
+
+Stage 7 owns broader cross-application integration, completeness of test strategy, security/quality review and consolidated reproducible quality evidence. Stage 6 must nevertheless leave its own build, frontend tests and critical browser/API workflows demonstrably functional.
+
+## 9. Delivery workflow and governance
+
+- Follow the approved GitHub/Ubuntu alternation. Plan and review documentation/source on GitHub first; do not make simultaneous edits in GitHub and the local checkout.
+- After a coherent GitHub increment is published, synchronize the Ubuntu checkout and validate locally using the pinned Node/Angular toolchain.
+- Do not run GitHub Actions under the existing quota policy.
+- Do not run Maven or activate Docker for frontend-only steps unless a specific backend/API integration test requires the local services.
+- Update the acceptance matrix only when evidence exists. Planning approval is not implementation verification.
+- Record lasting architectural decisions as ADRs and update affected documents.
+- Keep repository code and documentation in English.
+
+## 10. Definition of done
+
+Stage 6 can be closed only when:
+1. All 13 step exit conditions are met or an explicit scope change is approved and documented.
+2. All applicable ST-06 acceptance rows are Verified with traceable evidence.
+3. The Angular application builds from a clean dependency installation.
+4. Frontend unit/component tests pass.
+5. Real browser OIDC and authenticated API workflows are demonstrated locally.
+6. The customer and staff workflows listed in this plan are functional and respect backend authorization.
+7. Accessibility, responsive behavior, errors and empty/loading states have been reviewed.
+8. Documentation is internally consistent, GitHub main contains the accepted work, and the user's local checkout is synchronized with a clean working tree.
+9. Stage 7 handoff items and known limitations are recorded.
+
+No implementation or acceptance status is implied by publication of this plan.

@@ -1,8 +1,8 @@
 # Enterprise Order Platform
 
-A portfolio-grade order-management MVP built with Java, Spring Boot, Angular, and PostgreSQL. The project prioritizes business correctness, explicit module boundaries, transactional integrity, security fundamentals, automated verification, and reproducible local development. It is not described as production-ready.
+A portfolio-grade order-management MVP built with Java, Spring Boot, Angular, and PostgreSQL. The project prioritizes business correctness, explicit module boundaries, transactional integrity, security fundamentals, automated verification, and reproducible local development. It is not represented as production-ready.
 
-> **Project status (2026-12-15):** The initial backend Maven/Spring Boot foundation is committed. The Angular workspace, executable infrastructure, persistence migrations, business behavior, and meaningful automated tests remain to be delivered and verified incrementally. Documentation is not evidence that a feature is implemented.
+> **Project status (2026-12-17):** Backend MVP Stage 05 is formally closed. Its consolidated JDK 25.0.5.1 verification passed with 179 tests, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS and process exit code 0, using PostgreSQL 19 and Keycloak 26.8.3 Testcontainers. Stage 06 planning is published as a 13-step Angular 22 execution baseline; the Angular application itself has not yet been initialized or implemented.
 
 ## Product vision
 
@@ -12,21 +12,19 @@ Provide a reliable platform for managing customers, products, inventory, and ord
 
 | Area | Baseline | Current repository evidence |
 |---|---|---|
-| Backend | Java 25, Spring Boot 4.2.x, Maven | Maven POM and Spring Boot entry point committed |
-| Maven Wrapper | Wrapper implementation 3.3.4; Maven distribution currently 3.10.3 | Committed under `backend/.mvn` and `backend/mvnw*` |
-| Frontend | Node.js 24.x, Angular 22, TypeScript 6.0.x, supported RxJS 7.x | Workspace and lockfile pending |
-| Database | PostgreSQL 19 | Compose service pending |
-| Identity | Keycloak, OIDC | Compose and realm/client configuration pending |
-| Migrations | Flyway, one global version sequence | Dependency present; migrations pending |
-| Backend tests | JUnit 5, Mockito, Testcontainers, ArchUnit | Dependencies present; executable tests pending |
-| Frontend tests | Angular-supported test tooling | Workspace/tooling selection pending |
-| CI | GitHub Actions | Current workflow performs documentation-presence checks only |
+| Backend | Java 25, Spring Boot 4.2.x, Maven | Implemented and locally verified |
+| Maven Wrapper | Wrapper implementation 3.3.4; Maven distribution 3.10.3 | Committed under backend/.mvn and backend/mvnw* |
+| Frontend | Node.js 24.x, Angular 22, TypeScript 6.0.x, supported RxJS 7.x | Baseline accepted; workspace and lockfile not yet created |
+| Database | PostgreSQL 19 | Compose infrastructure and backend persistence implemented |
+| Identity | Keycloak, OIDC | Local realm/client and backend JWT resource server implemented; browser OIDC remains Stage 06 |
+| Migrations | Flyway, one global version sequence | V1–V8 implemented and exercised in Stage 5.7 verification |
+| Backend tests | JUnit 5, Mockito, Testcontainers, ArchUnit | 179 tests passed in consolidated local verification |
+| Frontend tests | Angular 22-supported tooling | Selection and implementation are Stage 06 |
+| CI | GitHub Actions | Manual/quota policy applies; no Actions run is claimed by Stage 5.7 |
 
-**Version alignment item:** ADR 0003 documents Maven 3.9.x, while the committed wrapper selects Maven 3.10.3. Wrapper implementation 3.3.4 is a separate version. This discrepancy is recorded in `docs/roadmap/decision-register.md` and must be resolved explicitly.
+Exact dependency and image versions are pinned in executable manifests, lockfiles, wrapper configuration and Compose where applicable. Java selection is project-scoped; do not change the operating system's global Java default solely for this repository.
 
-Exact dependency and image versions must be pinned in manifests, lockfiles, wrapper configuration, and Compose. Java selection is project-scoped; do not change the operating system's global Java default solely for this repository.
-
-Redis, RabbitMQ, Kubernetes, payment integration, and production cloud deployment are outside the MVP.
+Redis, RabbitMQ, Kubernetes, payment integration, and production cloud deployment are outside the MVP unless separately approved.
 
 ## Business capabilities
 
@@ -36,12 +34,12 @@ Redis, RabbitMQ, Kubernetes, payment integration, and production cloud deploymen
 4. Inventory management
 5. Order management
 6. Order processing
-7. Notifications
-8. Audit and reporting
+7. Notifications — delivery deferred
+8. Audit and reporting — audit recording implemented; broader reporting/read capabilities deferred
 
 ## Architecture
 
-The backend is a single deployable modular monolith. Modules collaborate through synchronous in-process application contracts and share one Spring transaction manager. PostgreSQL is the transactional system of record, with one schema per module. The frontend is a separate Angular application organized by business feature. Backend and frontend run natively on the developer workstation; only local infrastructure dependencies run in containers.
+The backend is a single deployable modular monolith. Modules collaborate through synchronous in-process application contracts and share one Spring transaction manager. PostgreSQL is the transactional system of record, with one schema per module. The frontend is planned as a separate Angular application organized by business feature. Backend and frontend run natively on the developer workstation; Compose is reserved for local infrastructure dependencies.
 
 See [Architecture overview](docs/architecture/overview.md), [technology baseline](docs/architecture/technology-baseline.md), [ADRs](docs/adr/), and [implementation plan](docs/roadmap/implementation-plan.md).
 
@@ -49,27 +47,23 @@ See [Architecture overview](docs/architecture/overview.md), [technology baseline
 
 ```text
 .
-├── backend/                 # Initial Maven/Spring Boot foundation and module package scaffolds
-├── frontend/                # Placeholder; Angular workspace pending
+├── backend/                 # Implemented Spring Boot modular monolith
+├── frontend/                # Placeholder; Angular workspace is Stage 06
 ├── infrastructure/
-│   └── docker/              # Documentation placeholder; Compose implementation pending
-├── scripts/                 # Development scripts scaffold
+│   └── docker/              # Local PostgreSQL and Keycloak infrastructure
+├── scripts/                 # Development scripts
 ├── docs/                    # ADRs, requirements, architecture, development and roadmap
-├── .github/workflows/       # Documentation-only CI check at this stage
+├── .github/workflows/       # Workflow definitions; no Stage 5.7 CI run claimed
 ├── .gitignore
 ├── CONTRIBUTING.md
 └── README.md
 ```
 
-## Local infrastructure
-
-The approved target is a root-level `compose.yaml` for PostgreSQL 19 and Keycloak, plus a placeholder-only `.env.example`. Neither executable file exists yet. The committed root `.gitignore` already excludes populated environment files. Do not commit a populated local `.env`.
-
 ## Local development
 
-Use Ubuntu as the native development environment for Java/Spring Boot and Angular. Start Docker on demand for PostgreSQL and Keycloak. Docker is not required to start automatically at system boot. A host PostgreSQL server is not required.
+Use Ubuntu as the native development environment for Java/Spring Boot and, when initialized, Angular. Start Docker on demand for PostgreSQL and Keycloak; Docker is not required to start automatically at system boot. A host PostgreSQL server is not required.
 
-The backend Maven foundation exists under `backend/`; the Angular workspace and Compose services are not yet initialized. Consult [Local development environment](docs/development/local-environment.md) and use commands only after their corresponding executable manifests exist.
+The backend is implemented under backend/. The frontend workspace will be created in Stage 06. Consult [Local development environment](docs/development/local-environment.md) and the [Stage 06 plan](docs/roadmap/stage-06-frontend.md) before running setup commands.
 
 ## Engineering and delivery principles
 
@@ -84,7 +78,7 @@ The backend Maven foundation exists under `backend/`; the Angular workspace and 
 
 ## Project roadmap
 
-The 30-day / approximately 150-hour envelope is a planning constraint for a credible MVP and learning outcome, not a guarantee of production completeness. See [Implementation plan](docs/roadmap/implementation-plan.md), [Acceptance matrix](docs/roadmap/acceptance-matrix.md), and [stage execution log](docs/roadmap/execution-log.md).
+The eight-stage roadmap and current status are maintained in [Implementation plan](docs/roadmap/implementation-plan.md), [Acceptance matrix](docs/roadmap/acceptance-matrix.md), [Decision register](docs/roadmap/decision-register.md), and [stage execution log](docs/roadmap/execution-log.md). Stage 06 has a detailed 13-step baseline in [Stage 06 — Angular Frontend](docs/roadmap/stage-06-frontend.md).
 
 ## License
 

@@ -97,3 +97,23 @@ This matrix links approved requirements and architecture decisions to their impl
 | Concurrency | Deterministic UUID lock ordering; SELECT FOR UPDATE; conditional updates and constraints | Stage 5.3 specification; Persistence | Approved — design only |
 | API/security | Authenticated reads; operator/admin adjustments; RFC 9457 errors | Stage 5.3 specification; API contracts | Approved — design only |
 | Exclusions | One warehouse; no lots, expiry, returns, partial fulfillment or automatic expiry | Stage 5.3 specification; Business Rules | Approved — design only |
+
+## Stage 06 — Angular frontend acceptance
+
+Planning baseline: [Stage 06 — Angular Frontend](stage-06-frontend.md), 13 ordered steps. All rows below begin as Not started; plan publication is not implementation evidence.
+
+| ID | Source of truth | Acceptance criterion | Required evidence | Status |
+|---|---|---|---|---|
+| ST-06-01 | Stage 06 plan; requirements; ADRs 0003/0007/0008/0011 | Scope, customer/staff workflows, role matrix, exclusions and entry gates are explicit | Reviewed plan and reconciled acceptance IDs | Not started |
+| ST-06-02 | ADR 0008; API Contracts; backend controllers/DTOs | Frontend endpoint, request/response, error, pagination, authorization, OpenAPI and CORS contracts are reviewed | OpenAPI artifact/review and endpoint-contract map | Not started |
+| ST-06-03 | ADR 0003; Stage 06 plan | Reproducible Angular 22 workspace with exact dependencies and lockfile | package manifest, lockfile, clean install and build | Not started |
+| ST-06-04 | ADR 0003/0011; Stage 06 plan | Standalone/feature-oriented application shell with responsive, accessible navigation | Source review and component checks | Not started |
+| ST-06-05 | ADR 0007; Security Architecture; Keycloak realm export | Browser OIDC Authorization Code + PKCE login/logout; memory-only token handling; realm/client configuration reconciled | Browser flow, callback/logout, token-storage inspection and authenticated API evidence | Not started |
+| ST-06-06 | Security Architecture; backend method authorization | CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR and ADMINISTRATOR receive correct route/navigation behavior | Positive and negative role-route tests; backend remains authoritative | Not started |
+| ST-06-07 | ADR 0008; API Contracts | Shared typed API client handles bearer token, RFC 9457 errors, pagination and Idempotency-Key | Client/interceptor tests and HTTP contract checks | Not started |
+| ST-06-08 | Customer, Catalog, Inventory, Orders and Processing controllers | Customer profile, product/availability browsing, order placement/list/detail/cancellation and own completion evidence work | Real API workflow checks for CUSTOMER | Not started |
+| ST-06-09 | Catalog and Inventory controllers; Security Architecture | Product maintenance and authorized stock balance/opening/adjustment workflows work | Role-specific API workflow checks | Not started |
+| ST-06-10 | CustomerController; Security Architecture | Administrator can provision a customer and change status; no unsupported customer directory is assumed | Provisioning and status-change workflow checks | Not started |
+| ST-06-11 | Orders and Processing controllers; business rules | Fulfillment operator/administrator can inspect orders, start processing, complete fulfillment and inspect evidence | Success, forbidden and invalid-transition workflow checks | Not started |
+| ST-06-12 | ADR 0010; Stage 06 plan; Stage 7 boundary | Frontend build/tests and focused real-browser integration, accessibility and responsive checks pass | Reproducible local reports and browser evidence | Not started |
+| ST-06-13 | Implementation Plan; Stage 06 plan; execution log | All applicable criteria are evidenced; documentation and synchronization are complete; Stage 6 is formally closed | Updated roadmap/matrix/log, synchronized clean checkout and closure record | Not started |

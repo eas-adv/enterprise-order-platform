@@ -4,24 +4,32 @@ Spring Boot modular monolith: one Maven project and one deployable application o
 
 ## Current implementation status
 
-The initial backend build foundation is committed:
+The backend MVP was completed in Stage 05 and formally accepted on 2026-12-17.
 
-- Maven project configuration in `pom.xml`.
-- Maven Wrapper scripts and wrapper JAR.
-- Spring Boot application entry point.
-- Base, local, and test YAML profiles.
-- Initial runtime, persistence, security, migration, and test dependencies.
+- Java 25 and Spring Boot 4.2.x application.
+- Maven Wrapper implementation 3.3.4 selecting Maven distribution 3.10.3.
+- Eight business modules with documented application contracts and executable architecture boundaries.
+- PostgreSQL persistence with Flyway migrations V1–V8.
+- Customers, Catalog, Inventory, Orders, Processing/Fulfillment and audit capabilities.
+- Keycloak OIDC identity foundation and Spring Security JWT resource server.
+- Transactional, authorization, ownership, concurrency, audit and integration tests.
 
-Business modules currently have package scaffolds; this does not mean their use cases, persistence adapters, APIs, or business rules are implemented. Flyway migrations and executable backend tests are still pending.
+The consolidated local verification used JDK 25.0.5.1 and PostgreSQL 19 / Keycloak 26.8.3 Testcontainers. Result: BUILD SUCCESS; 179 tests, 0 failures, 0 errors, 0 skipped; process exit code 0. Persisted execution evidence and scope limitations are recorded in docs/roadmap/execution-log.md.
+
+This is MVP/backend acceptance evidence, not a claim of production readiness, production identity-provider configuration, external penetration testing, or completion of deferred capabilities.
 
 ## Build
 
-Run the Maven Wrapper from this directory with a project-scoped JDK 25:
+Run the Maven Wrapper from this directory with a project-scoped JDK 25. Java 21 remains the machine-wide default and must not be changed for this project.
 
 ```bash
-./mvnw -B clean test
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64
+export PATH="$JAVA_HOME/bin:$PATH"
+./mvnw -B clean verify
 ```
 
-A successful build at this stage verifies compilation and dependency resolution. Until executable test classes are added, it does not demonstrate business behavior or integration correctness.
+Docker is normally kept stopped to conserve resources. Start Docker on demand before Testcontainers-backed validation and verify Docker Engine availability. Persist validation logs and exit codes under ~/.local/state/enterprise-order-platform/validation/.
+
+Do not rerun the consolidated backend verification without a concrete reason; use the recorded Stage 5.7 evidence unless source changes or a new acceptance requirement justify another run.
 
 See the architecture and roadmap documents at the repository root for module ownership, persistence, security, and acceptance requirements.

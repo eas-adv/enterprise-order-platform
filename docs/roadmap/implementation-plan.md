@@ -25,7 +25,7 @@ Deliver a credible working order-management MVP demonstrating sound business beh
 | 3. Backend architecture and module structure | Modular monolith, package boundaries, contracts, ArchUnit, API conventions | Buildable backend and executable architecture guardrails | Completed |
 | 4. Persistence and security | Datasource, global Flyway sequence, eight schemas, Keycloak realm/client, JWT resource server and role foundation | Testcontainers migration tests, security tests and local runtime evidence | Completed within recorded scope; live Keycloak-issued-token/API round trip passed the isolated Stage 5.6.5 Testcontainers test and the consolidated Stage 5.6 verification (174 tests, 0 failures/errors/skips; BUILD SUCCESS) |
 | 5. MVP domain and business capabilities | Customers, catalog, inventory, orders, lifecycle, fulfillment, audit and business authorization | Complete backend commercial workflow, transactional/concurrency tests and acceptance evidence | 5.0–5.6 implemented and locally verified; Stage 5.6 passed its consolidated JDK 25 verification (174 tests, 0 failures/errors/skips; BUILD SUCCESS). Stage 5.7 technical acceptance passed: the subsequent clean JDK 25.0.5.1 `./mvnw -B clean verify` passed with 179 tests, 0 failures/errors/skips, BUILD SUCCESS and exit code 0; PostgreSQL 19/Keycloak 26.8.3 Testcontainers, Flyway V1–V8, transaction/concurrency, security/ownership/audit and module-isolation evidence passed. The reconciliation documentation is published to `main`; final local fast-forward and clean-tree confirmation remain the formal closure gate. GitHub Actions remains untriggered under the approved quota policy. |
-| 6. Angular frontend | Angular 22, browser OIDC, customer/staff workflows and API integration | Functional frontend and frontend test evidence | Not started |
+| 6. Angular frontend | Angular 22, browser OIDC, customer/staff workflows and API integration | Functional frontend and frontend test evidence | Planning baseline published; implementation not started |
 | 7. Tests, integration and quality | End-to-end integration, test completeness, security and quality review | Reproducible integrated test evidence and quality acceptance | Not started |
 | 8. Automation and production-readiness preparation | GitHub Actions, scanning, operational documentation, deployment/monitoring preparation | Automated validation pipeline and documented operational baseline | Not started |
 
@@ -44,7 +44,10 @@ The former nine-phase implementation outline is superseded as a stage-status roa
 10. Harden CI, security scanning, observability, deployment and documentation in the later stages.
 
 ## Stage 05 detailed plan
-The authoritative Stage 05 scope, work packages 5.0–5.7, open design decisions, proposed contract direction, exclusions and critical acceptance scenarios are maintained in [Stage 05 — Domain and MVP](stage-05-domain-mvp.md).
+The authoritative Stage 05 scope, work packages 5.0–5.7, design decisions, exclusions and acceptance scenarios are maintained in [Stage 05 — Domain and MVP](stage-05-domain-mvp.md). Stage 05 technical and documentary closure is recorded in the execution log.
+
+## Stage 06 detailed plan
+The authoritative Stage 06 scope, 13-step execution matrix, frontend/API contract audit, role workflows, acceptance criteria, risks, exclusions and closure conditions are maintained in [Stage 06 — Angular Frontend](stage-06-frontend.md).
 
 ## Definition of done
 For each capability: source requirement and acceptance criterion identified; module owner and contract defined; domain invariants tested; API success/error behavior validated; persistence/rollback covered where relevant; authorization/privacy considered; logs exclude sensitive data; documentation matches implementation; and required build/tests pass. For concurrency-critical behavior, use PostgreSQL 19 Testcontainers rather than relying only on mocks.
