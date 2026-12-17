@@ -1,6 +1,6 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Steps 01–02 complete; Step 03 (Angular 22 workspace and toolchain) authorized and ready to begin; frontend application implementation not started.
+- **Status:** Steps 01–02 complete; Step 03 (Angular 22 workspace and toolchain) in progress; the initial workspace has been generated and locally validated, while exact manifest pins, final documentation alignment and acceptance review remain pending; frontend feature implementation has not started.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub main at 28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
@@ -119,7 +119,7 @@ Important API limitations:
 
 ## 2.7 Step 03 — Angular workspace and toolchain baseline
 
-**Authorization:** Step 03 is released after Step 02 acceptance. The workspace remains uncreated; this section fixes the implementation approach and evidence required before any frontend feature work.
+**Authorization and current state:** Step 03 was released after Step 02 acceptance. The Angular workspace has now been generated under `frontend/`; this section records the approved and implemented baseline. Final acceptance remains pending until exact manifest pins, documentation alignment and the complete exit evidence are reviewed.
 
 **Project-scoped runtime**
 - Pin Node.js **24.23.0** in the frontend project using `.nvmrc`; use NVM to install/select it. Do not change the machine-wide Node default or any Java configuration.
@@ -128,20 +128,21 @@ Important API limitations:
 - Keep Angular CLI local to the workspace; do not depend on the globally installed CLI for builds or acceptance.
 
 **Framework and testing**
-- Angular framework and CLI: **22.1.6** baseline, with aligned Angular package versions.
-- TypeScript: **6.0.x**, strict mode. Use the exact compatible patch selected by the Angular CLI dependency set and preserve it in `package-lock.json`; do not guess a patch in documentation.
-- RxJS: Angular-supported **7.x**, exact package version recorded by the generated manifest/lockfile.
-- Test runner: **Vitest with jsdom**, using Angular CLI 22's supported default integration. Do not add Karma unless a concrete compatibility requirement emerges.
+- Angular framework packages: **22.3.4**; Angular CLI and Build: **22.3.2**. These are the exact versions selected and validated in the generated workspace, replacing the earlier 22.1.6 planning reference.
+- TypeScript: **6.0.3**, strict mode with Angular strict template checking.
+- RxJS: **7.8.2**.
+- Test runner: **Vitest 5.1.2** with **jsdom 31.3.0**, using Angular CLI 22's supported `@angular/build:unit-test` integration. Do not add Karma unless a concrete compatibility requirement emerges.
+- Package manager: **npm 11.21.3**, with the project manifest declaring `packageManager` and supported Node/npm engine ranges. Exact direct dependency pins are required in `package.json`; `package-lock.json` records the full resolved dependency graph.
 - Use Angular standalone components and feature-oriented organization. Keep initial state Angular-native; do not add NgRx, a UI component framework, or OIDC/authentication libraries in this step.
 
 **Workspace creation and validation**
-1. Add `.nvmrc` with `24.23.0` and configure the frontend package manifest's supported Node engine.
+1. Add `.nvmrc` with `24.23.0` and configure the frontend package manifest's supported Node/npm engine ranges.
 2. Generate the Angular 22 standalone workspace under `frontend/`, with routing, strict TypeScript and Vitest.
-3. Pin exact dependencies and commit the npm lockfile. Ensure no root-level competing package manifest or lockfile is introduced.
-4. Document NVM activation, npm installation, development server, production build and test commands in `frontend/README.md`.
-5. Validate a clean `npm ci`, production build and Vitest run; record actual versions and test totals.
+3. Pin every direct dependency exactly in `package.json` and commit the npm lockfile. Ensure no root-level competing package manifest or lockfile is introduced.
+4. Document NVM activation, npm installation, development server, production build, tests and dependency audit in `frontend/README.md`, in English and linked to this plan.
+5. Validate a clean `npm ci`, production build, Vitest run and `npm audit`; record actual versions and test totals.
 
-**Step 03 exit evidence:** `.nvmrc`, Angular workspace/configuration, exact package manifest and lockfile, Vitest configuration/spec, operational README, successful clean install, production build and tests. Step 04 remains blocked until these are reviewed and accepted.
+**Step 03 exit evidence:** `.nvmrc`, Angular workspace/configuration, exact direct-dependency manifest and lockfile, Vitest integration/spec, operational README, successful clean install, production build, tests and dependency audit. The initial local validation currently records `npm ci` success, production build success, 2 scaffold tests passing and zero npm audit vulnerabilities; these results do not establish business-feature coverage. Step 04 remains blocked until final documentation, exact pins and all evidence are reviewed and accepted.
 
 ## 3. User roles and workflow scope
 
