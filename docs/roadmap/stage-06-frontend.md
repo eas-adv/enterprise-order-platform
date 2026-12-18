@@ -1,6 +1,6 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Steps 01–04 complete; Step 05 (browser OIDC and Keycloak integration) is the next separately gated step. Role-aware routing, shared API behavior and business workflows remain pending.
+- **Status:** Steps 01–04 complete; Step 05 (browser OIDC and Keycloak integration) is in progress and remains separately gated. Role-aware routing, shared API behavior and business workflows remain pending.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub main at 28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
