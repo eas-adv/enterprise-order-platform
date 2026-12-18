@@ -1,6 +1,6 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Steps 01–03 complete; Step 04 (application shell and frontend architecture) is the next authorized implementation step; frontend business features, browser OIDC and API workflows have not started.
+- **Status:** Steps 01–04 complete; Step 05 (browser OIDC and Keycloak integration) is the next separately gated step. Role-aware routing, shared API behavior and business workflows remain pending.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub main at 28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
@@ -170,7 +170,7 @@ Important API limitations:
 - Initial shell tests for component creation and navigation/main landmarks.
 - Operational architecture documentation in `frontend/README.md`.
 
-**Acceptance boundary:** these source changes are an implementation increment, not yet a verified Step 04 acceptance result. Local clean install/build/test, route behavior, responsive review and accessibility checks remain pending. ST-06-04 remains In progress until the user-run local evidence is reviewed. Steps 05–07 remain untouched.
+**Acceptance result (2026-12-18): Step 04 complete and accepted; ST-06-04 Verified locally.** User-run local evidence at commit `13839af4cd0a679dc1a9fc14f6b984cbfd5c5d3c`: 2 Vitest files / 4 tests passed; production build succeeded; `npm audit` reported 0 vulnerabilities; `git diff --check` passed; local branch and remote commit matched with a clean working tree. Manual review confirmed desktop layout at 1366×828, mobile layout at 390×844, correct `/catalogo` and unknown-route behavior, visible keyboard focus, Tab/Enter navigation, no focus loss/trap, and skip-link transfer to the main landmark. This is a focused manual accessibility review, not a formal WCAG audit. No GitHub Actions workflow was triggered. Steps 05–07 remain untouched by Step 04.
 
 ## 3. User roles and workflow scope
 
