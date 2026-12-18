@@ -469,3 +469,20 @@ This log records actual repository changes and validation evidence for the eight
 - **Acceptance:** ST-06-04 is **Verified locally**. Step 04 is complete within its approved scope. ST-06-05 through ST-06-13 remain governed by their own dependencies and acceptance gates; no work in Steps 05–07 is implied by this closure.
 - **CI policy:** no GitHub Actions workflow was triggered. The approved quota policy remains unchanged.
 - **Next action:** proceed only with the separately authorized Step 05 browser OIDC design/implementation gate; role-aware routing and shared API behavior remain subsequent Steps.
+
+
+## Stage 06 — Step 05 browser OIDC implementation increment
+
+- **Date:** 2026-12-18.
+- **Status:** **In progress; no technical acceptance claimed.**
+- **Branch:** `feat/stage-6-openapi-generation`.
+- **Authorization:** the user approved the consolidated Step 05 architecture and implementation package, including the public Keycloak client, Authorization Code + PKCE S256, volatile in-memory token storage and strict separation from Steps 06 and 07.
+- **Realm reconciliation:** updated `infrastructure/docker/keycloak/realm-export/enterprise-order-platform-realm.json` to include the built-in `basic` client scope in `defaultClientScopes`, matching `backend/src/test/resources/keycloak/enterprise-order-platform-realm.json`. Preserved the public client, standard flow, disabled Direct Access Grants, disabled implicit flow, no client secret and PKCE S256.
+- **Frontend dependency and implementation:** added `angular-auth-oidc-client@22.0.3` to the exact dependency manifest; added custom volatile `AbstractSecurityStorage`, static OIDC configuration, app-initializer callback processing, an authentication service exposing sign-in/sign-out and access-token retrieval, and Portuguese shell controls for login/logout. The development authority is `http://localhost:8081/realms/enterprise-order-platform`; client ID is `enterprise-order-platform-web`; requested scopes are `openid profile email`; refresh-token and silent-renew behavior are disabled.
+- **Storage policy:** no use of `localStorage` or `sessionStorage` is introduced. The in-memory store is intentionally lost on reload. This means the application does not silently restore an OIDC token after a browser reload; a new authentication flow is required. No refresh token or persistent credential is enabled.
+- **Environment limitation:** production OIDC authority and API origin remain empty until approved deployment endpoints are supplied. Production deployment is blocked until these values are configured.
+- **Scope controls:** no role guards, role-aware navigation, HTTP client, bearer interceptor, API services or business workflows were introduced. Backend authorization remains authoritative. The authenticated API acceptance item remains pending and must be demonstrated without prematurely implementing the shared Step 07 HTTP layer.
+- **Tests authored:** memory-storage unit tests and an OIDC service mock in the root shell test. These have not yet been run locally.
+- **Documentation:** frontend README, Stage 06 roadmap and acceptance matrix updated. ST-06-05 is marked In progress, not Verified.
+- **Validation boundary:** GitHub source publication only. The npm lockfile has not yet been regenerated; clean dependency installation, TypeScript/build, Vitest, npm audit, real browser PKCE callback/login/logout, browser storage inspection and authenticated API evidence remain pending. No local execution, Docker or GitHub Actions run is claimed.
+- **Next action:** synchronize the branch to Ubuntu, regenerate `frontend/package-lock.json` with the project-scoped Node/npm version, then run the frontend build, tests and dependency audit. Resolve any compiler/test findings before live Keycloak browser verification.
