@@ -2,7 +2,7 @@
 
 Angular browser application for the Enterprise Order Platform.
 
-This workspace provides the Angular toolchain and the initial application foundation. The application shell, Portuguese navigation, feature route skeleton, shared placeholder page, responsive layout, design tokens and environment configuration are implemented in Step 04. Business workflows, browser OIDC integration, role-aware navigation and API behavior remain assigned to their subsequent Stage 06 steps.
+This workspace provides the Angular toolchain and the initial application foundation. The application shell, Portuguese navigation, feature route skeleton, shared placeholder page, responsive layout, design tokens and environment configuration are implemented in Step 04. Step 05 is implementing browser OIDC with Keycloak Authorization Code + PKCE and volatile in-memory token storage. Role-aware navigation and guards remain Step 06; shared API behavior remains Step 07.
 
 The authoritative scope, architecture, execution sequence and acceptance criteria are documented in the [Stage 06 — Angular Frontend plan](../docs/roadmap/stage-06-frontend.md).
 
@@ -20,6 +20,7 @@ The authoritative scope, architecture, execution sequence and acceptance criteri
 | RxJS | 7.8.2 |
 | Vitest | 5.1.2 |
 | jsdom | 31.3.0 |
+| angular-auth-oidc-client | 22.0.3 |
 
 Exact direct dependency versions are declared in `package.json`. The committed `package-lock.json` records the complete resolved dependency graph.
 
@@ -81,7 +82,7 @@ npm test -- --no-watch --no-progress
 
 The workspace uses Angular's supported unit-test builder with Vitest and jsdom.
 
-The current tests cover application-shell creation, Portuguese navigation/main landmarks, lazy route rendering for the catalog page and the not-found route. The accepted Step 04 baseline has 2 Vitest files and 4 passing tests. These tests do not establish business workflow, OIDC, authorization or API coverage.
+The Step 04 baseline has 2 Vitest files and 4 passing tests. Step 05 adds focused tests for volatile OIDC storage; the current browser login/callback/logout flow is not yet locally validated. These tests do not establish role authorization or API coverage.
 
 ## Dependency security audit
 
@@ -127,3 +128,14 @@ Development uses `http://localhost:8080` as the API origin, matching the backend
 The frontend runs natively on Ubuntu, outside Docker.
 
 Docker Compose is reserved for the project's local infrastructure dependencies, PostgreSQL and Keycloak. Do not introduce a containerized frontend runtime.
+
+
+## Browser authentication — Step 05
+
+The browser client is `enterprise-order-platform-web`, a public Keycloak client using Authorization Code Flow with PKCE S256. The Angular integration uses `angular-auth-oidc-client` 22.0.3 and a custom in-memory `AbstractSecurityStorage` implementation. `sessionStorage`, `localStorage`, refresh tokens and silent renewal are not enabled. Reloading the page discards the application's OIDC state and requires a new authentication flow; this is intentional under the current memory-only policy.
+
+The local Keycloak realm export includes the built-in `basic` default client scope, matching the backend integration-test realm fixture and supplying the standard OIDC subject mapper. Do not add client secrets or enable Direct Access Grants.
+
+Step 05 is not accepted until the lockfile is regenerated, clean installation/build/tests and dependency audit pass, and a real browser login/callback/logout plus browser-storage inspection are evidenced. An authenticated API request is also required by the Stage 06 acceptance plan; it must be demonstrated without introducing the shared API client/interceptor reserved for Step 07.
+
+The production OIDC authority and API origin are intentionally unset pending approved deployment endpoints. Production deployment is blocked until both are configured.
