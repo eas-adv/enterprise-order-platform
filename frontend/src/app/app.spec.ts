@@ -1,5 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
+import { OidcSecurityService } from 'angular-auth-oidc-client';
+import { of } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
 
@@ -7,7 +9,19 @@ describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes)],
+      providers: [
+        provideRouter(routes),
+        {
+          provide: OidcSecurityService,
+          useValue: {
+            isAuthenticated$: of({ isAuthenticated: false, allConfigsAuthenticated: false }),
+            userData$: of({ userData: null, allUserData: [] }),
+            authorize: vi.fn(),
+            logoff: vi.fn(() => of({ isAuthenticated: false })),
+            getAccessToken: vi.fn(() => of('')),
+          },
+        },
+      ],
     }).compileComponents();
   });
 
@@ -23,5 +37,6 @@ describe('App', () => {
     expect(compiled.querySelector('nav[aria-label="Navegação principal"]')).toBeTruthy();
     expect(compiled.querySelector('#main-content')).toBeTruthy();
     expect(compiled.textContent).toContain('Catálogo');
+    expect(compiled.textContent).toContain('Entrar');
   });
 });
