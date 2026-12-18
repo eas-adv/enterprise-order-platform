@@ -1,0 +1,54 @@
+<a class="skip-link" href="#main-content">Pular para o conteúdo</a>
+<div class="app-frame">
+  <aside class="sidebar" aria-label="Navegação principal">
+    <a class="brand" routerLink="/" aria-label="Enterprise Order Platform — início">
+      <span class="brand-mark" aria-hidden="true">E</span>
+      <span class="brand-copy">
+        <strong>Enterprise</strong>
+        <small>Order Platform</small>
+      </span>
+    </a>
+
+    <nav class="navigation">
+      <span class="navigation-heading">PLATAFORMA</span>
+      <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
+        <span class="nav-icon" aria-hidden="true">⌂</span><span>Início</span>
+      </a>
+      <span class="navigation-heading section-heading">OPERAÇÃO</span>
+      <a routerLink="/perfil" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">◎</span><span>Meu perfil</span></a>
+      <a routerLink="/catalogo" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▦</span><span>Catálogo</span></a>
+      <a routerLink="/estoque" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▤</span><span>Estoque</span></a>
+      <a routerLink="/pedidos" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▧</span><span>Pedidos</span></a>
+      <a routerLink="/processamento" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">⇄</span><span>Processamento</span></a>
+      <span class="navigation-heading section-heading">GESTÃO</span>
+      <a routerLink="/administracao/clientes" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">♙</span><span>Clientes</span></a>
+    </nav>
+
+    <div class="sidebar-footer">
+      <span class="status-indicator" aria-hidden="true"></span>
+      <span>Ambiente de desenvolvimento</span>
+    </div>
+  </aside>
+
+  <div class="main-column">
+    <header class="topbar">
+      <div class="topbar-context">
+        <span class="eyebrow">GESTÃO DE OPERAÇÕES</span>
+        <strong>Enterprise Order Platform</strong>
+      </div>
+      <div class="topbar-meta">
+        <span class="environment-tag">DESENVOLVIMENTO</span>
+        <span class="avatar" aria-hidden="true">EP</span>
+      </div>
+    </header>
+
+    <main id="main-content" class="main-content" tabindex="-1" [attr.aria-label]="contentLabel()">
+      <ng-content />
+    </main>
+
+    <footer class="page-footer">
+      <span>Enterprise Order Platform</span>
+      <span>Plataforma de gestão de pedidos</span>
+    </footer>
+  </div>
+</div>
