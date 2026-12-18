@@ -38,7 +38,15 @@
       </div>
       <div class="topbar-meta">
         <span class="environment-tag">DESENVOLVIMENTO</span>
-        <span class="avatar" aria-hidden="true">EP</span>
+        @if (auth.isAuthenticated$ | async; as authState) {
+          @if (authState.isAuthenticated) {
+            <span class="session-label">Sessão autenticada</span>
+            <button class="auth-button" type="button" (click)="auth.signOut()">Sair</button>
+          } @else {
+            <button class="auth-button" type="button" (click)="auth.signIn()">Entrar</button>
+          }
+        }
+
       </div>
     </header>
 
