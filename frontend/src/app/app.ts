@@ -1,12 +1,11 @@
-import { Component, signal } from '@angular/core';
+import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
+import { ApplicationShell } from './core/layout/application-shell/application-shell';
 
 @Component({
-  imports: [RouterOutlet],
+  imports: [ApplicationShell, RouterOutlet],
   selector: 'app-root',
   styleUrl: './app.css',
   templateUrl: './app.html',
 })
-export class App {
-  protected readonly title = signal('enterprise-order-platform');
-}
+export class App {}
