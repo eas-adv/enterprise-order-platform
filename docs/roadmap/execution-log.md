@@ -442,3 +442,17 @@ This log records actual repository changes and validation evidence for the eight
 - **CI policy:** no GitHub Actions workflow was triggered. No machine-wide Node.js or Java defaults were changed; frontend validation used the project-scoped Node runtime.
 - **Acceptance decision:** the workspace, exact dependency baseline, reproducible lockfile, README and required local technical checks satisfy Step 03. ST-06-03 is Verified locally. This does not mark ST-06-04 or any business/OIDC/API workflow complete.
 - **Next action:** proceed to Step 04 — application shell and frontend architecture, preserving the approved host-native runtime and feature-oriented structure.
+
+## Stage 06 — Step 04 application shell implementation increment
+
+- **Date:** 2026-12-18.
+- **Branch:** `feat/stage-6-openapi-generation`.
+- **User decision:** approved the consolidated Step 04 architecture package and selected Brazilian Portuguese (`pt-BR`) for the interface. Repository code, identifiers and documentation remain in English.
+- **Implementation published:** replaced the Angular starter screen with a responsive application shell; added desktop sidebar/mobile horizontal navigation, top context bar, footer, skip link and main-content landmark; added lazy route composition and route titles for overview, profile, catalog, inventory, orders, processing, customer administration and not-found handling.
+- **Presentation foundation:** introduced global semantic design tokens, base styles and visible focus treatment. No visual framework, icon dependency or global state library was added.
+- **Configuration:** added typed development and production environment constants; development API origin matches the documented local backend origin (`http://localhost:8080`); production API origin remains unset pending an approved deployment origin. This is configuration only; no HTTP client is implemented.
+- **Scope controls:** feature pages are explicit non-functional placeholders and do not fabricate business data. No OIDC client, login/logout, token handling, bearer interceptor, API service, role guard or role-filtered navigation was introduced. Steps 05, 06 and 07 remain separate.
+- **Tests authored:** shell creation and presence of Portuguese navigation/main landmark. These tests have not yet been executed locally.
+- **Documentation:** updated `frontend/README.md`, Stage 06 plan and acceptance matrix. ST-06-04 is In progress, not Verified.
+- **Validation boundary:** GitHub source publication only. User-run local `npm ci`, production build, Vitest, route verification, responsive browser review, accessibility review and `git diff --check` remain pending. No Docker, Maven or GitHub Actions execution was performed.
+- **Next action:** synchronize this feature branch to the Ubuntu checkout, inspect the resulting diff, and run the frontend validation using project-scoped Node.js 24.23.0. Record actual command outputs before deciding ST-06-04 acceptance.
