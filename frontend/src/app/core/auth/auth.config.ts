@@ -1,6 +1,6 @@
 import { AbstractSecurityStorage, LogLevel, provideAuth, withAppInitializerAuthCheck } from 'angular-auth-oidc-client';
 import { environment } from '../../../environments/environment';
-import { MemorySecurityStorage } from './memory-security-storage';
+import { HybridSecurityStorage } from './hybrid-security-storage';
 
 export const authProviders = [
   provideAuth(
@@ -19,5 +19,6 @@ export const authProviders = [
     },
     withAppInitializerAuthCheck(),
   ),
-  { provide: AbstractSecurityStorage, useClass: MemorySecurityStorage },
+  { provide: AbstractSecurityStorage, useClass: HybridSecurityStorage },
+  { provide: HybridSecurityStorage, useExisting: AbstractSecurityStorage },
 ];

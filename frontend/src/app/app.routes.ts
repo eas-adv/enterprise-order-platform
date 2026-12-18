@@ -1,4 +1,6 @@
 import { Routes } from '@angular/router';
+import { APPLICATION_ROLES } from './core/auth/auth.service';
+import { roleGuard } from './core/auth/role.guard';
 
 const placeholder = () =>
   import('./shared/feature-placeholder-page').then((module) => module.FeaturePlaceholderPage);
@@ -16,8 +18,10 @@ export const routes: Routes = [
   },
   {
     path: 'perfil',
+    canActivate: [roleGuard],
     loadComponent: placeholder,
     data: {
+      roles: ['CUSTOMER'],
       pageTitle: 'Meu perfil',
       pageDescription: 'Área reservada à consulta e atualização do perfil do cliente.',
     },
@@ -25,8 +29,10 @@ export const routes: Routes = [
   },
   {
     path: 'catalogo',
+    canActivate: [roleGuard],
     loadComponent: placeholder,
     data: {
+      roles: APPLICATION_ROLES,
       pageTitle: 'Catálogo',
       pageDescription: 'Área de consulta de produtos e, futuramente, manutenção administrativa do catálogo.',
     },
@@ -34,17 +40,21 @@ export const routes: Routes = [
   },
   {
     path: 'estoque',
+    canActivate: [roleGuard],
     loadComponent: placeholder,
     data: {
+      roles: APPLICATION_ROLES,
       pageTitle: 'Estoque',
-      pageDescription: 'Área operacional de consulta de saldos e movimentações autorizadas de estoque.',
+      pageDescription: 'Área de consulta de saldos e movimentações autorizadas de estoque.',
     },
     title: 'Estoque | Enterprise Order Platform',
   },
   {
     path: 'pedidos',
+    canActivate: [roleGuard],
     loadComponent: placeholder,
     data: {
+      roles: ['CUSTOMER', 'FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
       pageTitle: 'Pedidos',
       pageDescription: 'Área de acompanhamento e gestão dos pedidos comerciais.',
     },
@@ -52,8 +62,10 @@ export const routes: Routes = [
   },
   {
     path: 'processamento',
+    canActivate: [roleGuard],
     loadComponent: placeholder,
     data: {
+      roles: ['CUSTOMER', 'FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
       pageTitle: 'Processamento',
       pageDescription: 'Área de execução e conclusão das operações de atendimento dos pedidos.',
     },
@@ -61,12 +73,23 @@ export const routes: Routes = [
   },
   {
     path: 'administracao/clientes',
+    canActivate: [roleGuard],
     loadComponent: placeholder,
     data: {
+      roles: ['ADMINISTRATOR'],
       pageTitle: 'Administração de clientes',
       pageDescription: 'Área administrativa para provisionamento e alteração de status de clientes.',
     },
     title: 'Administração de clientes | Enterprise Order Platform',
+  },
+  {
+    path: 'acesso-negado',
+    loadComponent: placeholder,
+    data: {
+      pageTitle: 'Acesso negado',
+      pageDescription: 'Você não possui autorização para acessar este recurso.',
+    },
+    title: 'Acesso negado | Enterprise Order Platform',
   },
   {
     path: '**',

@@ -117,8 +117,8 @@ The 13-step plan is maintained in [Stage 06 — Angular Frontend](stage-06-front
 | Topic | Planning decision | Canonical record |
 |---|---|---|
 | Frontend architecture | Angular 22 standalone components, feature-oriented structure, Angular-native state initially; no NgRx without a demonstrated need | ADR 0003; Stage 06 plan |
-| Browser identity | OIDC Authorization Code + PKCE; Keycloak local; provider-neutral boundary; access tokens memory-only | ADR 0007; Security Architecture |
-| OIDC library | Not selected yet; verify official Angular 22 compatibility and memory-only token behavior before pinning | Stage 06 step 05 |
+| Browser identity | OIDC Authorization Code + PKCE S256; Keycloak local; provider-neutral boundary; tokens and authenticated user data memory-only; narrowly allowlisted temporary OIDC transaction state and public discovery metadata (`authWellKnownEndPoints`) in namespaced sessionStorage; tokens and authenticated user data remain memory-only | ADR 0007; Security Architecture |
+| OIDC library | `angular-auth-oidc-client` 22.0.3; custom hybrid storage isolates temporary PKCE transaction state from memory-only tokens | Stage 06 Step 05; frontend README |
 | Frontend test runner | Not selected yet; select an Angular 22-supported runner and pin it with the workspace | Stage 06 step 03 |
 | API integration | Typed shared client; bearer integration; RFC 9457; pagination; Idempotency-Key | ADR 0008; API Contracts |
 | Customer admin scope | Provisioning and status change only; no customer list/detail API exists in the inspected controller | Stage 06 plan |
@@ -126,3 +126,8 @@ The 13-step plan is maintained in [Stage 06 — Angular Frontend](stage-06-front
 | Fulfillment proof | Optional opaque proof reference only; no file upload | API Contracts; Stage 06 plan |
 | UI framework | No component framework selected; avoid adding one until a concrete need and compatibility review | Stage 06 governance |
 | CI | No GitHub Actions dispatch under the approved quota policy | Delivery governance |
+
+
+## Stage 06 — temporary frontend construction budgets
+
+Approved on 2026-12-18. During frontend construction, Angular component-style budgets are temporarily set to 32 kB warning and 64 kB error per component. Initial bundle budgets remain 500 kB warning and 1 MB error. These limits provide implementation headroom and are not final performance targets. Review and recalibrate all budgets during final frontend quality and production-readiness consolidation.

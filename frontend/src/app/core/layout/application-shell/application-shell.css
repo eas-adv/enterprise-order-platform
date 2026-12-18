@@ -10,8 +10,9 @@
 .navigation-heading { padding: .75rem .7rem .4rem; color: #8294ad; font-size: .65rem; font-weight: 700; letter-spacing: .12em; }
 .section-heading { margin-top: .8rem; }
 .navigation a { display: flex; align-items: center; gap: .8rem; min-height: 2.65rem; padding: .55rem .7rem; border-radius: .55rem; color: #c2cede; font-size: .875rem; text-decoration: none; transition: background .15s ease, color .15s ease; }
-.navigation a:hover { color: white; background: #203650; }
-.navigation a.active { color: white; background: #24558a; font-weight: 650; }
+.navigation a:hover, .navigation a.active { color: white; }
+.navigation a:hover { background: #203650; }
+.navigation a.active { background: #24558a; font-weight: 650; }
 .nav-icon { display: inline-grid; width: 1.25rem; place-items: center; color: #9eb8d7; font-size: 1.1rem; }
 .sidebar-footer { display: flex; align-items: center; gap: .55rem; margin-top: auto; padding: 1rem .5rem .25rem; border-top: 1px solid #2b3b51; color: #9fb0c6; font-size: .68rem; }
 .status-indicator { width: .45rem; height: .45rem; border-radius: 50%; background: #57bd91; }

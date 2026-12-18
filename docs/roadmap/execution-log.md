@@ -486,3 +486,60 @@ This log records actual repository changes and validation evidence for the eight
 - **Documentation:** frontend README, Stage 06 roadmap and acceptance matrix updated. ST-06-05 is marked In progress, not Verified.
 - **Validation boundary:** GitHub source publication only. The npm lockfile has not yet been regenerated; clean dependency installation, TypeScript/build, Vitest, npm audit, real browser PKCE callback/login/logout, browser storage inspection and authenticated API evidence remain pending. No local execution, Docker or GitHub Actions run is claimed.
 - **Next action:** synchronize the branch to Ubuntu, regenerate `frontend/package-lock.json` with the project-scoped Node/npm version, then run the frontend build, tests and dependency audit. Resolve any compiler/test findings before live Keycloak browser verification.
+
+## Stage 06 — Step 05 hybrid OIDC storage clarification
+
+- **Date:** 2026-12-18.
+- **Status:** In progress; no technical acceptance claimed.
+- **Reason for clarification:** the first browser callback attempt exposed that a purely in-memory OIDC transaction store loses the state required to validate the authorization response after the full-page redirect to Keycloak.
+- **Storage decision:** use a custom hybrid `AbstractSecurityStorage`. Only `authStateControl`, `authNonce`, `codeVerifier`, `storageCodeFlowInProgress` and the public discovery metadata `authWellKnownEndPoints` are temporarily persisted in a namespaced `sessionStorage` entry. Access tokens, ID tokens, authentication results and user data remain in memory only. Refresh tokens and silent renewal remain disabled. The implementation does not restore an authenticated application session after reload.
+- **Isolation:** the storage adapter removes only its own namespaced transaction entries; it does not clear unrelated browser session storage.
+- **Automated local validation (user-run):** 10 Vitest tests passed across 3 files; production build succeeded; `git diff --check` passed. The build emitted a non-blocking application-shell CSS budget warning of 16 bytes.
+- **Remaining acceptance evidence:** real browser login and callback, transaction cleanup, logout, reload behavior, browser storage inspection and authenticated API request. ST-06-05 remains In progress until all acceptance evidence is collected.
+- **Historical note:** this clarification supersedes the earlier Step 05 planning/implementation statements that no `sessionStorage` was used. Those entries remain unchanged as a record of the earlier implementation increment.
+
+
+### 2026-12-18 — OIDC browser validation and logout storage cleanup
+
+- **Automated validation:** all 12 frontend tests passed; production build passed with a non-blocking 16-byte CSS budget warning; `git diff --check` passed.
+- **Browser validation:** successful initial login, logout and subsequent new login through Keycloak.
+- **Storage inspection after logout:** `authStateControl`, `authNonce`, `codeVerifier` and `storageCodeFlowInProgress` were absent; `authWellKnownEndPoints` remained; no token-related fields were found; `localStorage` was empty.
+- **Logout implementation:** `HybridSecurityStorage.clearAuthenticationTransactionState()` removes the transient authorization transaction fields while preserving public discovery metadata before OIDC logout.
+- **Remaining acceptance evidence:** page-reload behavior and authenticated API request remain pending. Step 05 is not declared fully accepted.
+
+### 2026-12-18 — Step 05: live Keycloak-to-Spring authorization validation
+
+- **Status:** ST-06-05 Verified locally; ST-06-06 and subsequent criteria remain pending.
+- **Runtime identity:** Keycloak user `eop.oidc.test`, with the realm role `CUSTOMER` directly assigned (`Inherited: False`).
+- **Live token validation:** access token obtained from the authenticated Angular application and supplied locally to the backend test commands; token was not included in the execution record.
+- **Positive authorization:** `GET /api/products` with the CUSTOMER token returned HTTP 200.
+- **Negative authorization:** `GET /v3/api-docs` with the same CUSTOMER token returned HTTP 403, consistent with the `ADMINISTRATOR` restriction.
+- **Unauthenticated behavior:** `GET /api/products` without a token returned HTTP 401 (previously verified).
+- **Reload behavior:** after browser F5, the application returned to the `Entrar` state, consistent with the documented memory-only authentication session.
+- **Conclusion:** live evidence confirms acceptance of the Keycloak-issued JWT by Spring, recognition of the CUSTOMER authority, and enforcement of the tested endpoint authorization boundary. This does not validate every realm role, frontend role-aware navigation/guards, or business workflows.
+- **CI:** no GitHub Actions workflow was triggered.
+
+
+### 2026-12-18 — Step 06: role-aware navigation and route authorization
+
+- **Status:** ST-06-06 Verified locally; implementation and local acceptance evidence recorded.
+- **Authorization basis:** Security Architecture and backend method-level authorization. The frontend route guard and menu are navigation/UX controls only; the backend remains the authoritative security boundary.
+- **Role model:** frontend role extraction reads the `realm_access.roles` claim from the access token and allowlists `CUSTOMER`, `INVENTORY_OPERATOR`, `FULFILLMENT_OPERATOR` and `ADMINISTRATOR`.
+- **Route authorization:** `/perfil` is restricted to `CUSTOMER`; `/catalogo` and `/estoque` are available to all four application roles; `/pedidos` and `/processamento` are available to `CUSTOMER`, `FULFILLMENT_OPERATOR` and `ADMINISTRATOR`; `/administracao/clientes` is restricted to `ADMINISTRATOR`.
+- **Public routes:** `/` (overview) and `/acesso-negado` are public. The landing page and its navigation entry remain available without authentication; the shell continues to expose the `Entrar` control.
+- **Navigation:** menu entries are filtered according to the authenticated user's recognized application roles. The `Início` entry is always visible.
+- **Automated validation (user-run):** 32 tests passed across 4 files: 8 hybrid security storage tests, 18 role-guard tests, 4 route tests and 2 application-shell tests. The role-guard tests cover positive authorization for each of the four roles, cross-role denials and missing role metadata.
+- **Build and repository checks (user-run):** `npm run build` succeeded; `git diff --check` passed. The build continues to emit a non-blocking warning because `application-shell.css` is 4.02 kB against a 4.00 kB budget (16 bytes over).
+- **Live browser validation:** with a real Keycloak-authenticated `CUSTOMER` session, the user confirmed the expected six navigation entries (Início, Catálogo, Estoque, Pedidos, Processamento and Meu perfil); direct navigation to `/administracao/clientes` was denied and redirected to `/acesso-negado`; direct navigation to `/perfil` was permitted. After logout, the user confirmed the public landing page `/` displayed the overview and `Entrar` control. This verifies the tested CUSTOMER and unauthenticated flows only.
+- **Coverage boundary:** `INVENTORY_OPERATOR`, `FULFILLMENT_OPERATOR` and `ADMINISTRATOR` were covered by automated guard tests, but no live browser session for those roles was exercised. No claim is made that all role-specific business operations have been validated; those belong to subsequent API/business workflow steps.
+- **CI and publication:** no GitHub Actions workflow was triggered. No commit or push is included in this step.
+
+
+### 2026-12-18 — frontend construction budgets and role source
+
+- **Construction budget:** approved temporary Angular `anyComponentStyle` limits of 32 kB warning and 64 kB error. Initial bundle budgets remain unchanged at 500 kB warning and 1 MB error.
+- **Final review:** component-style and initial-bundle budgets must be reassessed during frontend quality consolidation; temporary construction limits are not final performance acceptance criteria.
+- **Automated validation (user-run):** 38 frontend tests passed across 5 files; `npm test -- --watch=false` returned exit code 0.
+- **Production build:** the build passed before the budget adjustment, with the previous CSS budget warning. A production build using the new budget configuration remains pending.
+- **Role source change:** frontend role extraction now uses the OIDC library's `userData$` result and the `realm_access.roles` claim from UserInfo, with an allowlist of application roles. Real Keycloak UserInfo delivery of this claim remains unverified.
+- **Acceptance:** ST-06-06 returns to In progress until the updated role source is validated against a live Keycloak UserInfo response and the relevant browser authorization flows.

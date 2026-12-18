@@ -14,14 +14,39 @@
       <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">
         <span class="nav-icon" aria-hidden="true">⌂</span><span>Início</span>
       </a>
-      <span class="navigation-heading section-heading">OPERAÇÃO</span>
-      <a routerLink="/perfil" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">◎</span><span>Meu perfil</span></a>
-      <a routerLink="/catalogo" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▦</span><span>Catálogo</span></a>
-      <a routerLink="/estoque" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▤</span><span>Estoque</span></a>
-      <a routerLink="/pedidos" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▧</span><span>Pedidos</span></a>
-      <a routerLink="/processamento" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">⇄</span><span>Processamento</span></a>
-      <span class="navigation-heading section-heading">GESTÃO</span>
-      <a routerLink="/administracao/clientes" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">♙</span><span>Clientes</span></a>
+
+      @if (auth.roles$ | async; as roles) {
+        @if (roles.includes('CUSTOMER') ||
+             roles.includes('INVENTORY_OPERATOR') ||
+             roles.includes('FULFILLMENT_OPERATOR') ||
+             roles.includes('ADMINISTRATOR')) {
+          <span class="navigation-heading section-heading">OPERAÇÃO</span>
+        }
+
+        @if (roles.includes('CUSTOMER')) {
+          <a routerLink="/perfil" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">◎</span><span>Meu perfil</span></a>
+        }
+
+        @if (roles.includes('CUSTOMER') ||
+             roles.includes('INVENTORY_OPERATOR') ||
+             roles.includes('FULFILLMENT_OPERATOR') ||
+             roles.includes('ADMINISTRATOR')) {
+          <a routerLink="/catalogo" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▦</span><span>Catálogo</span></a>
+          <a routerLink="/estoque" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▤</span><span>Estoque</span></a>
+        }
+
+        @if (roles.includes('CUSTOMER') ||
+             roles.includes('FULFILLMENT_OPERATOR') ||
+             roles.includes('ADMINISTRATOR')) {
+          <a routerLink="/pedidos" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▧</span><span>Pedidos</span></a>
+          <a routerLink="/processamento" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">⇄</span><span>Processamento</span></a>
+        }
+
+        @if (roles.includes('ADMINISTRATOR')) {
+          <span class="navigation-heading section-heading">GESTÃO</span>
+          <a routerLink="/administracao/clientes" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">♙</span><span>Clientes</span></a>
+        }
+      }
     </nav>
 
     <div class="sidebar-footer">
@@ -46,7 +71,6 @@
             <button class="auth-button" type="button" (click)="auth.signIn()">Entrar</button>
           }
         }
-
       </div>
     </header>
 

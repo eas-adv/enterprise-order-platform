@@ -132,7 +132,7 @@ Docker Compose is reserved for the project's local infrastructure dependencies, 
 
 ## Browser authentication — Step 05
 
-The browser client is `enterprise-order-platform-web`, a public Keycloak client using Authorization Code Flow with PKCE S256. The Angular integration uses `angular-auth-oidc-client` 22.0.3 and a custom in-memory `AbstractSecurityStorage` implementation. `sessionStorage`, `localStorage`, refresh tokens and silent renewal are not enabled. Reloading the page discards the application's OIDC state and requires a new authentication flow; this is intentional under the current memory-only policy.
+The browser client is `enterprise-order-platform-web`, a public Keycloak client using Authorization Code Flow with PKCE S256. The Angular integration uses `angular-auth-oidc-client` 22.0.3 and a custom `HybridSecurityStorage` implementation. Only the OIDC transaction fields `authStateControl`, `authNonce`, `codeVerifier`, `storageCodeFlowInProgress` and `authWellKnownEndPoints` are temporarily stored in a namespaced `sessionStorage` entry so the same-tab Authorization Code + PKCE callback can complete after the identity-provider redirect. Access tokens, ID tokens, authentication results and user data remain in memory only. No token is stored in `sessionStorage` or `localStorage`; refresh tokens and silent renewal are disabled. A page reload does not restore the authenticated application state: a new authentication flow is required.
 
 The local Keycloak realm export includes the built-in `basic` default client scope, matching the backend integration-test realm fixture and supplying the standard OIDC subject mapper. Do not add client secrets or enable Direct Access Grants.
 

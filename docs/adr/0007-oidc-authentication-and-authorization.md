@@ -7,7 +7,7 @@
 Angular needs browser authentication and the API needs verifiable identity claims without implementing password storage and authentication flows in the business application.
 
 ## Decision
-Use OIDC/OAuth 2.0 Authorization Code Flow with PKCE for Angular. Use Keycloak as local development identity provider. The backend is a Spring Security Resource Server validating bearer JWTs. Access tokens remain in Angular memory, not localStorage/sessionStorage. Map external identity by (issuer, subject) to an internal identity/customer record. Keycloak is not the commercial customer source of truth.
+Use OIDC/OAuth 2.0 Authorization Code Flow with PKCE S256 for Angular and Keycloak as the local development identity provider. The backend is a Spring Security Resource Server validating bearer JWTs. Access tokens, ID tokens, authentication results and user data remain in Angular memory; they are not persisted in localStorage or sessionStorage. A narrowly scoped, namespaced sessionStorage entry may temporarily hold only `authStateControl`, `authNonce`, `codeVerifier`, `storageCodeFlowInProgress` and `authWellKnownEndPoints` to complete the same-tab Authorization Code + PKCE callback after the identity-provider redirect. These transaction values are not an authenticated session. Refresh tokens and silent renewal are disabled. Map external identity by (issuer, subject) to an internal identity/customer record. Keycloak is not the commercial customer source of truth.
 
 Roles: CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR, ADMINISTRATOR. Authorization combines role checks and resource ownership.
 
