@@ -81,7 +81,7 @@ npm test -- --no-watch --no-progress
 
 The workspace uses Angular's supported unit-test builder with Vitest and jsdom.
 
-The current tests cover application-shell creation and the presence of the Portuguese navigation/main landmark. They do not establish business workflow, OIDC, authorization or API coverage.
+The current tests cover application-shell creation, Portuguese navigation/main landmarks, lazy route rendering for the catalog page and the not-found route. The accepted Step 04 baseline has 2 Vitest files and 4 passing tests. These tests do not establish business workflow, OIDC, authorization or API coverage.
 
 ## Dependency security audit
 
