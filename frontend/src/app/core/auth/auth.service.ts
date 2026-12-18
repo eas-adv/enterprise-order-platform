@@ -12,8 +12,8 @@ export class AuthService {
     this.oidc.authorize();
   }
 
-  signOut() {
-    return this.oidc.logoff();
+  signOut(): void {
+    this.oidc.logoff().subscribe();
   }
 
   getAccessToken() {
