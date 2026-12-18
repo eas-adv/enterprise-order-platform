@@ -2,7 +2,7 @@
 
 Angular browser application for the Enterprise Order Platform.
 
-This workspace is the toolchain foundation for Stage 06. Business features, browser OIDC integration and API workflows are implemented in subsequent steps.
+This workspace provides the Angular toolchain and the initial application foundation. The application shell, Portuguese navigation, feature route skeleton, shared placeholder page, responsive layout, design tokens and environment configuration are implemented in Step 04. Business workflows, browser OIDC integration, role-aware navigation and API behavior remain assigned to their subsequent Stage 06 steps.
 
 The authoritative scope, architecture, execution sequence and acceptance criteria are documented in the [Stage 06 — Angular Frontend plan](../docs/roadmap/stage-06-frontend.md).
 
@@ -81,7 +81,7 @@ npm test -- --no-watch --no-progress
 
 The workspace uses Angular's supported unit-test builder with Vitest and jsdom.
 
-The initial scaffold tests verify workspace creation and basic rendering only. They are not evidence of completed business workflows or feature-level coverage.
+The current tests cover application-shell creation and the presence of the Portuguese navigation/main landmark. They do not establish business workflow, OIDC, authorization or API coverage.
 
 ## Dependency security audit
 
@@ -102,6 +102,25 @@ Review dependency advisories before introducing or upgrading packages.
 - No server-side rendering in this stage.
 - No global state framework or visual component framework in the initial baseline.
 - Browser OIDC and API integration are implemented in their designated Stage 06 steps.
+
+## Application architecture
+
+The source tree separates:
+- `core/`: application-wide layout and technical composition.
+- `shared/`: reusable presentation primitives and neutral placeholder pages.
+- `features/`: route-level business areas, introduced as implementation progresses.
+- `environments/`: typed, non-secret environment configuration.
+- `styles/`: global visual foundations and design tokens.
+
+The application shell provides a responsive navigation frame, a skip link, a main-content landmark and route outlet. The visible navigation is a structural scaffold only; it is not role-filtered and must not be interpreted as authorization. Role-aware navigation and route guards belong to Step 06, after OIDC is accepted in Step 05.
+
+Feature route placeholders explicitly state that their workflows are not yet enabled. They do not call the backend, display fabricated business data or imply that an operation is available.
+
+The interface language is Brazilian Portuguese (`pt-BR`). Source code, identifiers and repository documentation remain in English.
+
+### Environment configuration
+
+Development uses `http://localhost:8080` as the API origin, matching the backend's local default. Production configuration deliberately leaves the API origin empty until a deployment origin is approved. No secrets or tokens belong in these files. The environment value is only a configuration foundation; no HTTP client or API integration is implemented in Step 04.
 
 ## Runtime and infrastructure boundary
 
