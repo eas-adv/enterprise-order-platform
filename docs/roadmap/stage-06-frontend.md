@@ -144,6 +144,34 @@ Important API limitations:
 
 **Step 03 exit evidence and acceptance:** Commit `feec364e0682f179ed1280bc8aaa8a0c820da006` (`feat(frontend): establish Angular 22 workspace baseline`) is published on `feat/stage-6-openapi-generation`; the post-push fetch confirmed local and remote HEAD equality. The commit contains the Angular workspace, project configuration, exact direct-dependency manifest, npm lockfile, initial Vitest spec and operational README. Validated runtime: Node.js `24.23.0`, npm `11.21.3`; Angular framework `22.3.4`, CLI/Build `22.3.2`, TypeScript `6.0.3`, RxJS `7.8.2`, Vitest `5.1.2`, jsdom `31.3.0`, Prettier `3.10.3` and tslib `2.9.1`. `npm ls --depth=0`, clean `npm ci`, production `npm run build`, `npm test -- --no-watch --no-progress` (1 file, 2 tests passed), `npm audit` (0 vulnerabilities), manifest/lockfile consistency (0 divergences; lockfile v3) and `git diff --check` all returned exit code 0. Lockfile SHA-256: `270c2b63717531d752bbd8e87a1d394a64c4a85757d4a36775e2401fbf8809b7`. Four dependency install scripts remain unapproved (`@parcel/watcher`, `esbuild`, `lmdb`, `msgpackr-extract`); clean install, build and tests passed without approving them. The two tests are scaffold-only and do not establish business-feature coverage. No GitHub Actions workflow was triggered. **Exit decision:** Step 03 is complete and accepted; ST-06-03 is Verified locally. Step 04 is released.
 
+## 2.8 Step 04 — Application shell and frontend architecture
+
+**Decision and implementation baseline (2026-12-18):** the user approved the Step 04 architecture package and selected Brazilian Portuguese (`pt-BR`) for the interface. Repository source, identifiers and documentation remain in English.
+
+**Architecture**
+- Use Angular standalone components and feature-oriented route composition. Keep `core/` for application-wide composition/layout, `shared/` for reusable presentation primitives, `features/` for route-level business areas, and `environments/` for non-secret configuration.
+- Implement a responsive application shell with a desktop sidebar, compact mobile navigation, top context bar, footer, skip link and main-content landmark.
+- Use Angular Router lazy component loading and route titles. Feature routes are structural placeholders only; they must not fabricate data or claim business operations are available.
+- Centralize visual tokens in global CSS. Do not add a UI component framework, icon package, global state library or other dependency in this step.
+- Keep state Angular-native. No OIDC client, bearer interceptor, API client, role guard or role-derived menu is introduced in Step 04.
+- Development API origin is `http://localhost:8080`, consistent with the backend local contract. Production API origin remains intentionally empty until a deployment origin is approved. Environment configuration contains no secrets and does not itself implement HTTP integration.
+- Backend authorization remains authoritative. The navigation scaffold is not a security boundary; role-aware menus and route guards belong to Step 06 after browser OIDC acceptance in Step 05.
+
+**Accessibility and responsive behavior**
+- Use semantic navigation and main landmarks, keyboard-accessible links, visible focus, a skip link, responsive layout and readable mobile navigation.
+- Do not claim formal WCAG conformance without a dedicated audit.
+- Keep explicit placeholders honest: no invented customer directory, inventory history, fulfillment upload or other unsupported API capability.
+
+**Implementation evidence currently published**
+- Responsive application shell and shared route placeholder component.
+- Portuguese navigation and route titles for overview, profile, catalog, inventory, orders, processing and customer administration.
+- Typed development/production environment constants and Angular production file replacement.
+- Global design tokens, focus styling, reduced visual complexity and mobile breakpoints.
+- Initial shell tests for component creation and navigation/main landmarks.
+- Operational architecture documentation in `frontend/README.md`.
+
+**Acceptance boundary:** these source changes are an implementation increment, not yet a verified Step 04 acceptance result. Local clean install/build/test, route behavior, responsive review and accessibility checks remain pending. ST-06-04 remains In progress until the user-run local evidence is reviewed. Steps 05–07 remain untouched.
+
 ## 3. User roles and workflow scope
 
 ### CUSTOMER
