@@ -97,6 +97,29 @@ Both published ports bind to loopback. Compose includes health checks for Postgr
 
 The PostgreSQL initialization script runs only on an empty data volume. Editing credentials in `.env` after initialization does not rotate passwords already stored in PostgreSQL. Database reset procedures must be deliberate and account for data loss; do not delete the volume as routine troubleshooting.
 
+## Local Keycloak test users
+
+The local Keycloak realm is `enterprise-order-platform`, available at `http://localhost:8081`. The following human test accounts are maintained manually in that realm for local application authentication and role-authorization checks:
+
+| Username | Email | First name | Last name | Expected realm role |
+|---|---|---|---|---|
+| `admin` | `admin@localhost.local` | Admin | Test | `ADMINISTRATOR` |
+| `customer` | `customer@localhost.local` | Customer | Test | `CUSTOMER` |
+| `inventory` | `inventory@localhost.local` | Inventory | Test | `INVENTORY_OPERATOR` |
+| `fulfillment` | `fulfillment@localhost.local` | Fulfillment | Test | `FULFILLMENT_OPERATOR` |
+
+Account conventions and safeguards:
+
+- Keep one dedicated account per application role. Assign only the corresponding realm role shown above; do not grant all roles to a single test account.
+- Keep all four accounts enabled. Set a separate local-only password for each account and disable the temporary-password requirement after setting it, so interactive OIDC login does not stop at a forced password update.
+- These are local development identities, not production users. Never reuse their passwords elsewhere or commit/store passwords in repository files, environment samples, scripts, fixtures, screenshots, or chat.
+- The Keycloak bootstrap administrator configured by `KEYCLOAK_ADMIN_USERNAME` and `KEYCLOAK_ADMIN_PASSWORD` in the ignored local `.env` is an infrastructure administrator for the Keycloak `master` realm. It is distinct from the application account `admin` and its `ADMINISTRATOR` realm role.
+- The realm export at `infrastructure/docker/keycloak/realm-export/enterprise-order-platform-realm.json` defines the realm, client, and realm roles; it intentionally does not export these local human accounts or their credentials. After recreating the Keycloak realm/database from a clean environment, recreate the four accounts and assign their roles in the Keycloak Admin Console.
+- The `CUSTOMER` role alone does not create or activate an application customer. The `customer` identity must also be linked to an active customer record in the application database using the authenticated Keycloak subject (`sub`). Do not assume a Keycloak user ID remains stable if the account is deleted and recreated; obtain the current subject before provisioning or troubleshooting the mapping.
+- The `INVENTORY_OPERATOR` and `FULFILLMENT_OPERATOR` accounts may likewise require domain data or workflow state before their respective business operations can be exercised.
+
+To inspect or maintain these accounts, open **Users** in the `enterprise-order-platform` realm, select the account, and verify its **Details**, **Credentials**, and **Role mapping** tabs. A user-list entry proves only that the account exists; verify the expected realm role under **Role mapping** before treating the account as ready for authorization testing.
+
 ## Daily infrastructure lifecycle
 
 Start Docker on demand, then use:
