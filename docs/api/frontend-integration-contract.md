@@ -32,8 +32,8 @@ The configured Angular origin must match the browser origin exactly. Do not use 
 |---|---|---|---|
 | `GET /api/customers/me` | None | `CustomerResponse` | CUSTOMER only; issuer+subject resolves the caller's own profile. |
 | `PUT /api/customers/me` | `CustomerProfileRequest` | `CustomerResponse` | CUSTOMER only; updates own profile. |
-| `POST /api/customers` | `ProvisionCustomerRequest` | 201, `CustomerResponse` | ADMINISTRATOR only; identity subject is supplied by administrator; issuer is derived from administrator JWT. Provisioning is audited. |
-| `PATCH /api/customers/{customerId}/status` | `{ "status": "ACTIVE" | "INACTIVE" }` | `CustomerResponse` | ADMINISTRATOR only; audited status change. |
+| `POST /api/customers` | `ProvisionCustomerRequest` | 201, `CustomerResponse` | **Transitional implementation only:** ADMINISTRATOR supplies `identitySubject`; not part of the approved target. |
+| `PATCH /api/customers/{customerId}/status` | `{ "status": "ACTIVE" | "INACTIVE" }` | `CustomerResponse` | **Transitional implementation only:** current lifecycle contract; target lifecycle is defined by ADR 0012. |
 
 **CustomerProfileRequest**
 - `type`: required enum `INDIVIDUAL` or `LEGAL_ENTITY` (the backend enum is `CustomerType`).
@@ -45,7 +45,7 @@ The configured Angular origin must match the browser origin exactly. Do not use 
 
 **CustomerResponse** contains `id`, `type`, `commercialName`, `fullName`, `legalName`, `tradeName`, `taxIdentifier`, `email`, `phone`, `status`, `createdAt`, and `updatedAt`. The tax identifier is returned by this API; do not place it in logs, telemetry, browser persistence, or error diagnostics.
 
-There is no customer collection GET or customer-by-ID GET endpoint. The administrator UI is limited to provisioning and status change; do not build a customer directory, search, or detail screen.
+There is currently no customer collection GET or customer-by-ID GET endpoint. The approved target requires a paginated administrator review queue and account details; these capabilities must be implemented before the target administration UI is accepted.
 
 ### 2.2 Catalog
 
@@ -176,10 +176,14 @@ The OpenAPI document is generated from the implemented Spring MVC API, consisten
 - Security/CORS: `security/SecurityConfiguration.java`; `application-local.yml`; `SecurityHttpIntegrationTest.java`.
 - Canonical rules: [API Contracts](../architecture/api-contracts.md), [API conventions](conventions.md), [Security Architecture](../architecture/security-architecture.md), ADR 0007 and ADR 0008.
 
-## Customer identity provisioning — approved target direction (ADR 0012)
+## Customer signup, onboarding and approval — approved target (ADR 0012)
 
-**Current contract (not yet replaced):** `POST /api/customers` accepts `ProvisionCustomerRequest` with a required administrator-supplied `identitySubject` and nested customer profile. This reflects the currently implemented backend and frontend, not the approved target.
+**Current implementation (transitional):** POST /api/customers accepts ProvisionCustomerRequest with an administrator-supplied identitySubject; PATCH /api/customers/{customerId}/status uses the current ACTIVE/INACTIVE lifecycle. These are factual descriptions of the existing source only. They are not the approved target and must be replaced during implementation.
 
-**Approved target:** the Angular administrator form submits customer profile data without an identity subject. The backend creates the Keycloak identity through the Admin REST API, assigns `CUSTOMER`, captures the subject and persists the customer plus external identity mapping. The target endpoint path, request/response DTOs, idempotency header and pending-operation response semantics must be designed and documented before implementation; do not infer that this API already exists.
+**Approved target:** Angular exposes public Create account and Sign in actions. Signup redirects to Keycloak's native registration flow; signin uses OIDC Authorization Code + PKCE. Keycloak manages credentials, configured username/email uniqueness, email verification and identity. No public account-existence lookup endpoint is allowed. After authentication, Angular sends the access token as a bearer token to the EOP backend.
 
-The operation must be administrator-only and idempotent. A successful response may be returned only after customer, identity mapping and operation completion commit atomically in PostgreSQL. Pending/uncertain outcomes must be correlated and safely represented. The backend alone holds Keycloak administrative credentials. See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md) for orchestration, compensation and reconciliation rules.
+The backend validates the token and derives iss and sub; the browser never supplies a trusted identity subject. If the principal is not linked, the authenticated user can submit the commercial profile. The backend creates the customer profile, Identity-owned mapping and audit fact in one PostgreSQL transaction, with initial status PENDING_APPROVAL. Repeated requests return the existing account state. An identity without an EOP account is a valid resumable state; no cleanup or reconciliation is needed.
+
+The target administrator experience requires a paginated customer review queue, account details, approve/reject, suspend and reactivate actions. The target lifecycle is PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED. The target onboarding and administration endpoint paths/DTOs are not yet implemented or finalized; do not infer that they exist.
+
+The Keycloak registration flow must grant only CUSTOMER to new customer identities. The exact restricted Keycloak 26.8.3 mechanism is an implementation gate. Do not use a global CUSTOMER default role or grant Users.manage to the EOP backend. See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md).
