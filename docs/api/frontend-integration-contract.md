@@ -175,3 +175,11 @@ The OpenAPI document is generated from the implemented Spring MVC API, consisten
 - Pagination and business behavior: Catalog `ProductPageRequest` / `CatalogProductPageRequest`; Inventory `InventoryQueryService`; Orders `OrderPlacementService`.
 - Security/CORS: `security/SecurityConfiguration.java`; `application-local.yml`; `SecurityHttpIntegrationTest.java`.
 - Canonical rules: [API Contracts](../architecture/api-contracts.md), [API conventions](conventions.md), [Security Architecture](../architecture/security-architecture.md), ADR 0007 and ADR 0008.
+
+## Customer identity provisioning — approved target direction (ADR 0012)
+
+**Current contract (not yet replaced):** `POST /api/customers` accepts `ProvisionCustomerRequest` with a required administrator-supplied `identitySubject` and nested customer profile. This reflects the currently implemented backend and frontend, not the approved target.
+
+**Approved target:** the Angular administrator form submits customer profile data without an identity subject. The backend creates the Keycloak identity through the Admin REST API, assigns `CUSTOMER`, captures the subject and persists the customer plus external identity mapping. The target endpoint path, request/response DTOs, idempotency header and pending-operation response semantics must be designed and documented before implementation; do not infer that this API already exists.
+
+The operation must be administrator-only and idempotent. A successful response may be returned only after customer, identity mapping and operation completion commit atomically in PostgreSQL. Pending/uncertain outcomes must be correlated and safely represented. The backend alone holds Keycloak administrative credentials. See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md) for orchestration, compensation and reconciliation rules.
