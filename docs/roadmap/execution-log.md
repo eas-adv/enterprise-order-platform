@@ -581,3 +581,14 @@ This log records actual repository changes and validation evidence for the eight
 - **Environment identities:** local Keycloak test accounts are documented in `docs/development/local-environment.md`; their current realm user IDs were confirmed by the user in this conversation. Do not record passwords, tokens or customer tax identifiers in this log.
 - **Next action:** fast-forward the clean local checkout to `main`, run the current frontend test/build/audit checks, then provision the CUSTOMER profile through `POST /api/customers` using an ADMINISTRATOR token and the verified CUSTOMER subject. Continue with live API/browser checks and implement the missing completion-evidence presentation before accepting Step 08.
 - **CI policy:** no GitHub Actions workflow was triggered.
+
+
+## 2026-12-20 — Stage 06 Step 08 frontend validation and completion-evidence presentation
+
+- **Automated validation (user-run):** synchronized local `main` to `edaaf840abfaecb825256585dda85bdbc251b94b`; Node.js 24.23.0 and npm 11.21.3; `npm ci` completed; Vitest passed **100 tests across 15 files**; Angular production build succeeded; `npm audit` reported **0 vulnerabilities**; `git diff --check` passed; final local HEAD matched `origin/main`, working tree was clean, and the command exit code was **0**.
+- **Evidence:** `~/.local/state/enterprise-order-platform/validation/stage-6-step-08-customer-frontend-20261220-163757.log`; matching `.exit` contains `0`.
+- **Implementation increment after that validation:** customer order details now request `GET /api/processing/orders/{orderId}/completion` for COMPLETED orders and present fulfillment method, completion timestamp and optional opaque proof reference. Loading, safe error and retry states were added; evidence is not requested for non-completed orders. Focused component tests cover successful presentation, non-completed orders and retry. Commits: `2c38b769ae079b5903be45eae104467c6da94b62` and `9451975184d2aaf50bf22010b20cecd58526914b`.
+- **Validation boundary:** the 100-test/build/audit evidence predates the completion-evidence UI increment. A fresh synchronized test/build is required before claiming that increment validated.
+- **Still pending:** provision the CUSTOMER profile through the administrator-only `POST /api/customers` endpoint using the verified Keycloak subject; verify `GET /api/customers/me`; execute customer profile/catalog/availability/order/history/cancellation and completion-evidence workflows against the running API; inspect the browser experience. Do not insert identity mappings directly into PostgreSQL or enable Direct Access Grants as a workaround.
+- **Status:** ST-06-08 remains In progress. No live API or browser success is claimed. Steps 09–11 remain pending.
+- **CI policy:** no GitHub Actions workflow was triggered.
