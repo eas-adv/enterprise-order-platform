@@ -60,7 +60,6 @@ describe('CustomerAdministrationPage', () => {
 
   it('provisions an individual customer with normalized values and the supplied Keycloak subject', async () => {
     const fixture = TestBed.createComponent(CustomerAdministrationPage);
-    fixture.detectChanges();
 
     const component = fixture.componentInstance;
     component.form.setValue({
@@ -73,6 +72,7 @@ describe('CustomerAdministrationPage', () => {
       email: ' customer@example.test ',
       phone: ' +5511999999999 ',
     });
+    fixture.detectChanges();
     component.provision();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -155,8 +155,8 @@ describe('CustomerAdministrationPage', () => {
 
   it('changes status for the provisioned customer and updates the displayed state', async () => {
     const fixture = TestBed.createComponent(CustomerAdministrationPage);
-    fixture.detectChanges();
     fixture.componentInstance.customer = customer;
+    fixture.detectChanges();
 
     fixture.componentInstance.changeStatus('INACTIVE');
     await fixture.whenStable();
@@ -164,6 +164,8 @@ describe('CustomerAdministrationPage', () => {
 
     expect(api.changeStatus).toHaveBeenCalledWith('customer-123', { status: 'INACTIVE' });
     expect(fixture.componentInstance.customer?.status).toBe('INACTIVE');
+    expect(fixture.componentInstance.successMessage).toBe('Cadastro inativado com sucesso.');
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Cadastro inativado com sucesso.');
   });
 
