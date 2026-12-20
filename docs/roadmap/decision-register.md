@@ -32,7 +32,7 @@ All nine Stage 5.0 decision areas were approved and closed on 2026-12-16. Canoni
 | Idempotency canonicalization | Versioned v1; normalized UUIDs; sorted unique lines; fulfillment/address included; SHA-256 UTF-8; exact replay; 409 on mismatch | Business Rules; Persistence; ADR 0006 |
 | Audit direction | Producers call Audit's published contract in same transaction; Audit has no producer dependencies; no direct table writes | Module Boundaries; ADR 0004 |
 | Opening stock | One-time positive audited OPENING_BALANCE per product | Business Rules; ADR 0006 |
-| Customer lifecycle | ACTIVE/INACTIVE; inactive blocked from ordering; unique CPF/CNPJ across both; audited admin status changes | Business Rules; Domain Model; ADR 0007 |
+| Customer lifecycle | PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED; ACTIVE-only commercial eligibility; unique CPF/CNPJ across all states; audited admin decisions | Business Rules; Domain Model; ADR 0012 |
 | Notifications | No MVP delivery or attempt/outcome persistence; extension seam only | ADR 0009; Stage 05 plan |
 
 ## Stage 5.2 Catalog decisions — approved
@@ -119,7 +119,7 @@ The 13-step plan is maintained in [Stage 06 — Angular Frontend](stage-06-front
 |---|---|---|
 | Frontend architecture | Angular 22 standalone components, feature-oriented structure, Angular-native state initially; no NgRx without a demonstrated need | ADR 0003; Stage 06 plan |
 | Browser identity | OIDC Authorization Code + PKCE S256; Keycloak local; provider-neutral boundary; tokens and authenticated user data memory-only; narrowly allowlisted temporary OIDC transaction state and public discovery metadata (`authWellKnownEndPoints`) in namespaced sessionStorage; tokens and authenticated user data remain memory-only | ADR 0007; Security Architecture |
-| OIDC library | `angular-auth-oidc-client` 22.0.3; custom hybrid storage isolates temporary PKCE transaction state from memory-only tokens | Stage 06 Step 05; frontend README |
+| OIDC library | `angular-auth-oidc-client` 22.0.3; accepted tab-scoped `sessionStorage` behavior; no `localStorage`, refresh tokens or silent renewal | Stage 06 Step 05; frontend README |
 | Frontend test runner | Not selected yet; select an Angular 22-supported runner and pin it with the workspace | Stage 06 step 03 |
 | API integration | Typed shared client; bearer integration; RFC 9457; pagination; Idempotency-Key | ADR 0008; API Contracts |
 | Customer onboarding/admin scope | Public Keycloak signup/signin, resumable profile completion, and paginated administrator approval queue; target APIs remain pending | ADR 0012; Stage 06 plan |
