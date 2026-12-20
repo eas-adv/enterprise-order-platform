@@ -518,7 +518,9 @@ export class CustomerOrdersPage implements OnInit {
   private applyAddressValidators(method: FulfillmentMethod): void {
     const address = this.form.controls.deliveryAddress.controls;
     const required = method === 'DIRECT_DELIVERY';
-    const requiredValidators = required ? [Validators.required] : [];
+    const requiredValidators = required
+      ? [Validators.required, Validators.pattern(/\\S/)]
+      : [];
     address.postalCode.setValidators(requiredValidators);
     address.street.setValidators(requiredValidators);
     address.number.setValidators(requiredValidators);
