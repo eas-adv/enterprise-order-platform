@@ -117,3 +117,14 @@ Planning baseline: [Stage 06 — Angular Frontend](stage-06-frontend.md), 13 ord
 | ST-06-11 | Orders and Processing controllers; business rules | Fulfillment operator/administrator can inspect orders, start processing, complete fulfillment and inspect evidence | Success, forbidden and invalid-transition workflow checks | Not started |
 | ST-06-12 | ADR 0010; Stage 06 plan; Stage 7 boundary | Frontend build/tests and focused real-browser integration, accessibility and responsive checks pass | Reproducible local reports and browser evidence | Not started |
 | ST-06-13 | Implementation Plan; Stage 06 plan; execution log | All applicable criteria are evidenced; documentation and synchronization are complete; Stage 6 is formally closed | Updated roadmap/matrix/log, synchronized clean checkout and closure record | Not started |
+
+### ADR 0012 — customer identity provisioning design decision (2026-12-20)
+
+| Decision area | Acceptance criterion | Documentation evidence | Status |
+|---|---|---|---|
+| Customer identity provisioning architecture | Durable orchestrated Saga; no XA/JTA/2PC assumption for Keycloak REST; internal orchestration; customer-only scope | ADR 0012; Security Architecture; Persistence and Transactions | **Approved — design only; implementation pending** |
+| Durable operation and atomic completion | Operation intent committed before Keycloak call; idempotency; customer + identity link + COMPLETED committed in one PostgreSQL transaction | ADR 0012; Persistence and Transactions | **Approved — conceptual model; physical schema pending** |
+| Recovery and reconciliation | Bidirectional PostgreSQL/Keycloak reconciliation; safe retry; conservative compensation; never delete when PostgreSQL is unavailable | ADR 0012 | **Approved — design only; tests and implementation pending** |
+| Administrator experience and API | One profile form; no manually supplied Keycloak subject; backend owns identity creation and CUSTOMER role; pending/uncertain outcomes are explicit | ADR 0012; API Contracts; frontend API inventory; Stage 06 frontend plan | **Approved target; current endpoint/UI remain transitional** |
+
+This design approval does not mark ST-06-10 or any implementation criterion Verified. Existing validation evidence for the manual-subject page remains scoped to that implementation only.
