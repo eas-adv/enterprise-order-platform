@@ -7,8 +7,15 @@ Stable IDs are used by the acceptance matrix.
 - **FR-CUS-02:** Individual requires full name, CPF, email, phone.
 - **FR-CUS-03:** Legal entity requires legal name, CNPJ, email, phone; trade name is optional.
 - **FR-CUS-04:** Validate CPF and both legacy numeric and current alphanumeric CNPJ formats locally, including check digits; no external registry lookup.
-- **FR-CUS-05:** Normalized CPF/CNPJ is unique across active and inactive records.
+- **FR-CUS-05:** Normalized CPF/CNPJ is unique across all customer account states.
 - **FR-CUS-06:** Customers owns profile lifecycle; order stores commercial-name and tax-identifier snapshots.
+- **FR-CUS-07:** The public Angular home offers Create account and Sign in. Signup uses Keycloak native OIDC registration; signin uses Authorization Code + PKCE.
+- **FR-CUS-08:** Keycloak owns authentication credentials and configured identity-identifier uniqueness; email verification is required before normal EOP onboarding. Public account-existence lookup is prohibited.
+- **FR-CUS-09:** After OIDC authentication, the backend derives issuer and subject from the validated token. The client must not submit a trusted subject or issuer, and existing customer accounts must not be auto-linked by email, username, CPF, CNPJ or profile similarity.
+- **FR-CUS-10:** An authenticated user without a linked customer can submit the commercial profile. Customer creation, Identity-owned issuer/subject mapping and required audit fact commit in one PostgreSQL transaction. Repeated submissions resolve the existing account state.
+- **FR-CUS-11:** An identity without a linked EOP customer is a valid resumable onboarding state; a later signin resumes profile completion. No cleanup or reconciliation of incomplete identities is required.
+- **FR-CUS-12:** New customer accounts start PENDING_APPROVAL. States are PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED. Only a linked ACTIVE account may use commercial customer capabilities.
+- **FR-CUS-13:** Administrators can review a paginated customer queue and approve/reject pending accounts, suspend active accounts and reactivate suspended accounts. Every decision is audited.
 
 ## Catalog
 - **FR-CAT-01:** Product ID is a server-generated UUID; SKU is required, trimmed, uppercased with Locale.ROOT, 1–64 characters, and unique across active and inactive products.
@@ -51,6 +58,7 @@ Stable IDs are used by the acceptance matrix.
 - **FR-SEC-02:** Customers access only their own commercial resources.
 - **FR-SEC-03:** Inventory/fulfillment operations require respective roles or ADMINISTRATOR.
 - **FR-SEC-04:** Administrative and material business operations are auditable.
+- **FR-SEC-05:** Customer registration grants only CUSTOMER through a restricted Keycloak registration-flow mechanism; CUSTOMER is not a global default role and the EOP backend does not receive Users.manage.
 - **FR-API-01:** REST under /api and RFC 9457 Problem Details.
 - **FR-API-02:** Order placement requires customer/operation-scoped Idempotency-Key.
 - **FR-API-03:** Same key/same request replays original result; same key/different request returns 409.
