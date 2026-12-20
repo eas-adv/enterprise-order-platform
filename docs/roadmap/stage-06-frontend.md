@@ -247,7 +247,7 @@ The exact role matrix in Security Architecture and the backend method authorizat
 
 - Steps 01–02 are planning/contract work and must be closed before frontend implementation.
 - Steps 03–04 create the executable frontend foundation.
-- Step 05 and Step 06 are accepted: OIDC login/session/logout behavior and role-aware route/navigation foundations are available for dependent feature implementation.
+- Step 05 signin/session/logout behavior is accepted; the public signup/verified-email/restricted-role extension remains pending. Step 06 role-aware route/navigation foundations are accepted.
 - Step 07 establishes the shared API behavior before feature pages consume backend services.
 - Steps 08–11 may be implemented as separate vertical slices after their shared dependencies are stable. Keep the documented order unless an explicit dependency review justifies a change.
 - Step 12 is the Stage 6 acceptance run; it does not replace the broader Stage 7 integration and quality work.
