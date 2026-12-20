@@ -1,11 +1,11 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Steps 01–07 complete and accepted. Step 08 — customer experience — remains in progress pending live CUSTOMER API/browser workflows. Step 10 administrator customer provisioning/status UI is implemented and its current source passed user-run synchronized frontend validation at `36e7ebe700a8b2334d29b6f6a7da3181af9ab5cc`: 110 tests across 16 files, production build, `npm audit` (0 vulnerabilities), `git diff --check`, clean synchronized checkout, exit 0. Live API/browser acceptance for Step 10 remains pending. Steps 09 and 11 remain pending.
+- **Status:** Steps 01–04 and 06–07 are accepted. Step 05 signin is accepted; the newly approved public Keycloak signup path remains to be implemented and verified. Step 08 customer onboarding remains in progress. Step 10's existing administrator manual-subject provisioning UI is transitional; the target customer review/approval workflow is pending. Steps 09 and 11 remain pending.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub `main` at frontend validation commit `61fbe28b1a9e569b7aa98685b0b7f2124df8cbd1`. The dated execution log records the accepted Step 07 implementation and its local validation evidence.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
 - **Related decisions:** ADR 0003 (platform baseline), ADR 0007 (OIDC and authorization), ADR 0008 (REST/API contracts), ADR 0011 (host-native workspace topology), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md).
-- **Execution boundary:** Steps 01–07 are implemented and accepted with local automated/browser evidence recorded in the execution log. Step 08 customer workflows and completion-evidence presentation are implemented on `main`; current frontend automated validation is recorded, but the step must not be marked verified until live CUSTOMER API/browser workflows, administrator provisioning, and completion-evidence behavior are evidenced. Staff workflows in Steps 09–11, consolidated verification and handoff remain pending.
+- **Execution boundary:** Steps 01–04 and 06–07 are accepted; Step 05 signin is accepted but signup is a new pending extension. Step 08's customer workflows require the approved resumable signup/onboarding flow and live API/browser evidence. The current Step 10 manual-subject page is legacy transitional implementation; it must be replaced by administrator customer review and approval. Staff workflows in Steps 09–11, consolidated verification and handoff remain pending.
 
 ## 1. Objective
 
@@ -42,7 +42,7 @@ Do not invent patch versions in this plan. Record the exact versions in package.
 | Domain | Existing routes | Frontend capability |
 |---|---|---|
 | Customer self-service | GET/PUT /api/customers/me | View and update the authenticated customer's own profile |
-| Customer administration | POST /api/customers; PATCH /api/customers/{customerId}/status | Provision a customer and change customer status |
+| Customer administration (current source) | POST /api/customers; PATCH /api/customers/{customerId}/status | Transitional manual-subject provisioning and ACTIVE/INACTIVE status change only |
 | Catalog | GET /api/products; GET /api/products/{productId}; POST /api/products; PUT /api/products/{productId}; PATCH /api/products/{productId}/status | Browse active products; administrator product maintenance |
 | Inventory | GET /api/inventory/products; GET /api/inventory/products/{productId}; POST /api/inventory/products/{productId}/opening-balance; POST /api/inventory/products/{productId}/adjustments | Browse balances; authorized opening and adjustment operations |
 | Orders | POST /api/orders; GET /api/orders; GET /api/orders/{orderId}; POST /api/orders/{orderId}/cancellation | Place, list, inspect and cancel orders under backend ownership and role rules |
@@ -174,8 +174,14 @@ Important API limitations:
 
 ## 3. User roles and workflow scope
 
+### PUBLIC VISITOR
+- View the public Enterprise Order Platform home page.
+- Choose Create account to start Keycloak registration or Sign in to authenticate.
+- No public account-existence lookup is available.
+
 ### CUSTOMER
-- Read and update own profile.
+- Complete/resume commercial onboarding after authentication; a newly submitted account remains pending until administrator approval.
+- Read and update own profile only when the account state and backend policy permit it.
 - Browse active products and current stock availability.
 - Place orders using the supported fulfillment methods and required delivery address fields.
 - List and inspect own orders.
@@ -195,7 +201,7 @@ Important API limitations:
 - Read operational completion evidence.
 
 ### ADMINISTRATOR
-- Provision customers and change customer status.
+- Review the paginated customer onboarding queue; inspect customer applications; approve, reject, suspend and reactivate accounts with audit.
 - Create, update, activate and deactivate products.
 - Open stock and submit authorized stock adjustments.
 - List and inspect operational orders; cancel with approved administrator reasons.
@@ -227,12 +233,12 @@ The exact role matrix in Security Architecture and the backend method authorizat
 | 02 | API contract inventory and OpenAPI review | Backend controllers, DTOs, API conventions, security architecture | Endpoint/request/response/error/pagination/authorization map reviewed; generated OpenAPI obtained or its generation gap explicitly resolved; Idempotency-Key and CORS requirements confirmed |
 | 03 | Angular 22 workspace and toolchain | ADR 0003; Node 24 availability | Angular workspace compiles; exact dependencies pinned; lockfile committed; supported test runner selected; reproducible install/build command documented |
 | 04 | Application shell and frontend architecture | Step 03 | Standalone application shell, feature route skeleton, layout/navigation, environment configuration and shared UI conventions in place; no business flow falsely marked complete |
-| 05 | Browser OIDC and Keycloak integration | Step 02; Step 04; ADR 0007 | Actual browser Authorization Code + PKCE login/logout succeeds; issuer/client/redirect/origin and `basic` scope are reconciled; OIDC client uses tab-scoped `sessionStorage` (not `localStorage`); refresh tokens and silent renewal are disabled; authenticated API request succeeds |
+| 05 | Browser OIDC, Keycloak signin and public signup | Step 02; Step 04; ADR 0007; ADR 0012 | Signin and signup use Authorization Code + PKCE; signup invokes Keycloak registration and verified-email policy; callback returns to Angular; role assignment is restricted to CUSTOMER; issuer/client/redirect/origin and `basic` scope are reconciled; current tab-scoped session policy remains; authenticated API request succeeds |
 | 06 | Role-aware routing and navigation | Step 05; backend role matrix | CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR and ADMINISTRATOR navigation/guards behave as expected; negative navigation cases covered; backend remains authoritative |
 | 07 | Shared API client and cross-cutting HTTP behavior | Step 02; Step 05 | Typed clients, bearer integration, Problem Details mapping, pagination, safe error states and Idempotency-Key strategy implemented and tested |
-| 08 | Customer experience | Steps 06–07 | Profile, product/availability browsing, order placement, order list/detail, eligible cancellation and own completion evidence work against the real local API |
+| 08 | Customer signup, resumable onboarding and customer experience | Steps 05–07 | Public signup/signin; authenticated onboarding-state lookup; profile completion creates one PENDING_APPROVAL account; interrupted onboarding resumes on later signin; active-customer profile, browse, order, list/detail, cancellation and own completion evidence work against the real local API |
 | 09 | Catalog and inventory operations | Steps 06–07 | Authorized product maintenance, stock balance reads, opening balance and adjustments work; forbidden operations remain unavailable in UI and rejected by backend |
-| 10 | Customer administration | Steps 06–07 | Administrator can provision a customer and change status; UI does not invent customer list/detail features absent from the API |
+| 10 | Customer administration and approval | Steps 06–07 | Administrator can browse a paginated review queue, inspect a customer application, approve/reject pending accounts, suspend/reactivate accounts and see audited decisions; no identity provisioning or manual subject entry |
 | 11 | Processing and fulfillment operations | Steps 06–07 | Fulfillment operator/administrator can list and inspect orders, start processing, complete fulfillment and inspect evidence; invalid transitions show safe conflict feedback |
 | 12 | Stage 6 frontend verification | Steps 03–11 | Clean dependency install, production build, unit/component tests, focused browser smoke/critical workflow checks, real Keycloak/API integration and accessibility/responsive review produce reproducible evidence |
 | 13 | Acceptance, documentation and handoff | Step 12; local synchronization | Every Stage 6 acceptance row has evidence or an explicitly approved deferral; docs and execution log reconciled; changes published and local checkout synchronized/clean; Stage 6 formally closed |
@@ -257,12 +263,12 @@ The stage is complete only when all applicable criteria below are Verified with 
 | ST-06-02 | API contracts used by the frontend are inventoried and consistent with backend implementation | OpenAPI artifact/review and endpoint-contract map |
 | ST-06-03 | Angular 22 workspace is reproducible with pinned dependencies | package manifest, lockfile, clean install and successful build |
 | ST-06-04 | Application shell uses standalone/feature-oriented architecture and supports responsive, accessible navigation | Source review and component checks |
-| ST-06-05 | Browser login/logout uses OIDC Authorization Code + PKCE with Keycloak and the approved tab-scoped session policy | Browser login flow, callback, logout, same-tab reload/session restoration, browser-storage inspection and authenticated API evidence |
+| ST-06-05 | Browser signin and signup use OIDC Authorization Code + PKCE with Keycloak; signup includes verified-email registration and restricted CUSTOMER role assignment | Signin and signup registration/callback flows, verified-email behavior, role isolation, logout, same-tab session restoration, browser-storage inspection and authenticated API evidence |
 | ST-06-06 | Four roles receive appropriate navigation and route behavior | Role-based positive and negative route tests; backend authorization remains enforced |
 | ST-06-07 | Shared API client handles bearer token, RFC 9457 errors, pagination and order idempotency | Service/interceptor tests and HTTP contract checks |
-| ST-06-08 | Customer profile and commercial order workflows are functional | Customer profile, browse, order, list/detail, cancellation and evidence workflow checks |
+| ST-06-08 | Customer signup, resumable commercial onboarding and active-customer workflows are functional | Keycloak signup/signin, profile completion, retry/resume, PENDING_APPROVAL handling, and active customer profile/order workflow checks |
 | ST-06-09 | Catalog and inventory workflows are functional for permitted roles | Product maintenance, balance, opening and adjustment checks |
-| ST-06-10 | Customer provisioning/status administration is functional without unsupported list/detail assumptions | Administrator provisioning and status-change checks |
+| ST-06-10 | Administrator customer review and approval lifecycle is functional | Paginated review queue, details, approve/reject, suspend/reactivate, authorization and audit checks |
 | ST-06-11 | Processing and fulfillment workflows are functional | Start, completion and evidence checks, including invalid transition behavior |
 | ST-06-12 | Frontend validation and focused browser integration evidence pass | Reproducible build/test reports, browser smoke/critical-flow evidence, accessibility/responsive review |
 | ST-06-13 | Documentation, evidence, synchronization and formal stage status are complete | Updated roadmap/matrix/log, clean synchronized checkout and closure record |
@@ -273,6 +279,8 @@ The stage is complete only when all applicable criteria below are Verified with 
 |---|---|
 | Angular 22 ecosystem compatibility lag | Verify exact OIDC/test/UI library compatibility before pinning; do not guess patch versions |
 | Keycloak realm/export drift for basic scope | Compare committed realm, imported local realm and live browser token claims; correct and retest before OIDC acceptance |
+| Public signup role escalation | Prove a restricted Keycloak 26.8.3 registration-flow extension grants only CUSTOMER; do not use global default roles or backend Users.manage |
+| Account enumeration and registration abuse | No public existence lookup; use safe responses, verified email, rate limits and abuse controls |
 | Browser token/session storage | Use the OIDC library's tab-scoped `sessionStorage` behavior; prohibit `localStorage`, keep refresh tokens and silent renewal disabled, inspect storage during acceptance, and apply XSS protections |
 | UI role logic diverges from backend | Derive UI affordances from documented role matrix; test negative API authorization independently |
 | Duplicate orders on retry | Preserve Idempotency-Key only for the same logical payload; test timeout/retry and changed-payload behavior |
@@ -286,7 +294,7 @@ The stage is complete only when all applicable criteria below are Verified with 
 Stage 6 does not include:
 - Payment processing, freight calculation, tax/fiscal documents, discounts or returns.
 - Partial fulfillment, multiple warehouses, reservation expiry or stock movement history.
-- Customer directory/search endpoints not provided by the backend.
+- The customer review queue and decision APIs required by the approved target are not yet implemented; do not claim them as available until delivered.
 - Fulfillment file uploads or proof storage; only the existing optional proof reference is supported.
 - Notification delivery, email/SMS integrations or transactional outbox.
 - Production identity-provider selection, production secret rotation, retention/anonymization implementation or deployment.
@@ -346,21 +354,30 @@ No implementation or acceptance status is implied by publication of this plan.
 - **Next action:** perform the live ADMINISTRATOR browser flow, provision the test CUSTOMER identity through the existing API-backed form, verify the resulting customer self-service mapping, and test status change without direct database writes. Then continue Steps 08–11.
 - **CI policy:** no GitHub Actions workflow was triggered.
 
-## Approved architecture update — customer administration provisioning (2026-12-20)
+## Approved architecture update — self-service customer onboarding (2026-12-20)
 
-ADR 0012 approves replacing the current manual-subject administrator workflow with a single customer provisioning workflow. The existing page and API integration remain the current implementation until the backend target contract is implemented; this design approval is not implementation or acceptance evidence.
+ADR 0012 has been replaced. The previous administrator-driven Keycloak identity provisioning/Saga design is withdrawn and must not be implemented. The active target is public self-service identity registration followed by authenticated EOP business-account creation and administrator approval.
 
-**Target frontend behavior**
-- Remove the administrator-entered Keycloak `identitySubject` field.
-- Submit customer profile data to the future administrator provisioning contract.
-- Present confirmed completion separately from pending/uncertain provisioning outcomes, using a correlation/operation reference where supplied.
-- Do not call Keycloak Admin REST APIs, handle administrative credentials, or fabricate a customer directory/read capability.
-- Preserve existing individual/legal-entity profile validation and customer status behavior unless the backend contract explicitly changes them.
+**Target user experience**
+- The public home page provides Create account and Sign in actions.
+- Create account redirects to Keycloak's native registration flow; Sign in uses the existing OIDC Authorization Code + PKCE integration.
+- Keycloak owns credentials, configured username/email uniqueness, email verification and authentication. No public account-existence lookup is permitted.
+- After successful authentication, the user completes the EOP commercial profile. The backend derives issuer and subject from the validated access token; Angular never submits a trusted subject.
+- If the identity has no EOP account, the user can complete or resume onboarding. If a customer is already linked, the application presents its existing PENDING_APPROVAL, ACTIVE, REJECTED or SUSPENDED state.
+- The backend commits the customer, Identity-owned principal mapping and audit fact in one PostgreSQL transaction. Repeated requests are idempotent.
 
-**Dependency and acceptance boundary**
-- Backend implementation and finalized API contract precede frontend integration.
-- The existing Step 10 automated validation evidence applies only to the current manual-subject implementation. It does not validate the approved target workflow.
-- ST-06-10 remains in progress until the replacement workflow passes automated tests and live administrator API/browser verification, including recovery/pending behavior where applicable.
-- The Saga/reconciliation design applies only to customer identity provisioning; it does not expand frontend scope for other modules.
+**Target administrator experience**
+- Preserve the ADMINISTRATOR-only `/administracao/clientes` route, but replace identity provisioning with a paginated customer review queue and customer details.
+- Support approve, reject, suspend and reactivate transitions with actor/time/reason audit.
+- Do not ask administrators to create Keycloak users, copy `sub`, or manage credentials.
+- New list/detail/onboarding/decision API contracts must be finalized and implemented before the target UI is accepted.
 
-See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md), [API Contracts](../architecture/api-contracts.md) and the [frontend API inventory](../api/frontend-integration-contract.md).
+**Security and technical gates**
+- Keycloak registration must assign only CUSTOMER to self-registered customer identities. The exact restricted Keycloak 26.8.3 extension/flow mechanism must be proven before implementation; no global CUSTOMER default and no EOP backend Users.manage privilege.
+- The backend must deny commercial operations unless the identity is linked to an ACTIVE customer, regardless of the CUSTOMER token role.
+- Do not auto-link by email, username, CPF, CNPJ or profile similarity. Do not create public account-existence endpoints.
+- An unlinked Keycloak identity is a valid resumable state. No Saga, compensation, cleanup job, provisioning operation table or reconciliation scheduler is required.
+
+The existing manual-subject page/API and their historical test evidence describe the current transitional implementation only. They do not validate the approved target. ST-06-05 signup, ST-06-08 onboarding and ST-06-10 administration approval remain pending until implemented and verified.
+
+See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md) and the [frontend API inventory](../api/frontend-integration-contract.md).
