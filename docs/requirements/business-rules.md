@@ -71,12 +71,16 @@ Technical reference — CNPJ alphanumeric: [Receita Federal overview](https://ww
 6. Notification failure cannot invalidate committed commercial operation.
 7. Audit records are append-only. Logs must not expose CPF/CNPJ, tokens, credentials, or secrets.
 
-## Customer identity and lifecycle
-8. External authentication identity is uniquely identified by issuer + subject and is linked to exactly one internal customer.
-9. Identity owns the external-subject mapping; Customers owns the commercial customer profile.
-10. Initial customer profile creation and identity linking are administrator-provisioned operations and must be audited. There is no public self-registration or automatic matching/linking by CPF, CNPJ, or email.
-11. An authenticated identity without a valid customer mapping is denied customer operations. Inactive customers cannot place orders; their records and historical orders remain preserved.
-12. Customer status is ACTIVE or INACTIVE. Status changes are administrator-only and audited. Customers may update their own permitted commercial profile fields.
+## Customer identity and account lifecycle
+8. External authentication identity is uniquely identified by the exact pair (issuer, subject) and maps to exactly one internal customer. Identity owns the external-principal mapping; Customers owns the commercial customer profile and approval lifecycle.
+9. Customers self-register their authentication identity through the Keycloak public OIDC registration flow. Keycloak owns credentials, configured username/email uniqueness, email verification, authentication and token issuance. The EOP backend does not create or manage Keycloak users through the Admin REST API for customer signup.
+10. After successful OIDC authentication, the backend derives issuer and subject from the validated token. It never trusts client-supplied identity identifiers and never auto-links an existing customer by email, username, CPF, CNPJ, name or profile similarity.
+11. The customer completes commercial profile data in the EOP. Customer profile creation, external identity linking and the required audit fact commit in one PostgreSQL transaction. A unique (issuer, subject) constraint and tax-identifier uniqueness prevent duplicates; repeated requests return the existing account state.
+12. A Keycloak identity without a linked EOP customer is a valid, resumable onboarding state. The user can sign in later and continue profile completion. No automatic deletion, cleanup, compensation or reconciliation of incomplete identities is performed.
+13. New customer accounts start as PENDING_APPROVAL. Only ACTIVE accounts may use commercial customer capabilities. REJECTED and SUSPENDED accounts remain unable to perform commercial operations, even if their Keycloak identity authenticates and carries CUSTOMER.
+14. Customer lifecycle states are PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED. Administrators may approve (PENDING_APPROVAL→ACTIVE), reject (PENDING_APPROVAL→REJECTED), suspend (ACTIVE→SUSPENDED), and reactivate (SUSPENDED→ACTIVE). Rejection is terminal in this MVP. Every administrative decision is audited.
+15. The CUSTOMER role is assigned only to identities created through the customer registration flow. It is not a global default realm role. The exact restricted Keycloak 26.8.3 registration-flow mechanism must be verified before implementation; no broad Users.manage privilege is granted to the EOP backend.
+16. An identity without a linked ACTIVE customer fails closed for commercial operations. Customers may update only their own permitted profile fields.
 
 ## Fulfillment address
 1. CUSTOMER_COLLECTION does not require a delivery address.
