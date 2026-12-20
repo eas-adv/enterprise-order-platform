@@ -2,7 +2,7 @@
 
 A portfolio-grade order-management MVP built with Java, Spring Boot, Angular, and PostgreSQL. The project prioritizes business correctness, explicit module boundaries, transactional integrity, security fundamentals, automated verification, and reproducible local development. It is not represented as production-ready.
 
- > **Project status (2026-12-20):** Backend MVP Stage 05 is formally closed. The Angular 22 application, browser OIDC signin, role-aware navigation and shared API integration are implemented; customer/staff workflows and live browser/API acceptance remain in progress. The approved customer onboarding target is self-service Keycloak identity registration followed by resumable EOP account creation and administrator approval (ADR 0012); the existing manual-subject administrator page/API are transitional until replaced.
+> **Project status (2026-12-20):** Backend MVP Stage 05 is formally closed. The Angular 22 application, browser OIDC signin, role-aware navigation and shared API integration are implemented; customer/staff workflows and live browser/API acceptance remain in progress. The approved customer onboarding target is self-service Keycloak identity registration followed by resumable EOP account creation and administrator approval (ADR 0012); the existing manual-subject administrator page/API are transitional until replaced.
 
 ## Product vision
 
@@ -19,7 +19,7 @@ Provide a reliable platform for managing customers, products, inventory, and ord
 | Identity | Keycloak, OIDC | Local realm/client, backend JWT resource server and Angular OIDC signin implemented; public signup and customer onboarding are the next approved increment |
 | Migrations | Flyway, one global version sequence | V1–V8 implemented and exercised in Stage 5.7 verification |
 | Backend tests | JUnit 5, Mockito, Testcontainers, ArchUnit | 179 tests passed in consolidated local verification |
-| Frontend tests | Angular 22-supported tooling | Selection and implementation are Stage 06 |
+| Frontend tests | Angular 22-supported tooling, Vitest 5 and jsdom | Implemented and locally validated for current frontend increments |
 | CI | GitHub Actions | Manual/quota policy applies; no Actions run is claimed by Stage 5.7 |
 
 Exact dependency and image versions are pinned in executable manifests, lockfiles, wrapper configuration and Compose where applicable. Java selection is project-scoped; do not change the operating system's global Java default solely for this repository.
