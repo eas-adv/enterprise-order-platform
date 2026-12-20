@@ -50,12 +50,12 @@ DIRECT_DELIVERY address is validated and snapshotted at placement; CUSTOMER_COLL
 - Reserve, consume, release and their required Audit facts participate in the caller's existing transaction via synchronous application contracts and REQUIRED propagation. No REQUIRES_NEW, outbox or distributed transaction.
 - Concurrency tests must use coordinated PostgreSQL 19 Testcontainers transactions. Do not infer a race from uncoordinated threads or add blind retries.
 
-## Customer identity provisioning operation — ADR 0012
+## Customer identity and account onboarding — ADR 0012
 
-Customer identity provisioning is the sole approved exception that coordinates a PostgreSQL local transaction with a remote Keycloak Admin REST operation. It uses an orchestrated Saga; it does not extend PostgreSQL ACID guarantees across HTTP.
+Keycloak creates and persists the authentication identity independently through its public registration flow. An identity that has not yet completed EOP onboarding is a valid state; it is not a failed distributed transaction and requires no cleanup, compensation, provisioning-operation table, or reconciliation scheduler.
 
-Introduce a dedicated durable operation record, provisionally `identity_provisioning_operations`, before invoking Keycloak. The final schema, constraints, indexes and retention policy must be reviewed as part of implementation. The operation record is not a generic event Outbox and does not require a broker.
+After the user authenticates, the backend derives the exact (issuer, subject) principal from the validated token. Customer profile creation, the Identity-owned external-principal mapping, and the required audit fact commit in one PostgreSQL transaction. A unique constraint on (issuer, subject) prevents one identity from being linked to multiple customers. Existing customer tax-identifier uniqueness remains database-enforced. Do not add inverse one-to-one uniqueness for customer_id unless separately approved.
 
-The final local transaction must persist the customer, external identity mapping and `COMPLETED` state together. There is no durable `CUSTOMER_PERSISTED` intermediate state. Use stable idempotency/provisioning identifiers, retry-safe transitions and PostgreSQL-backed coordination for concurrent reconciliation.
+The onboarding command must be idempotent. A repeated request for an already linked principal returns the existing account state. If the transaction did not commit, a retry may create the account; if it committed but the response was lost, the unique mapping resolves the existing account. No transaction spans PostgreSQL and Keycloak.
 
-Never perform destructive Keycloak compensation when PostgreSQL is unavailable or the absence of a customer/active operation cannot be established. The full state machine, reconciliation directions and safe-compensation preconditions are specified in [ADR 0012](adr/0012-customer-identity-provisioning.md).
+Customer account status is PENDING_APPROVAL, ACTIVE, REJECTED or SUSPENDED. Status transitions and audit requirements are defined in [ADR 0012](adr/0012-customer-identity-provisioning.md) and Business Rules. Existing order/inventory local transaction guarantees remain unchanged.
