@@ -458,12 +458,12 @@ export class CustomerOrdersPage implements OnInit {
     const request = this.buildRequest();
     if (!request) return;
 
-    if (!this.pendingSubmission
-      || JSON.stringify(this.pendingSubmission.request) !== JSON.stringify(request)) {
-      this.pendingSubmission = this.ordersApi.createSubmission(request);
+    let submission = this.pendingSubmission;
+    if (!submission || JSON.stringify(submission.request) !== JSON.stringify(request)) {
+      submission = this.ordersApi.createSubmission(request);
+      this.pendingSubmission = submission;
     }
 
-    const submission = this.pendingSubmission;
     this.submitting = true;
     this.errorMessage = '';
     this.ordersApi.place(submission).subscribe({
