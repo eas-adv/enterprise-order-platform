@@ -592,3 +592,14 @@ This log records actual repository changes and validation evidence for the eight
 - **Still pending:** provision the CUSTOMER profile through the administrator-only `POST /api/customers` endpoint using the verified Keycloak subject; verify `GET /api/customers/me`; execute customer profile/catalog/availability/order/history/cancellation and completion-evidence workflows against the running API; inspect the browser experience. Do not insert identity mappings directly into PostgreSQL or enable Direct Access Grants as a workaround.
 - **Status:** ST-06-08 remains In progress. No live API or browser success is claimed. Steps 09–11 remain pending.
 - **CI policy:** no GitHub Actions workflow was triggered.
+
+
+## 2026-12-20 — Stage 06 Step 10 administrator customer administration UI
+
+- **Status:** ST-06-10 In progress. Implementation is published on GitHub `main`; no local validation or live browser/API success is claimed yet.
+- **Source commits:** `e4a9d5cf69e6e8870cea162b526ac727c9f79814` added the standalone administrator page; `324b72aa5e7938d5b76282ccf436349f2ed5ce2b` added component tests; `372d1a4c14d0bcfbac3349bc198b2b4a9404f52a` connected the existing administrator route.
+- **Behavior:** the page uses the existing `CustomersApiClient.provision` contract to call `POST /api/customers` with a supplied Keycloak identity subject and customer profile. It displays the returned customer identity/status without rendering the tax identifier, and uses `PATCH /api/customers/{customerId}/status` to activate/deactivate the returned customer.
+- **Scope boundary:** no customer list or customer-by-ID read endpoint exists. The UI intentionally does not implement a directory, search or persistent customer lookup; it can manage only the customer returned by the current provisioning operation. The backend remains authoritative for role authorization, tax identifier validity, uniqueness, identity mapping, lifecycle rules and audit.
+- **Test coverage authored:** individual and legal-entity form behavior, required fields, trimming/normalization, provisioning success, safe conflict handling, status transition and overlapping-operation guard. Test results are pending local execution.
+- **Next action:** synchronize clean local `main` using the mandatory GitHub-first command, run all frontend tests, production build, `npm audit` and `git diff --check`; correct failures on GitHub and repeat. Then test the live provisioning/status flow using the authenticated ADMINISTRATOR session. Do not use direct SQL or enable Keycloak Direct Access Grants.
+- **CI policy:** no GitHub Actions workflow was triggered.
