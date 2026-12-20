@@ -111,6 +111,7 @@ describe('CustomerOrderHistoryPage', () => {
       content: [{ ...summary, status: 'COMPLETED' as const }],
       page: 0, size: 20, totalElements: 1, totalPages: 1,
     }));
+    api.get.mockReturnValue(of({ ...detail, status: 'COMPLETED' as const }));
 
     const fixture = createPage();
     (fixture.nativeElement.querySelector('.details-button') as HTMLButtonElement).click();
@@ -140,6 +141,7 @@ describe('CustomerOrderHistoryPage', () => {
     processingApi.getCompletion.mockReturnValueOnce(
       throwError(() => new Error('internal completion diagnostic')),
     );
+    api.get.mockReturnValue(of({ ...detail, status: 'COMPLETED' as const }));
 
     const fixture = createPage();
     (fixture.nativeElement.querySelector('.details-button') as HTMLButtonElement).click();
