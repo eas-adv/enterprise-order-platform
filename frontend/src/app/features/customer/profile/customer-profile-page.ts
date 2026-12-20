@@ -1,13 +1,14 @@
+import { DatePipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ApiError, mapApiError } from '../../../core/http/api-error';
+import { mapApiError } from '../../../core/http/api-error';
 import { CustomerProfileRequest, CustomerResponse, CustomersApiClient } from '../../../core/api';
 
 type ViewState = 'loading' | 'ready' | 'saving' | 'load-error';
 
 @Component({
   selector: 'app-customer-profile-page',
-  imports: [ReactiveFormsModule],
+  imports: [DatePipe, ReactiveFormsModule],
   template: `
     <section class="page-heading">
       <span class="eyebrow">ÁREA DO CLIENTE</span>
