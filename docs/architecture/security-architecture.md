@@ -69,3 +69,13 @@ The backend must validate the real Keycloak issuer, JWKS signature, token time c
 **Isolated execution evidence (2026-12-16):** the test passed on JDK 25.0.5.1 with Keycloak 26.8.3 and PostgreSQL 19 Testcontainers: 1 test, 0 failures, 0 errors, 0 skipped. The issued access token's `sub` is asserted directly against the ephemeral user's UUID, and the live backend response preserves that same subject. The realm fixture explicitly includes the built-in `basic` client scope in `defaultClientScopes`; this supplies Keycloak's standard OIDC subject mapper. The omission of `basic` was the cause of the earlier token lacking `sub`. No custom `sub` mapper, `preferred_username` substitution, backend claim fallback or security-validator relaxation was introduced.
 
 The test's `LoopbackSecureCookieManager` models the browser secure-cookie exception for `localhost`/`127.0.0.1` only within the Java test client, because Java's `CookieManager` does not apply that browser exception to HTTP loopback. It does not alter Keycloak, the OIDC/PKCE exchange or backend JWT validation. The isolated test is green; the complete Stage 5.6 suite remains pending.
+
+## Customer identity provisioning — ADR 0012
+
+The approved target workflow is documented in [ADR 0012 — Customer Identity Provisioning and Reconciliation](adr/0012-customer-identity-provisioning.md). The administrator submits the customer profile once; the backend creates the Keycloak identity, assigns the fixed `CUSTOMER` role, obtains the subject, and atomically persists the customer plus external identity mapping in PostgreSQL.
+
+The external principal remains the exact `(issuer, subject)` pair. Keycloak remains the authentication identity provider; Customers remains the commercial customer system of record. Do not auto-link by CPF, CNPJ, email or profile similarity. Preserve fail-closed mapping and customer ownership behavior.
+
+The backend uses a least-privilege Keycloak service account. Angular must never call the Admin REST API or receive administrative credentials. Do not enable Direct Access Grants or write to Keycloak's internal database. Technical attributes `eopManaged`, `eopProvisioningId` and `eopProvisioningState` support correlation and reconciliation; they do not replace the EOP customer record.
+
+Provisioning and reconciliation are limited to customer identity creation/linking. Automatic destructive compensation is prohibited whenever PostgreSQL is unavailable or any deletion precondition is uncertain. See ADR 0012 for the complete state model, recovery rules, source-based pattern rationale and implementation gates.
