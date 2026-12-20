@@ -49,3 +49,13 @@ DIRECT_DELIVERY address is validated and snapshotted at placement; CUSTOMER_COLL
 - For multi-product operations, sort product UUIDs ascending, ensure required rows safely, then SELECT FOR UPDATE and validate after locks. Use conditional state transitions and verify affected-row counts. Database constraints remain the final invariant guard.
 - Reserve, consume, release and their required Audit facts participate in the caller's existing transaction via synchronous application contracts and REQUIRED propagation. No REQUIRES_NEW, outbox or distributed transaction.
 - Concurrency tests must use coordinated PostgreSQL 19 Testcontainers transactions. Do not infer a race from uncoordinated threads or add blind retries.
+
+## Customer identity provisioning operation — ADR 0012
+
+Customer identity provisioning is the sole approved exception that coordinates a PostgreSQL local transaction with a remote Keycloak Admin REST operation. It uses an orchestrated Saga; it does not extend PostgreSQL ACID guarantees across HTTP.
+
+Introduce a dedicated durable operation record, provisionally `identity_provisioning_operations`, before invoking Keycloak. The final schema, constraints, indexes and retention policy must be reviewed as part of implementation. The operation record is not a generic event Outbox and does not require a broker.
+
+The final local transaction must persist the customer, external identity mapping and `COMPLETED` state together. There is no durable `CUSTOMER_PERSISTED` intermediate state. Use stable idempotency/provisioning identifiers, retry-safe transitions and PostgreSQL-backed coordination for concurrent reconciliation.
+
+Never perform destructive Keycloak compensation when PostgreSQL is unavailable or the absence of a customer/active operation cannot be established. The full state machine, reconciliation directions and safe-compensation preconditions are specified in [ADR 0012](adr/0012-customer-identity-provisioning.md).
