@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { OrdersApiClient } from '../../../core/api';
+import { OrdersApiClient, ProcessingApiClient } from '../../../core/api';
 import { CustomerOrderHistoryPage } from './customer-order-history-page';
 
 const summary = {
@@ -35,6 +35,9 @@ describe('CustomerOrderHistoryPage', () => {
     get: ReturnType<typeof vi.fn>;
     cancel: ReturnType<typeof vi.fn>;
   };
+  let processingApi: {
+    getCompletion: ReturnType<typeof vi.fn>;
+  };
 
   function createPage() {
     const fixture = TestBed.createComponent(CustomerOrderHistoryPage);
@@ -50,9 +53,19 @@ describe('CustomerOrderHistoryPage', () => {
       get: vi.fn().mockReturnValue(of(detail)),
       cancel: vi.fn().mockReturnValue(of(undefined)),
     };
+    processingApi = {
+      getCompletion: vi.fn().mockReturnValue(of({
+        fulfillmentMethod: 'CUSTOMER_COLLECTION',
+        completedAt: '2026-12-20T14:30:00Z',
+        proofReference: 'RECIBO-123',
+      })),
+    };
     TestBed.configureTestingModule({
       imports: [CustomerOrderHistoryPage],
-      providers: [{ provide: OrdersApiClient, useValue: api }],
+      providers: [
+        { provide: OrdersApiClient, useValue: api },
+        { provide: ProcessingApiClient, useValue: processingApi },
+      ],
     });
   });
 
@@ -91,6 +104,58 @@ describe('CustomerOrderHistoryPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Produto de teste');
     expect(fixture.nativeElement.textContent).toContain('SKU-1');
     expect(fixture.nativeElement.textContent).toContain('2 unidade(s)');
+  });
+
+  it('loads and presents backend completion evidence for a completed order', () => {
+    api.list.mockReturnValue(of({
+      content: [{ ...summary, status: 'COMPLETED' as const }],
+      page: 0, size: 20, totalElements: 1, totalPages: 1,
+    }));
+
+    const fixture = createPage();
+    (fixture.nativeElement.querySelector('.details-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(processingApi.getCompletion).toHaveBeenCalledWith('order-123');
+    expect(fixture.nativeElement.textContent).toContain('Comprovante de conclusão');
+    expect(fixture.nativeElement.textContent).toContain('Retirada');
+    expect(fixture.nativeElement.textContent).toContain('RECIBO-123');
+    expect(fixture.nativeElement.textContent).toContain('20/12/2026');
+  });
+
+  it('does not request or display completion evidence for an order that is not completed', () => {
+    const fixture = createPage();
+    (fixture.nativeElement.querySelector('.details-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(processingApi.getCompletion).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.querySelector('.completion-evidence')).toBeNull();
+  });
+
+  it('provides a safe retry when completion evidence is temporarily unavailable', () => {
+    api.list.mockReturnValue(of({
+      content: [{ ...summary, status: 'COMPLETED' as const }],
+      page: 0, size: 20, totalElements: 1, totalPages: 1,
+    }));
+    processingApi.getCompletion.mockReturnValueOnce(
+      throwError(() => new Error('internal completion diagnostic')),
+    );
+
+    const fixture = createPage();
+    (fixture.nativeElement.querySelector('.details-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('internal completion diagnostic');
+    expect(fixture.nativeElement.querySelector('.completion-evidence [role="alert"]')).not.toBeNull();
+
+    const retry = Array.from(
+      fixture.nativeElement.querySelectorAll('.completion-evidence button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Tentar novamente'))!;
+    retry.click();
+    fixture.detectChanges();
+
+    expect(processingApi.getCompletion).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.textContent).toContain('RECIBO-123');
   });
 
   it('renders the delivery address returned by the backend without reconstructing it', () => {
