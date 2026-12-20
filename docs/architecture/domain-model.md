@@ -4,7 +4,7 @@
 This document describes business concepts and ownership, not the physical database schema. Business invariants are canonical in [Business Rules](../requirements/business-rules.md). Persistence mappings remain in module infrastructure. Do not expose JPA entities across module boundaries.
 
 ## Concepts
-- **Customer:** individual or legal entity. Individual requires full name and CPF; legal entity requires legal name and CNPJ and may have trade name. Both require email and phone. Normalized tax identifiers are unique across active/inactive records.
+- **Customer:** individual or legal entity. Individual requires full name and CPF; legal entity requires legal name and CNPJ and may have trade name. Both require email and phone. Normalized tax identifiers are unique across all customer account states.
 - **Product:** unique ID and SKU, description, active status, final commercial price, and explicit currency. Only active products can be ordered.
 - **Product:** server-generated UUID; normalized unique SKU; required description; nonnegative BRL commercial price; ACTIVE/INACTIVE lifecycle. Catalog owns current commercial data and publishes an active-product/current-price application contract. Orders preserves immutable SKU, description, unit-price and currency snapshots; Inventory separately owns stock.
 - **Inventory:** single-logical-warehouse stock balance with onHand and reserved. available = onHand - reserved.
