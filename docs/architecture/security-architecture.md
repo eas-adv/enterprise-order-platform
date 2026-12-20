@@ -75,5 +75,3 @@ The backend must validate the real Keycloak issuer, JWKS signature, token time c
 **Isolated execution evidence (2026-12-16):** the test passed on JDK 25.0.5.1 with Keycloak 26.8.3 and PostgreSQL 19 Testcontainers: 1 test, 0 failures, 0 errors, 0 skipped. The issued access token's `sub` is asserted directly against the ephemeral user's UUID, and the live backend response preserves that same subject. The realm fixture explicitly includes the built-in `basic` client scope in `defaultClientScopes`; this supplies Keycloak's standard OIDC subject mapper. The omission of `basic` was the cause of the earlier token lacking `sub`. No custom `sub` mapper, `preferred_username` substitution, backend claim fallback or security-validator relaxation was introduced.
 
 The test's `LoopbackSecureCookieManager` models the browser secure-cookie exception for `localhost`/`127.0.0.1` only within the Java test client, because Java's `CookieManager` does not apply that browser exception to HTTP loopback. It does not alter Keycloak, the OIDC/PKCE exchange or backend JWT validation. The isolated test is green; the complete Stage 5.6 suite remains pending.
-
-
