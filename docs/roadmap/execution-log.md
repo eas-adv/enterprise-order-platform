@@ -603,3 +603,17 @@ This log records actual repository changes and validation evidence for the eight
 - **Test coverage authored:** individual and legal-entity form behavior, required fields, trimming/normalization, provisioning success, safe conflict handling, status transition and overlapping-operation guard. Test results are pending local execution.
 - **Next action:** synchronize clean local `main` using the mandatory GitHub-first command, run all frontend tests, production build, `npm audit` and `git diff --check`; correct failures on GitHub and repeat. Then test the live provisioning/status flow using the authenticated ADMINISTRATOR session. Do not use direct SQL or enable Keycloak Direct Access Grants.
 - **CI policy:** no GitHub Actions workflow was triggered.
+
+
+## 2026-12-20 — Stage 06 Step 10 administrator customer administration automated validation
+
+- **Status:** automated frontend validation passed; ST-06-10 remains In progress until the live administrator provisioning and status-change workflows are exercised against the running Spring API and Keycloak.
+- **Validated source:** GitHub `main`, commit `36e7ebe700a8b2334d29b6f6a7da3181af9ab5cc`.
+- **Synchronization:** the user-run validation verified a clean local `main), fetched and fast-forwarded from `origin/main`, and confirmed final `HEAD` equals `origin/main`.
+- **Runtime:** Node.js `24.23.0`; npm `11.21.3`; `npm ci` succeeded.
+- **Automated validation:** Vitest passed **110 tests across 16 files** (zero failures); Angular production build succeeded; `npm audit` reported **0 vulnerabilities**; `git diff --check` passed; final working tree was clean; process exit code **0**.
+- **Evidence:** `~/.local/state/enterprise-order-platform/validation/stage-6-customer-administration-final-20261220-171858.log`; matching `.exit` contains `0`.
+- **Implementation corrections validated:** email input whitespace is trimmed before Angular's email validator runs; status-update completion explicitly marks the view for change detection.
+- **Scope boundary:** automated evidence does not prove a live provisioning request, persisted identity mapping, customer self-service access or status transition. No customer directory/read API exists, and the UI does not fabricate one. No direct database writes, password/token handling or customer tax identifiers are part of this validation.
+- **Next action:** verify the live ADMINISTRATOR page and provision the designated test CUSTOMER identity through the UI; then verify the customer self-service endpoint and the administrator status transition. Continue Steps 08, 09 and 11 after this workflow.
+- **CI policy:** no GitHub Actions workflow was triggered.
