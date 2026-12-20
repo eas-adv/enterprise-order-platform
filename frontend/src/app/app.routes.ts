@@ -70,6 +70,20 @@ export const routes: Routes = [
     title: 'Pedidos | Enterprise Order Platform',
   },
   {
+    path: 'meus-pedidos',
+    canActivate: [roleGuard],
+    loadComponent: () =>
+      import('./features/customer/orders/customer-order-history-page').then(
+        (module) => module.CustomerOrderHistoryPage,
+      ),
+    data: {
+      roles: ['CUSTOMER'],
+      pageTitle: 'Meus pedidos',
+      pageDescription: 'Consulte o histórico e os detalhes dos pedidos vinculados à sua conta.',
+    },
+    title: 'Meus pedidos | Enterprise Order Platform',
+  },
+  {
     path: 'processamento',
     canActivate: [roleGuard],
     loadComponent: placeholder,
