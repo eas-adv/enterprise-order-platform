@@ -3,7 +3,21 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
-import { bearerTokenInterceptor } from './bearer-token.interceptor';
+import { bearerTokenInterceptor, isApiRequest } from './bearer-token.interceptor';
+
+describe('isApiRequest', () => {
+  it('recognizes root-relative API paths when production uses a same-origin proxy', () => {
+    expect(isApiRequest('/api', '')).toBe(true);
+    expect(isApiRequest('/api/products', '')).toBe(true);
+  });
+
+  it('rejects non-API, normalized traversal, protocol-relative and absolute URLs without a configured origin', () => {
+    expect(isApiRequest('/actuator/health', '')).toBe(false);
+    expect(isApiRequest('/api/../actuator/health', '')).toBe(false);
+    expect(isApiRequest('//third-party.example/api/products', '')).toBe(false);
+    expect(isApiRequest('https://third-party.example/api/products', '')).toBe(false);
+  });
+});
 
 describe('bearerTokenInterceptor', () => {
   let httpTesting: HttpTestingController;
