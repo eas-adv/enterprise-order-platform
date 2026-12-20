@@ -2,7 +2,7 @@
 
 Angular browser application for the Enterprise Order Platform.
 
-The Angular workspace, responsive application shell, Portuguese navigation, OIDC login/logout integration and role-aware route/navigation foundation are implemented. Browser authentication uses Keycloak Authorization Code + PKCE through `angular-auth-oidc-client`; the accepted OIDC session uses the library's tab-scoped `sessionStorage` behavior. Steps 05 and 06 are accepted. Shared API behavior is the next step (Step 07); business pages remain placeholders until their respective vertical slices are implemented.
+The Angular workspace, responsive application shell, Portuguese navigation, OIDC login/logout integration, role-aware routing and shared typed API integration are implemented. Browser authentication uses Keycloak Authorization Code + PKCE through `angular-auth-oidc-client`; the accepted OIDC session uses the library's tab-scoped `sessionStorage` behavior. Steps 01–07 are accepted. Step 08 (customer experience) is in progress: customer profile self-service, active product/availability browsing, order placement, order history, order details and customer-requested cancellation have been implemented on `main`; formal local validation and live API/browser acceptance remain pending. Customer completion-evidence presentation and the staff workflows in Steps 09–11 remain to be completed.
 
 The authoritative scope, architecture, execution sequence and acceptance criteria are documented in the [Stage 06 — Angular Frontend plan](../docs/roadmap/stage-06-frontend.md).
 
