@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import {
   ChangeCustomerStatusRequest,
@@ -199,6 +199,7 @@ type ViewState = 'ready' | 'provisioning' | 'updating-status';
 export class CustomerAdministrationPage {
   private readonly formBuilder = inject(FormBuilder);
   private readonly customersApi = inject(CustomersApiClient);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   readonly form = this.formBuilder.nonNullable.group({
     identitySubject: ['', [Validators.required, Validators.maxLength(255)]],
@@ -258,10 +259,12 @@ export class CustomerAdministrationPage {
         this.customer = customer;
         this.successMessage = 'Cliente provisionado com sucesso e vinculado à identidade informada.';
         this.state = 'ready';
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.errorMessage = mapApiError(error).message;
         this.state = 'ready';
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -279,10 +282,12 @@ export class CustomerAdministrationPage {
           ? 'Cadastro reativado com sucesso.'
           : 'Cadastro inativado com sucesso.';
         this.state = 'ready';
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.errorMessage = mapApiError(error).message;
         this.state = 'ready';
+        this.changeDetector.markForCheck();
       },
     });
   }
