@@ -17,5 +17,8 @@ Production identity provider remains replaceable and deferred. Backend authoriza
 ## Revisit when
 Production identity provider, threat model, regulatory environment, or authentication client requirements change materially.
 
-## Stage 5.0 clarification — Customer provisioning
-The external principal is the exact (issuer, subject) pair and maps uniquely to one internal customer. Identity owns this mapping; Customers owns the commercial profile and ACTIVE/INACTIVE lifecycle. Initial profile creation/linking is administrator-authenticated and audited. Public self-registration and automatic linking by CPF, CNPJ or email are excluded. An unmapped principal fails closed; an INACTIVE customer cannot place orders. Customer ownership is derived server-side from the validated mapping and never trusted from request data.
+## Customer identity and business-account onboarding — ADR 0012
+
+Keycloak owns self-service identity registration, credentials, email verification, authentication and OIDC tokens. The EOP owns the commercial customer account and approval lifecycle. After OIDC authentication, the backend derives the exact (issuer, subject) principal from the validated token and links it to a customer created in the same PostgreSQL transaction. No administrator-created Keycloak user, Admin REST API provisioning, or automatic linking by email/CPF/CNPJ is part of the target signup flow.
+
+An unlinked identity is a valid resumable onboarding state. Customer accounts begin PENDING_APPROVAL; only an ACTIVE linked customer may use commercial capabilities. CUSTOMER must be assigned only by the restricted customer registration flow, not as a global default role. The exact Keycloak 26.8.3 registration-flow role assignment mechanism remains an implementation gate. See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md).
