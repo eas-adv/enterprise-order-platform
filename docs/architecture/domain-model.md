@@ -39,9 +39,12 @@ Order: CONFIRMED → PROCESSING; CONFIRMED → CANCELLED; PROCESSING → COMPLET
 Reservation: RESERVED → CONSUMED; RESERVED → RELEASED.
 No transition leaves a terminal state. Invalid transitions are business conflicts.
 
-## Stage 5.0 domain decisions
-- External identity is identified by issuer + subject and maps to exactly one customer. Identity owns the mapping; Customers owns the commercial profile. Initial profile/link provisioning is administrator-only and audited. No self-registration or automatic linking by CPF/CNPJ/email. Unmapped principals are denied customer operations.
-- Customer lifecycle is ACTIVE and INACTIVE only for MVP. Inactive customers cannot place orders; profile and historical records are retained. Status changes are administrator-only and audited.
+## Customer identity and account lifecycle — ADR 0012
+- Keycloak owns authentication identities and credentials; the EOP owns commercial customer accounts and approval state. A public Keycloak registration creates the identity before the EOP customer account exists.
+- The trusted external principal is the exact (issuer, subject) pair. Identity owns the unique external-principal-to-customer mapping; Customers owns the customer aggregate. One external identity maps to one customer; a customer may have multiple linked external identities unless a later business decision changes that rule.
+- The EOP creates and links the customer only after the user authenticates through OIDC and submits the commercial profile. The backend derives issuer and subject from the validated token. No linking by email, username, CPF, CNPJ or profile similarity.
+- An identity without an EOP customer is a valid resumable onboarding state. Customer profile, identity link and audit fact are committed atomically in PostgreSQL. No cross-system Saga or cleanup job is needed.
+- Customer lifecycle: PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED. Only ACTIVE customers are eligible for commercial operations. Administrators approve, reject, suspend and reactivate with audit. REJECTED is terminal in the MVP.
 - CUSTOMER_COLLECTION has no address requirement. DIRECT_DELIVERY captures a complete address at order placement and stores it as an immutable order snapshot (CEP, street, number, district, city, UF, country; complement and recipient optional).
 - Inventory reasons: OPENING_BALANCE, RECEIPT and FOUND_STOCK are positive-only; DAMAGE and LOSS are negative-only; COUNT_CORRECTION permits either sign. Opening balance is a one-time explicit audited operation per product.
 - Cancellation reasons: CUSTOMER_REQUEST (owner/operator), DUPLICATE_ORDER (operator), OPERATIONAL_ISSUE (operator), ADMINISTRATIVE_CORRECTION (administrator). Customers may submit only CUSTOMER_REQUEST; cancellation only from CONFIRMED.
