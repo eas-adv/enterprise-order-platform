@@ -107,6 +107,15 @@ interface CartLine {
                   </article>
                 }
               </div>
+              @if (totalPages > 1) {
+                <nav class="product-pagination" aria-label="Paginação de produtos">
+                  <button class="secondary-button" type="button" [disabled]="pageNumber <= 0 || loadingProducts"
+                    (click)="loadProducts(pageNumber - 1)">Anterior</button>
+                  <span>Página {{ pageNumber + 1 }} de {{ totalPages }}</span>
+                  <button class="secondary-button" type="button" [disabled]="pageNumber + 1 >= totalPages || loadingProducts"
+                    (click)="loadProducts(pageNumber + 1)">Próxima</button>
+                </nav>
+              }
             }
           </section>
 
@@ -241,6 +250,8 @@ interface CartLine {
     .primary-button, .small-primary { border-color: transparent; color: white; background: var(--color-primary); }
     button:disabled { cursor: not-allowed; opacity: .45; }
     .product-list, .cart-list { display: grid; gap: .65rem; }
+    .product-pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; }
+    .product-pagination span { color: var(--color-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
     .product-row, .cart-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .85rem 0; border-top: 1px solid var(--color-border); }
     .product-info { display: grid; gap: .1rem; min-width: 0; }
     .sku { color: var(--color-muted); font-size: .68rem; font-weight: 650; }
@@ -313,6 +324,8 @@ export class CustomerOrdersPage implements OnInit {
   });
 
   products: AvailableProduct[] = [];
+  pageNumber = 0;
+  totalPages = 0;
   cart: CartLine[] = [];
   quantities: Record<string, number> = {};
   loadingProducts = true;
@@ -335,25 +348,28 @@ export class CustomerOrdersPage implements OnInit {
     this.loadProducts();
   }
 
-  loadProducts(): void {
+  loadProducts(page = this.pageNumber): void {
+    if (!Number.isSafeInteger(page) || page < 0) return;
     this.loadingProducts = true;
     this.catalogError = '';
-    this.catalogApi.list({ page: 0, size: 20, sortBy: 'sku', direction: 'ASC' }).subscribe({
-      next: (page) => {
-        if (page.content.length === 0) {
+    this.catalogApi.list({ page, size: 20, sortBy: 'sku', direction: 'ASC' }).subscribe({
+      next: (pageResponse) => {
+        this.pageNumber = pageResponse.page;
+        this.totalPages = pageResponse.totalPages;
+        if (pageResponse.content.length === 0) {
           this.products = [];
           this.loadingProducts = false;
           return;
         }
         // Match stock snapshots by product ID. Inventory pages are not aligned
         // with active-only catalog pages and may contain inactive products.
-        forkJoin(page.content.map((product) => this.inventoryApi.getBalance(product.id))).subscribe({
+        forkJoin(pageResponse.content.map((product) => this.inventoryApi.getBalance(product.id))).subscribe({
           next: (balances) => {
             const balancesByProductId = new Map(
               balances.map((balance) => [balance.productId, balance]),
             );
             const joined: AvailableProduct[] = [];
-            for (const product of page.content) {
+            for (const product of pageResponse.content) {
               const balance = balancesByProductId.get(product.id);
               if (!balance) {
                 this.catalogError = 'A disponibilidade de um produto não pôde ser associada ao catálogo. Atualize a página e tente novamente.';
