@@ -97,7 +97,10 @@ export const routes: Routes = [
   {
     path: 'administracao/clientes',
     canActivate: [roleGuard],
-    loadComponent: placeholder,
+    loadComponent: () =>
+      import('./features/administration/customer-administration-page').then(
+        (module) => module.CustomerAdministrationPage,
+      ),
     data: {
       roles: ['ADMINISTRATOR'],
       pageTitle: 'Administração de clientes',
