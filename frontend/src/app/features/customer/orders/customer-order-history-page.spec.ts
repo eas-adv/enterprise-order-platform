@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { OrdersApiClient } from '../../../core/api';
@@ -32,6 +33,7 @@ describe('CustomerOrderHistoryPage', () => {
   let api: {
     list: ReturnType<typeof vi.fn>;
     get: ReturnType<typeof vi.fn>;
+    cancel: ReturnType<typeof vi.fn>;
   };
 
   function createPage() {
@@ -46,6 +48,7 @@ describe('CustomerOrderHistoryPage', () => {
         content: [summary], page: 0, size: 20, totalElements: 1, totalPages: 1,
       })),
       get: vi.fn().mockReturnValue(of(detail)),
+      cancel: vi.fn().mockReturnValue(of(undefined)),
     };
     TestBed.configureTestingModule({
       imports: [CustomerOrderHistoryPage],
@@ -151,6 +154,68 @@ describe('CustomerOrderHistoryPage', () => {
 
     expect(api.list).toHaveBeenCalledTimes(2);
     expect(fixture.nativeElement.textContent).toContain('Pedido order-123');
+  });
+
+  it('cancels only a confirmed customer order and refreshes the list', () => {
+    const fixture = createPage();
+    const cancel = fixture.nativeElement.querySelector('.cancel-button') as HTMLButtonElement;
+    expect(cancel).not.toBeNull();
+
+    cancel.click();
+    fixture.detectChanges();
+
+    const note = fixture.nativeElement.querySelector('#cancellation-note') as HTMLTextAreaElement;
+    note.value = '  Solicitação do cliente  ';
+    note.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+
+    const confirm = Array.from(
+      fixture.nativeElement.querySelectorAll('.cancellation-card button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Confirmar cancelamento'))!;
+    confirm.click();
+    fixture.detectChanges();
+
+    expect(api.cancel).toHaveBeenCalledWith('order-123', {
+      reason: 'CUSTOMER_REQUEST',
+      note: 'Solicitação do cliente',
+    });
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(fixture.nativeElement.textContent).toContain('Pedido cancelado.');
+    expect(fixture.nativeElement.querySelector('.cancellation-card')).toBeNull();
+  });
+
+  it('does not expose cancellation for an order outside CONFIRMED status', () => {
+    api.list.mockReturnValue(of({
+      content: [{ ...summary, status: 'PROCESSING' as const }],
+      page: 0, size: 20, totalElements: 1, totalPages: 1,
+    }));
+
+    const fixture = createPage();
+
+    expect(fixture.nativeElement.querySelector('.cancel-button')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.cancellation-card')).toBeNull();
+  });
+
+  it('shows a safe conflict message when the backend rejects cancellation', () => {
+    api.cancel.mockReturnValue(throwError(() => new HttpErrorResponse({
+      status: 409,
+      error: { detail: 'internal lifecycle diagnostic' },
+    })));
+
+    const fixture = createPage();
+    (fixture.nativeElement.querySelector('.cancel-button') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    const confirm = Array.from(
+      fixture.nativeElement.querySelectorAll('.cancellation-card button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.includes('Confirmar cancelamento'))!;
+    confirm.click();
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain(
+      'The operation conflicts with the current state. Refresh the data and try again.',
+    );
+    expect(fixture.nativeElement.textContent).not.toContain('internal lifecycle diagnostic');
+    expect(fixture.nativeElement.textContent).not.toContain('Pedido cancelado.');
   });
 
   it('moves to the next page and prevents navigation to an invalid previous page', () => {
