@@ -235,6 +235,17 @@ export class CustomerProfilePage implements OnInit {
   saveProfile(): void {
     if (this.state === 'saving' || !this.profile) return;
 
+    for (const control of [
+      this.form.controls.fullName,
+      this.form.controls.legalName,
+      this.form.controls.tradeName,
+      this.form.controls.taxIdentifier,
+      this.form.controls.email,
+      this.form.controls.phone,
+    ]) {
+      control.setValue(control.value.trim(), { emitEvent: false });
+    }
+
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
 
