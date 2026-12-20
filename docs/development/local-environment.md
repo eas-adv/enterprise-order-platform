@@ -1,32 +1,76 @@
 # Local Development Environment
 
+## Mandatory GitHub-first working procedure
+
+**This procedure is mandatory and non-negotiable for every project work handoff and every implementation stage.**
+
+GitHub `main` is the single authoritative construction and maintenance environment. All project changes must be made directly in the GitHub repository: application code, tests, configuration, build scripts and documentation. Do not create or edit project files in the local checkout.
+
+The Ubuntu workstation is the execution and validation environment only. It is used to update the checkout from GitHub and run the requested builds, tests, audits, browser checks and other validations. It is not an alternative development source.
+
+Use this repeated cycle:
+
+1. **Implement on GitHub:** make the complete, reviewable change directly on `main`. Keep each increment focused and commit it to GitHub before requesting local validation.
+2. **Prepare one validation command:** provide the user one complete copy/paste command that first fetches and fast-forward updates the local `main` from `origin/main`, verifies that the local checkout exactly matches the remote commit and has no pending changes, and then runs the required validation commands in sequence.
+3. **Run locally:** the user executes that command and returns the terminal output and any requested browser evidence.
+4. **Analyze evidence:** assess the actual results against the acceptance criteria. Do not claim a build, test, audit or browser check passed unless its evidence was returned.
+5. **Correct on GitHub:** make every required source, test, configuration or documentation correction directly on GitHub. Never patch the local checkout.
+6. **Repeat:** provide a new single update-and-validation command and repeat the cycle until all acceptance criteria are met.
+7. **Close synchronized:** confirm that GitHub `main` and local `main` point to the same commit and that the local working tree is clean.
+
+### Mandatory safeguards
+
+- Never run validation against a local revision that has not first been synchronized with GitHub.
+- Never edit, generate, patch or manually repair project source files in the local checkout. Generated build output and other explicitly local runtime artifacts are validation results, not source-of-truth changes.
+- Never silently overwrite, discard, stash, reset or clean unexpected local changes. If the branch is not `main`, the working tree is not clean, the remote has diverged, or synchronization cannot be proven, stop before validation and investigate while preserving all content.
+- Use `git pull --ff-only origin main`; do not merge or rebase local work to conceal divergence.
+- Every correction must be committed/published on GitHub before the next validation cycle.
+- Do not close a work handoff with unvalidated changes or with local and remote content out of sync.
+- This procedure supersedes any older instruction in this repository that tells the user to implement, edit, create or correct project source files locally, or to work on a feature branch. The project uses `main` as the shared working branch unless the user explicitly approves a different strategy.
+
+A validation command must put synchronization and validation in the same execution sequence. At minimum, its synchronization preamble must enforce the equivalent of:
+
+```bash
+cd /home/evi/dev/obsidian/enterprise-order-platform || exit 1
+test "$(git branch --show-current)" = "main" || exit 1
+test -z "$(git status --porcelain)" || exit 1
+git fetch origin || exit 1
+git pull --ff-only origin main || exit 1
+test "$(git rev-parse HEAD)" = "$(git rev-parse origin/main)" || exit 1
+```
+
+Only after these checks may the command run the requested build, tests, audit or other validation. Add the task-specific commands after this preamble; do not ask the user to perform a separate manual pull first.
+
 ## Execution model
 
-The supported development environment is Ubuntu. Run backend (Java/Spring Boot) and frontend (Angular/Node.js) directly on the host. Docker Compose runs local infrastructure dependencies only: PostgreSQL 19 and Keycloak. Do not run backend or frontend in containers for the MVP.
+The supported development and validation workstation is Ubuntu. Run backend (Java/Spring Boot) and frontend (Angular/Node.js) directly on the host. Docker Compose runs local infrastructure dependencies only: PostgreSQL 19 and Keycloak. Do not run backend or frontend in containers for the MVP.
 
 Docker is started on demand and does not need to start automatically at system boot. A host PostgreSQL server is not required.
 
-## Current repository status
+## Current repository baseline
 
 - Backend: implemented modular monolith with eight business/technical modules, Spring Boot APIs, domain/application/persistence layers, and automated integration coverage.
-- Frontend: Angular workspace, package manifest and lockfile are pending.
+- Frontend: Angular 22 workspace with role-aware OIDC authentication, route guards and navigation; subsequent shared API behavior and business workflows remain governed by the Stage 06 roadmap.
+- Frontend runtime: Node.js 24.23.0 and npm 11.21.3, selected through the project `.nvmrc`.
+- Frontend toolchain: Angular framework 22.3.4, Angular CLI/Build 22.3.2, TypeScript 6.0.3, RxJS 7.8.2, Vitest 5.1.2, jsdom 31.3.0 and angular-auth-oidc-client 22.0.3.
 - Infrastructure: root `compose.yaml` defines PostgreSQL 19 and Keycloak for local development.
 - Environment sample: root `.env.example` contains placeholders only; copy it to ignored local `.env` and replace every placeholder before starting services.
 - Git ignore: root `.gitignore` excludes populated environment files. Never commit credentials.
 - Database initialization creates separate `enterprise_order_platform` and `keycloak` databases with separate login roles.
-- Flyway migrations V1–V8 are implemented; the consolidated Stage 5.7 JDK 25.0.5.1 clean verification passed on 2026-12-17 with 179 tests, 0 failures, 0 errors and 0 skipped against PostgreSQL 19 Testcontainers.
+- Flyway migrations V1–V8 are implemented and exercised by backend integration validation.
 
-## Approved baseline
+## Approved platform baseline
 
-- JDK 25, configured project-locally.
-- Maven Wrapper implementation 3.3.4; `backend/.mvn/wrapper/maven-wrapper.properties` selects Maven distribution 3.10.3, aligned with ADR 0003.
-- Node.js 24.x and npm; exact versions will be pinned when the frontend workspace is initialized.
-- Angular 22 and strict TypeScript.
+- Global host Java default: Java 21. Preserve it; never change the system-wide Java alternative solely for this project.
+- Backend validation: Java 25, selected per Maven process using `JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64` and a prepended `PATH`.
+- Maven Wrapper: wrapper implementation 3.3.4; `backend/.mvn/wrapper/maven-wrapper.properties` selects Maven distribution 3.10.3, aligned with ADR 0003.
+- Frontend: Node.js 24.23.0 and npm 11.21.3, selected through `.nvmrc`.
+- Angular 22.3.4, TypeScript 6.0.3 and RxJS 7.8.2.
 - PostgreSQL image `postgres:19.0-alpine3.25`.
 - Keycloak image `quay.io/keycloak/keycloak:26.8.3`, development mode only.
 - Flyway for application database migrations.
 
-Do not change the operating system's global Java default solely for this project. Use project-scoped `JAVA_HOME`, Maven toolchains, or IDE project SDK configuration.
+Do not change the operating system's global Java or Node.js defaults solely for this project. Use process-scoped Java settings and the project-scoped Node version.
 
 ## Infrastructure setup
 
@@ -36,7 +80,7 @@ From the repository root:
 cp .env.example .env
 ```
 
-Edit `.env` and replace every placeholder with a different, strong local-only secret. Then validate and start the infrastructure:
+Edit `.env` locally and replace every placeholder with a different, strong local-only secret. Never paste secrets into chat or commit them. Then validate and start the infrastructure:
 
 ```bash
 docker compose config --quiet
@@ -53,7 +97,7 @@ Both published ports bind to loopback. Compose includes health checks for Postgr
 
 The PostgreSQL initialization script runs only on an empty data volume. Editing credentials in `.env` after initialization does not rotate passwords already stored in PostgreSQL. Database reset procedures must be deliberate and account for data loss; do not delete the volume as routine troubleshooting.
 
-## Daily lifecycle
+## Daily infrastructure lifecycle
 
 Start Docker on demand, then use:
 
@@ -70,40 +114,19 @@ docker compose stop
 
 Do not use `docker compose down -v` as a routine stop command. It removes the named PostgreSQL volume.
 
-## Verification boundary
+## Backend validation runtime
 
-Healthy Compose status proves only that infrastructure containers report healthy. It does not prove Flyway migrations, backend connectivity, Keycloak realm/client configuration, Angular integration, or OIDC login. Those are validated in their respective roadmap stages and recorded in the acceptance matrix.
+The Java 25 environment is assigned independently to each Maven process. It must not change the interactive shell's persistent environment or the host's global Java 21 default.
 
-
-## Java and Docker operational procedure
-
-The host machine uses Java 21 as its global default. This is intentional
-and must be preserved. Never change the system-wide Java alternative
-solely to execute this project.
-
-The project validation baseline is Java 25. Select it explicitly for
-each Maven process:
+From the repository root, after the mandatory GitHub synchronization preamble above, a backend validation can use:
 
 ```bash
+cd backend || exit 1
 java_home="/usr/lib/jvm/java-25-openjdk-amd64"
-cd backend
-
-JAVA_HOME="$java_home" \
-PATH="$java_home/bin:$PATH" \
-java -version
-
-JAVA_HOME="$java_home" \
-PATH="$java_home/bin:$PATH" \
-./mvnw -B clean verify
+JAVA_HOME="$java_home" PATH="$java_home/bin:$PATH" ./mvnw -B clean verify
 ```
 
-The Java 25 environment is assigned independently to each process.
-It must not change the interactive shell's persistent environment or
-the host's global Java 21 default.
-
-Docker is intentionally disabled when not needed to conserve machine
-resources. Before executing tests that use Testcontainers, start Docker
-on demand:
+Start Docker on demand before tests that use Testcontainers:
 
 ```bash
 sudo systemctl start docker
@@ -111,24 +134,35 @@ docker info
 docker version
 ```
 
-A successful Docker server response is required before starting the
-Maven validation. Docker may be stopped again after container-dependent
-validation is complete, provided no other project activity needs it.
+A successful Docker server response is required before starting container-dependent Maven validation. Docker may be stopped again after validation is complete, provided no other project activity needs it.
 
-For long-running Maven validations, use `nohup` so closing the terminal
-does not terminate the process. Persist logs and exit codes outside
-`/tmp`, in:
+## Frontend validation runtime
+
+After the mandatory GitHub synchronization preamble, run frontend validation from the workspace:
+
+```bash
+cd frontend || exit 1
+nvm use || exit 1
+node --version
+npm --version
+npm ci
+npm test -- --watch=false
+npm run build
+npm audit
+```
+
+Use the exact project-scoped Node/npm versions and the committed lockfile. Include only the validations relevant to the current acceptance gate, but keep synchronization and all requested checks in the same command.
+
+## Validation evidence and acceptance
+
+For long-running validations, use `nohup` only when needed so closing the terminal does not terminate the process. Persist logs and exit codes outside `/tmp`, in:
 
 ```text
 ~/.local/state/enterprise-order-platform/validation/
 ```
 
-Use a distinct log and exit-code file for each execution. Do not delete
-previous validation evidence before inspecting and recording its result.
-A validation is successful only when Maven reports `BUILD SUCCESS` and
-the persisted process exit code is zero. Inspect test reports to confirm
-that integration tests actually ran.
+Use a distinct log and exit-code file for each execution. Do not delete previous validation evidence before inspecting and recording its result. A Maven validation is successful only when the process exit code is zero and Maven reports `BUILD SUCCESS`; inspect test reports to confirm that required integration tests actually ran. Apply equivalent explicit exit-code and test/build evidence checks to frontend validation.
 
-These procedures are mandatory operational conventions for local
-validation. They do not authorize changes to application code,
-production configuration, or the machine-wide Java default.
+Healthy Compose status proves only that infrastructure containers report healthy. It does not prove Flyway migrations, backend connectivity, Keycloak realm/client configuration, Angular integration or OIDC login. Validate each concern at its respective roadmap acceptance gate.
+
+Local validation evidence must be returned by the user and recorded in the relevant roadmap/acceptance documentation through the GitHub-first workflow. These procedures do not authorize local source changes, production configuration changes or machine-wide runtime changes.
