@@ -1,6 +1,6 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Steps 01–07 complete and accepted. Step 08 — customer experience — remains in progress. Customer profile, catalog/availability, order placement/history/details/cancellation and completion-evidence presentation are implemented on `main`. The current synchronized frontend validation passed 100 tests across 15 files, production build, `npm audit` (0 vulnerabilities), and `git diff --check`; live API/browser acceptance, customer provisioning and final completion-evidence validation remain pending. Steps 09–11 remain pending.
+- **Status:** Steps 01–07 complete and accepted. Step 08 — customer experience — remains in progress; customer profile, catalog/availability, order placement/history/details/cancellation and completion-evidence presentation are implemented on `main`. The latest user-run synchronized frontend validation at `01df2adda7630e88f059c101289a4370dab64a3c` passed 103 tests across 15 files, production build, `npm audit` (0 vulnerabilities), and `git diff --check`. The administrator customer-provisioning/status page for Step 10 is now implemented on `main`, but the new increment still requires fresh validation. Live API/browser acceptance remains pending. Steps 09 and 11 remain pending; Step 10 is in progress.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub `main` at frontend validation commit `61fbe28b1a9e569b7aa98685b0b7f2124df8cbd1`. The dated execution log records the accepted Step 07 implementation and its local validation evidence.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
@@ -318,3 +318,14 @@ Stage 6 can be closed only when:
 9. Stage 7 handoff items and known limitations are recorded.
 
 No implementation or acceptance status is implied by publication of this plan.
+
+
+## 2026-12-20 — Step 10 administrator customer provisioning UI implementation
+
+- **Status:** ST-06-10 In progress; source implementation published to GitHub `main`, not yet locally validated or browser-accepted.
+- **Implemented:** the ADMINISTRATOR-only `/administracao/clientes` route now loads a dedicated customer-administration page. It submits `POST /api/customers` with the Keycloak subject supplied by the administrator and the typed customer profile; it displays the returned customer identifier, commercial name, type, email, status and creation time; and it changes the status of the just-provisioned customer through `PATCH /api/customers/{customerId}/status`.
+- **Contract boundary:** the backend has no customer collection or customer-by-ID read endpoint. The page therefore does not claim to provide a directory, search or historical customer lookup. It only manages the customer returned by the current provisioning operation. CPF/CNPJ is never rendered in the result or written to logs by this UI.
+- **Tests added:** component tests cover the form, required identity/profile fields, individual and legal-entity payloads, normalization, safe conflict feedback, status transition and prevention of overlapping status updates. These tests are source-only evidence until run locally.
+- **Commits:** `e4a9d5cf69e6e8870cea162b526ac727c9f79814` (page), `324b72aa5e7938d5b76282ccf436349f2ed5ce2b` (tests), `372d1a4c14d0bcfbac3349bc198b2b4a9404f52a` (route).
+- **Next:** fast-forward the clean local `main`, run the full frontend tests/build/audit/diff checks, correct any failures on GitHub, then exercise provisioning and status change with the live ADMINISTRATOR session. Do not use direct database insertion or enable Direct Access Grants.
+- **CI policy:** no GitHub Actions workflow was triggered.
