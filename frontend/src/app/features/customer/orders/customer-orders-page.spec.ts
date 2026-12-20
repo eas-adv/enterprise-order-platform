@@ -163,7 +163,7 @@ describe('CustomerOrdersPage', () => {
     expect(component.pendingSubmission).toBe(firstSubmission);
     fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Tentar novamente');
-    const retryButton = fixture.nativeElement.querySelector<HTMLButtonElement>('.primary-button');
+    const retryButton = (fixture.nativeElement as HTMLElement).querySelector('.primary-button') as HTMLButtonElement | null;
     expect(retryButton).not.toBeNull();
     retryButton?.click();
     await fixture.whenStable();
