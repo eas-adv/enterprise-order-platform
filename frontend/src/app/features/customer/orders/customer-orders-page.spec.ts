@@ -159,8 +159,13 @@ describe('CustomerOrdersPage', () => {
     await fixture.whenStable();
 
     const firstSubmission = ordersApi.place.mock.calls[0][0];
+    expect(component.submitting).toBe(false);
+    expect(component.pendingSubmission).toBe(firstSubmission);
+    fixture.detectChanges();
     expect(fixture.nativeElement.textContent).toContain('Tentar novamente');
-    component.submitOrder();
+    const retryButton = fixture.nativeElement.querySelector<HTMLButtonElement>('.primary-button');
+    expect(retryButton).not.toBeNull();
+    retryButton?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
