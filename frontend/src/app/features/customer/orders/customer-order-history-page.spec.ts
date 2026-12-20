@@ -126,7 +126,9 @@ describe('CustomerOrderHistoryPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Tentar novamente');
 
     api.get.mockReturnValue(of(detail));
-    const retry = fixture.nativeElement.querySelector('.detail-card .secondary-button') as HTMLButtonElement;
+    const retry = Array.from(
+      fixture.nativeElement.querySelectorAll('.detail-card button') as NodeListOf<HTMLButtonElement>,
+    ).find((button) => button.textContent?.trim() === 'Tentar novamente')!;
     retry.click();
     fixture.detectChanges();
 
@@ -151,7 +153,7 @@ describe('CustomerOrderHistoryPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Pedido order-123');
   });
 
-  it('paginates without accepting invalid page indexes', () => {
+  it('moves to the next page and prevents navigation to an invalid previous page', () => {
     api.list
       .mockReturnValueOnce(of({
         content: [summary], page: 0, size: 20, totalElements: 21, totalPages: 2,
@@ -161,6 +163,11 @@ describe('CustomerOrderHistoryPage', () => {
       }));
 
     const fixture = createPage();
+    const previous = fixture.nativeElement.querySelector('.pagination button:first-child') as HTMLButtonElement;
+    expect(previous.disabled).toBe(true);
+    previous.click();
+    expect(api.list).toHaveBeenCalledTimes(1);
+
     const next = fixture.nativeElement.querySelector('.pagination button:last-child') as HTMLButtonElement;
     next.click();
     fixture.detectChanges();
@@ -168,6 +175,6 @@ describe('CustomerOrderHistoryPage', () => {
     expect(api.list).toHaveBeenLastCalledWith({
       page: 1, size: 20, sort: 'createdAt', direction: 'desc',
     });
-    expect(fixture.nativeElement.textContent).toContain('Página 1 de 2');
+    expect(fixture.nativeElement.textContent).toContain('Página 2 de 2');
   });
 });
