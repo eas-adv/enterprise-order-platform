@@ -152,9 +152,13 @@ describe('CustomerOrderHistoryPage', () => {
   });
 
   it('paginates without accepting invalid page indexes', () => {
-    api.list.mockReturnValue(of({
-      content: [summary], page: 0, size: 20, totalElements: 21, totalPages: 2,
-    }));
+    api.list
+      .mockReturnValueOnce(of({
+        content: [summary], page: 0, size: 20, totalElements: 21, totalPages: 2,
+      }))
+      .mockReturnValueOnce(of({
+        content: [summary], page: 1, size: 20, totalElements: 21, totalPages: 2,
+      }));
 
     const fixture = createPage();
     const next = fixture.nativeElement.querySelector('.pagination button:last-child') as HTMLButtonElement;
