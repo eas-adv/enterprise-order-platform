@@ -1,4 +1,5 @@
-import { AsyncPipe, CurrencyPipe } from '@angular/common';
+import { AsyncPipe, CurrencyPipe, registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { filter, forkJoin, take } from 'rxjs';
@@ -14,6 +15,9 @@ import {
   StockBalanceSnapshot,
 } from '../../../core/api';
 import { mapApiError } from '../../../core/http/api-error';
+
+// CurrencyPipe receives pt-BR explicitly; register its locale data for browser and tests.
+registerLocaleData(localePt, 'pt-BR');
 
 interface AvailableProduct {
   readonly product: ProductResponse;
