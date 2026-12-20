@@ -27,10 +27,15 @@ Exact retention periods, deletion/anonymization workflows, legal bases, and prod
 ## Verification
 Test unauthenticated rejection, role matrix, customer ownership, and audit of administrative/inventory/fulfillment actions. Add dependency and secret scanning to CI.
 
-## Customer provisioning and ownership resolution
-The trusted principal key is the exact pair (issuer, subject). Identity owns the unique external-principal mapping and resolves the associated internal customer identifier; Customers owns the commercial profile and ACTIVE/INACTIVE lifecycle. One external identity maps to one customer. Initial profile creation and linking are performed only through an administrator-authenticated, audited provisioning use case. Do not auto-link by CPF, CNPJ, email, or matching profile attributes, and do not provide public self-registration in this MVP. A missing or invalid mapping fails closed. An INACTIVE customer cannot place orders. The API derives customer ownership from the validated principal mapping, never from a client-supplied customer ID.
+## Customer identity, onboarding and ownership resolution
 
+The trusted external principal is the exact pair (issuer, subject) from a validated OIDC access token. Identity owns the external-principal-to-customer mapping; Customers owns the commercial customer profile and approval lifecycle. One external identity maps to exactly one customer; a customer may have multiple linked external identities unless a later business decision changes that rule.
 
+Customers create their own authentication identity through Keycloak's public OIDC registration flow. Keycloak owns credentials, configured username/email uniqueness, email verification, authentication and token issuance. The EOP backend does not create or manage Keycloak users through the Admin REST API for customer signup. Angular uses Authorization Code + PKCE and sends the access token to the backend as a bearer token; the backend derives issuer and subject from the validated principal.
+
+An identity without a linked EOP customer is a valid, resumable onboarding state. After sign-in, the user can complete the commercial profile. The customer profile, identity link and required audit fact are committed in one PostgreSQL transaction. Do not auto-link by email, username, CPF, CNPJ or profile similarity, and do not expose public account-existence lookup endpoints.
+
+Customer accounts use PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED. Only a linked ACTIVE customer may perform commercial customer operations. A CUSTOMER token without a linked ACTIVE account fails closed. REJECTED and SUSPENDED identities may authenticate only to receive safe account-state feedback; they cannot access commercial operations. Administrators approve/reject pending accounts and suspend/reactivate approved accounts through audited backend use cases. The exact registration-flow mechanism that assigns only CUSTOMER to self-registered identities remains an implementation gate; CUSTOMER must not be a global default role. See [ADR 0012](adr/0012-customer-identity-provisioning.md).
 ## MVP role and resource authorization matrix
 
 The following matrix is the backend authorization contract. Every API route first requires an authenticated bearer token; method-level authorization and resource ownership then apply. Multiple roles combine their grants, but ownership checks are never bypassed by a CUSTOMER grant. Reads of active catalog products and inventory balances are available to any authenticated JWT principal; the four named application roles below are examples, not an exhaustive allowlist for those two read capabilities. Write operations remain restricted to their explicitly listed roles.
@@ -38,7 +43,7 @@ The following matrix is the backend authorization contract. Every API route firs
 | Capability | CUSTOMER | INVENTORY_OPERATOR | FULFILLMENT_OPERATOR | ADMINISTRATOR |
 |---|---|---|---|---|
 | Read/update own customer profile | Own issuer+subject mapping only | Denied | Denied | No self-service profile access by admin role alone |
-| Provision customer / change customer status | Denied | Denied | Denied | Allowed; audited |
+| Review, approve/reject, suspend/reactivate customer accounts | Denied | Denied | Denied | Allowed; audited |
 | Read active catalog products | Allowed | Allowed | Allowed | Allowed |
 | Create/update/deactivate catalog products | Denied | Denied | Denied | Allowed; audited |
 | Read inventory balances | Allowed | Allowed | Allowed | Allowed |
@@ -56,7 +61,7 @@ Ownership is resolved server-side from the validated `(issuer, subject)` identit
 - Business modules must not reference SLF4J, Log4j or JUL logging APIs. This is enforced by an ArchUnit rule so a future direct logger/console dependency fails the architecture suite until a reviewed logging policy is introduced.
 - Local application logging was reduced from package-level DEBUG to INFO; the test profile remains WARN/INFO. SQL statement logging, request-body logging and bearer-token logging are not enabled in the application configuration reviewed for this MVP.
 - CPF/CNPJ validation errors use a generic message and do not echo the submitted identifier. The customer integration test asserts the exact generic Problem Details message. Customer/product/inventory validation messages reviewed expose field/rule descriptions, not supplied tax identifiers, tokens or credentials; database-integrity failures are mapped to generic conflict details.
-- CustomerResponse contains tax identifier and contact data only on the authenticated /api/customers/me flow or administrator provisioning/status operations. The API does not expose issuer/subject mapping details. Order responses do not contain CPF/CNPJ; fulfillment completion responses do not expose internal actor issuer/subject. No Audit read endpoint is published in the MVP.
+- CustomerResponse contains tax identifier and contact data only on authenticated self-service or explicitly authorized administrator review operations. The existing administrator provisioning endpoint is transitional and is not the target onboarding contract. The API does not expose issuer/subject mapping details. Order responses do not contain CPF/CNPJ; fulfillment completion responses do not expose internal actor issuer/subject. No Audit read endpoint is published in the MVP.
 - Repository review: only .env.example is tracked among .env* files; it contains placeholders. .env and .env.* are ignored except .env.example. Compose and local/test application profiles obtain database credentials and OIDC configuration from environment variables. The Keycloak realm export defines a public PKCE client, disables Direct Access Grants and contains no demo users or client secret. Test-container credentials are isolated test fixtures, not deployment credentials.
 - This is a repository/source review, not a claim of an external secret-scanner or production penetration-test result. Production secret rotation, retention and deployment controls remain later production-readiness work.
 
@@ -70,12 +75,4 @@ The backend must validate the real Keycloak issuer, JWKS signature, token time c
 
 The test's `LoopbackSecureCookieManager` models the browser secure-cookie exception for `localhost`/`127.0.0.1` only within the Java test client, because Java's `CookieManager` does not apply that browser exception to HTTP loopback. It does not alter Keycloak, the OIDC/PKCE exchange or backend JWT validation. The isolated test is green; the complete Stage 5.6 suite remains pending.
 
-## Customer identity provisioning — ADR 0012
 
-The approved target workflow is documented in [ADR 0012 — Customer Identity Provisioning and Reconciliation](adr/0012-customer-identity-provisioning.md). The administrator submits the customer profile once; the backend creates the Keycloak identity, assigns the fixed `CUSTOMER` role, obtains the subject, and atomically persists the customer plus external identity mapping in PostgreSQL.
-
-The external principal remains the exact `(issuer, subject)` pair. Keycloak remains the authentication identity provider; Customers remains the commercial customer system of record. Do not auto-link by CPF, CNPJ, email or profile similarity. Preserve fail-closed mapping and customer ownership behavior.
-
-The backend uses a least-privilege Keycloak service account. Angular must never call the Admin REST API or receive administrative credentials. Do not enable Direct Access Grants or write to Keycloak's internal database. Technical attributes `eopManaged`, `eopProvisioningId` and `eopProvisioningState` support correlation and reconciliation; they do not replace the EOP customer record.
-
-Provisioning and reconciliation are limited to customer identity creation/linking. Automatic destructive compensation is prohibited whenever PostgreSQL is unavailable or any deletion precondition is uncertain. See ADR 0012 for the complete state model, recovery rules, source-based pattern rationale and implementation gates.
