@@ -38,7 +38,7 @@ export const routes: Routes = [
         (module) => module.CustomerCatalogPage,
       ),
     data: {
-      roles: ['CUSTOMER'],
+      roles: APPLICATION_ROLES,
       pageTitle: 'Catálogo',
       pageDescription: 'Área de consulta de produtos e, futuramente, manutenção administrativa do catálogo.',
     },
