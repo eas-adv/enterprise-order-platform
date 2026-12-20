@@ -1,6 +1,6 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Steps 01–07 complete and accepted. Step 08 — customer experience — remains in progress; customer profile, catalog/availability, order placement/history/details/cancellation and completion-evidence presentation are implemented on `main`. The latest user-run synchronized frontend validation at `01df2adda7630e88f059c101289a4370dab64a3c` passed 103 tests across 15 files, production build, `npm audit` (0 vulnerabilities), and `git diff --check`. The administrator customer-provisioning/status page for Step 10 is now implemented on `main`, but the new increment still requires fresh validation. Live API/browser acceptance remains pending. Steps 09 and 11 remain pending; Step 10 is in progress.
+- **Status:** Steps 01–07 complete and accepted. Step 08 — customer experience — remains in progress pending live CUSTOMER API/browser workflows. Step 10 administrator customer provisioning/status UI is implemented and its current source passed user-run synchronized frontend validation at `36e7ebe700a8b2334d29b6f6a7da3181af9ab5cc`: 110 tests across 16 files, production build, `npm audit` (0 vulnerabilities), `git diff --check`, clean synchronized checkout, exit 0. Live API/browser acceptance for Step 10 remains pending. Steps 09 and 11 remain pending.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub `main` at frontend validation commit `61fbe28b1a9e569b7aa98685b0b7f2124df8cbd1`. The dated execution log records the accepted Step 07 implementation and its local validation evidence.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
@@ -328,4 +328,20 @@ No implementation or acceptance status is implied by publication of this plan.
 - **Tests added:** component tests cover the form, required identity/profile fields, individual and legal-entity payloads, normalization, safe conflict feedback, status transition and prevention of overlapping status updates. These tests are source-only evidence until run locally.
 - **Commits:** `e4a9d5cf69e6e8870cea162b526ac727c9f79814` (page), `324b72aa5e7938d5b76282ccf436349f2ed5ce2b` (tests), `372d1a4c14d0bcfbac3349bc198b2b4a9404f52a` (route).
 - **Next:** fast-forward the clean local `main`, run the full frontend tests/build/audit/diff checks, correct any failures on GitHub, then exercise provisioning and status change with the live ADMINISTRATOR session. Do not use direct database insertion or enable Direct Access Grants.
+- **CI policy:** no GitHub Actions workflow was triggered.
+
+
+## 2026-12-20 — Step 10 administrator customer administration automated validation
+
+- **Status:** ST-06-10 remains In progress; automated validation is accepted, while live API/browser workflow evidence is pending.
+- **Validated source:** GitHub `main`, commit `36e7ebe700a8b2334d29b6f6a7da3181af9ab5cc`.
+- **User-run synchronized validation:** local `main` was clean before synchronization; `git fetch origin` and `git pull --ff-only origin main` fast-forwarded to the validated commit, and final `HEAD` matched `origin/main`.
+- **Toolchain and dependency installation:** Node.js `24.23.0`, npm `11.21.3`; `npm ci` succeeded; `npm audit` reported zero vulnerabilities.
+- **Automated tests:** Vitest passed **110 tests across 16 files**, with zero failures.
+- **Production build:** `npm run build` succeeded; the administrator page was emitted as a lazy-loaded chunk.
+- **Repository checks:** `git diff --check` passed; working tree remained clean; process exit code **0**.
+- **Evidence:** `~/.local/state/enterprise-order-platform/validation/stage-6-customer-administration-final-20261220-171858.log`; matching `.exit` contains `0`.
+- **Corrections included:** surrounding email whitespace is normalized before Angular email validation; the status-update view now marks the component for change detection after the API result.
+- **Acceptance boundary:** these results establish automated frontend correctness and build integrity for the current increment. They do not establish a successful live customer provisioning or status transition against Spring/Keycloak. No customer tax identifier, password or token is recorded.
+- **Next action:** perform the live ADMINISTRATOR browser flow, provision the test CUSTOMER identity through the existing API-backed form, verify the resulting customer self-service mapping, and test status change without direct database writes. Then continue Steps 08–11.
 - **CI policy:** no GitHub Actions workflow was triggered.
