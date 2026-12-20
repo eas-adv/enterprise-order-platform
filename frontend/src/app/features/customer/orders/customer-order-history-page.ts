@@ -48,7 +48,7 @@ type ListState = 'loading' | 'ready' | 'error';
             <article class="order-row">
               <div class="order-main">
                 <strong>Pedido {{ order.id }}</strong>
-                <span>{{ order.createdAt | date:'dd/MM/yyyy HH:mm':'':'pt-BR' }}</span>
+                <span>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</span>
               </div>
               <div class="order-meta">
                 <span class="status" [class.cancelled]="order.status === 'CANCELLED'"
@@ -98,7 +98,7 @@ type ListState = 'loading' | 'ready' | 'error';
           <div class="detail-summary">
             <div><span>Status</span><strong>{{ statusLabel(order.status) }}</strong></div>
             <div><span>Atendimento</span><strong>{{ fulfillmentLabel(order.fulfillmentMethod) }}</strong></div>
-            <div><span>Data</span><strong>{{ order.createdAt | date:'dd/MM/yyyy HH:mm':'':'pt-BR' }}</strong></div>
+            <div><span>Data</span><strong>{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</strong></div>
             <div><span>Total confirmado</span><strong>{{ order.total | currency:order.currency:'symbol':'1.2-2':'pt-BR' }}</strong></div>
           </div>
 
