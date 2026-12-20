@@ -2,7 +2,7 @@
 
 A portfolio-grade order-management MVP built with Java, Spring Boot, Angular, and PostgreSQL. The project prioritizes business correctness, explicit module boundaries, transactional integrity, security fundamentals, automated verification, and reproducible local development. It is not represented as production-ready.
 
-> **Project status (2026-12-17):** Backend MVP Stage 05 is formally closed. Its consolidated JDK 25.0.5.1 verification passed with 179 tests, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS and process exit code 0, using PostgreSQL 19 and Keycloak 26.8.3 Testcontainers. Stage 06 planning is published as a 13-step Angular 22 execution baseline; the Angular application itself has not yet been initialized or implemented.
+ > **Project status (2026-12-20):** Backend MVP Stage 05 is formally closed. The Angular 22 application, browser OIDC signin, role-aware navigation and shared API integration are implemented; customer/staff workflows and live browser/API acceptance remain in progress. The approved customer onboarding target is self-service Keycloak identity registration followed by resumable EOP account creation and administrator approval (ADR 0012); the existing manual-subject administrator page/API are transitional until replaced.
 
 ## Product vision
 
@@ -14,9 +14,9 @@ Provide a reliable platform for managing customers, products, inventory, and ord
 |---|---|---|
 | Backend | Java 25, Spring Boot 4.2.x, Maven | Implemented and locally verified |
 | Maven Wrapper | Wrapper implementation 3.3.4; Maven distribution 3.10.3 | Committed under backend/.mvn and backend/mvnw* |
-| Frontend | Node.js 24.x, Angular 22, TypeScript 6.0.x, supported RxJS 7.x | Baseline accepted; workspace and lockfile not yet created |
+| Frontend | Node.js 24.x, Angular 22, TypeScript 6.0.x, supported RxJS 7.x | Workspace, lockfile, OIDC signin and shared API integration implemented; Stage 06 workflows in progress |
 | Database | PostgreSQL 19 | Compose infrastructure and backend persistence implemented |
-| Identity | Keycloak, OIDC | Local realm/client and backend JWT resource server implemented; browser OIDC remains Stage 06 |
+| Identity | Keycloak, OIDC | Local realm/client, backend JWT resource server and Angular OIDC signin implemented; public signup and customer onboarding are the next approved increment |
 | Migrations | Flyway, one global version sequence | V1–V8 implemented and exercised in Stage 5.7 verification |
 | Backend tests | JUnit 5, Mockito, Testcontainers, ArchUnit | 179 tests passed in consolidated local verification |
 | Frontend tests | Angular 22-supported tooling | Selection and implementation are Stage 06 |
@@ -48,7 +48,7 @@ See [Architecture overview](docs/architecture/overview.md), [technology baseline
 ```text
 .
 ├── backend/                 # Implemented Spring Boot modular monolith
-├── frontend/                # Placeholder; Angular workspace is Stage 06
+├── frontend/                # Angular 22 browser application
 ├── infrastructure/
 │   └── docker/              # Local PostgreSQL and Keycloak infrastructure
 ├── scripts/                 # Development scripts
@@ -63,7 +63,7 @@ See [Architecture overview](docs/architecture/overview.md), [technology baseline
 
 Use Ubuntu as the native development environment for Java/Spring Boot and, when initialized, Angular. Start Docker on demand for PostgreSQL and Keycloak; Docker is not required to start automatically at system boot. A host PostgreSQL server is not required.
 
-The backend is implemented under backend/. The frontend workspace will be created in Stage 06. Consult [Local development environment](docs/development/local-environment.md) and the [Stage 06 plan](docs/roadmap/stage-06-frontend.md) before running setup commands.
+The backend is implemented under backend/. The frontend workspace is implemented and Stage 06 workflows remain in progress. Consult [Local development environment](docs/development/local-environment.md) and the [Stage 06 plan](docs/roadmap/stage-06-frontend.md) before running setup commands.
 
 ## Engineering and delivery principles
 
