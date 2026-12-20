@@ -30,7 +30,7 @@ type ListState = 'loading' | 'ready' | 'error';
           <p>Os pedidos mais recentes aparecem primeiro.</p>
         </div>
         <button class="secondary-button" type="button" (click)="loadOrders(pageNumber)"
-          [disabled]="state === 'loading'">Atualizar</button>
+          [disabled]="isLoading">Atualizar</button>
       </div>
 
       @if (state === 'loading') {
@@ -66,11 +66,11 @@ type ListState = 'loading' | 'ready' | 'error';
 
         @if (totalPages > 1) {
           <nav class="pagination" aria-label="Paginação do histórico de pedidos">
-            <button class="secondary-button" type="button" [disabled]="pageNumber <= 0 || state === 'loading'"
+            <button class="secondary-button" type="button" [disabled]="pageNumber <= 0 || isLoading"
               (click)="loadOrders(pageNumber - 1)">Anterior</button>
             <span>Página {{ pageNumber + 1 }} de {{ totalPages }}</span>
             <button class="secondary-button" type="button"
-              [disabled]="pageNumber + 1 >= totalPages || state === 'loading'"
+              [disabled]="pageNumber + 1 >= totalPages || isLoading"
               (click)="loadOrders(pageNumber + 1)">Próxima</button>
           </nav>
         }
@@ -182,6 +182,10 @@ export class CustomerOrderHistoryPage implements OnInit {
   selectedOrder: OrderResponse | null = null;
   detailsLoading = false;
   detailsError = '';
+
+  get isLoading(): boolean {
+    return this.state === 'loading';
+  }
 
   ngOnInit(): void {
     this.loadOrders();
