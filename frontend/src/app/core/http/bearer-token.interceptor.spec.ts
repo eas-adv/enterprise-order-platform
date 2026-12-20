@@ -1,0 +1,75 @@
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { of } from 'rxjs';
+import { AuthService } from '../auth/auth.service';
+import { bearerTokenInterceptor } from './bearer-token.interceptor';
+
+describe('bearerTokenInterceptor', () => {
+  let httpTesting: HttpTestingController;
+  const getAccessToken = vi.fn(() => of('test-access-token'));
+
+  beforeEach(() => {
+    getAccessToken.mockReset();
+    getAccessToken.mockReturnValue(of('test-access-token'));
+
+    TestBed.configureTestingModule({
+      providers: [
+        provideHttpClient(withInterceptors([bearerTokenInterceptor])),
+        provideHttpClientTesting(),
+        { provide: AuthService, useValue: { getAccessToken } },
+      ],
+    });
+
+    httpTesting = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => httpTesting.verify());
+
+  it('attaches the OIDC access token to requests under the configured API origin', () => {
+    TestBed.inject(HttpClient).get('http://localhost:8080/api/products').subscribe();
+    const request = httpTesting.expectOne('http://localhost:8080/api/products');
+
+    expect(request.request.headers.get('Authorization')).toBe('Bearer test-access-token');
+    expect(getAccessToken).toHaveBeenCalledOnce();
+    request.flush({ content: [] });
+  });
+
+  it('does not attach a token to a non-API path on the same origin', () => {
+    TestBed.inject(HttpClient).get('http://localhost:8080/actuator/health').subscribe();
+    const request = httpTesting.expectOne('http://localhost:8080/actuator/health');
+
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    expect(getAccessToken).not.toHaveBeenCalled();
+    request.flush({ status: 'UP' });
+  });
+
+  it('does not attach a token to a different origin', () => {
+    TestBed.inject(HttpClient).get('https://third-party.example/resource').subscribe();
+    const request = httpTesting.expectOne('https://third-party.example/resource');
+
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    expect(getAccessToken).not.toHaveBeenCalled();
+    request.flush({});
+  });
+
+  it('leaves the request unchanged when no access token is available', () => {
+    getAccessToken.mockReturnValue(of(''));
+    TestBed.inject(HttpClient).get('http://localhost:8080/api/products').subscribe();
+    const request = httpTesting.expectOne('http://localhost:8080/api/products');
+
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    request.flush({ content: [] });
+  });
+
+  it('does not overwrite an explicitly supplied Authorization header', () => {
+    TestBed.inject(HttpClient).get('http://localhost:8080/api/products', {
+      headers: { Authorization: 'Bearer caller-supplied' },
+    }).subscribe();
+    const request = httpTesting.expectOne('http://localhost:8080/api/products');
+
+    expect(request.request.headers.get('Authorization')).toBe('Bearer caller-supplied');
+    expect(getAccessToken).not.toHaveBeenCalled();
+    request.flush({ content: [] });
+  });
+});
