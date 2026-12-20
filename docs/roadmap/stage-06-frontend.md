@@ -345,3 +345,22 @@ No implementation or acceptance status is implied by publication of this plan.
 - **Acceptance boundary:** these results establish automated frontend correctness and build integrity for the current increment. They do not establish a successful live customer provisioning or status transition against Spring/Keycloak. No customer tax identifier, password or token is recorded.
 - **Next action:** perform the live ADMINISTRATOR browser flow, provision the test CUSTOMER identity through the existing API-backed form, verify the resulting customer self-service mapping, and test status change without direct database writes. Then continue Steps 08–11.
 - **CI policy:** no GitHub Actions workflow was triggered.
+
+## Approved architecture update — customer administration provisioning (2026-12-20)
+
+ADR 0012 approves replacing the current manual-subject administrator workflow with a single customer provisioning workflow. The existing page and API integration remain the current implementation until the backend target contract is implemented; this design approval is not implementation or acceptance evidence.
+
+**Target frontend behavior**
+- Remove the administrator-entered Keycloak `identitySubject` field.
+- Submit customer profile data to the future administrator provisioning contract.
+- Present confirmed completion separately from pending/uncertain provisioning outcomes, using a correlation/operation reference where supplied.
+- Do not call Keycloak Admin REST APIs, handle administrative credentials, or fabricate a customer directory/read capability.
+- Preserve existing individual/legal-entity profile validation and customer status behavior unless the backend contract explicitly changes them.
+
+**Dependency and acceptance boundary**
+- Backend implementation and finalized API contract precede frontend integration.
+- The existing Step 10 automated validation evidence applies only to the current manual-subject implementation. It does not validate the approved target workflow.
+- ST-06-10 remains in progress until the replacement workflow passes automated tests and live administrator API/browser verification, including recovery/pending behavior where applicable.
+- The Saga/reconciliation design applies only to customer identity provisioning; it does not expand frontend scope for other modules.
+
+See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md), [API Contracts](../architecture/api-contracts.md) and the [frontend API inventory](../api/frontend-integration-contract.md).
