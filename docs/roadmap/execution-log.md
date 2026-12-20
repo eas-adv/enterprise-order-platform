@@ -570,3 +570,14 @@ This log records actual repository changes and validation evidence for the eight
 - **Acceptance boundary:** this evidence validates the shared API integration layer and automated HTTP-client behavior. It does not claim live end-to-end business workflows against the running Spring API; those are the subject of Steps 08–11. The current frontend business pages remain placeholders until their respective vertical slices are implemented.
 - **CI policy:** no GitHub Actions workflow was triggered.
 - **Next action:** begin Step 08 — customer experience — starting with the authenticated customer's own profile read/update workflow, then continue through the customer product, order and fulfillment-evidence capabilities defined by the Stage 06 plan.
+
+
+## 2026-12-20 — Stage 06 Step 08 customer experience implementation progress
+
+- **Status:** ST-06-08 In progress; no acceptance or live-integration success is claimed.
+- **Source baseline:** GitHub `main` after the Step 07 validation commit and subsequent customer-feature commits; current documentation update follows the local Keycloak test-account documentation publication.
+- **Implemented source increments:** CUSTOMER profile read/update; active catalog and availability browsing; order placement with catalog/stock join, paginated product selection, delivery-address validation and retry-safe Idempotency-Key handling; paginated order history and order details; customer-requested cancellation for confirmed orders. Corresponding component tests and focused fixes are present in the commit history.
+- **Not yet accepted:** a fresh synchronized local Vitest run and production build for the current `main`; live CUSTOMER API round trips; browser verification against the running Spring API; customer completion-evidence presentation; and the administrator provisioning flow needed to establish the CUSTOMER identity-to-customer mapping.
+- **Environment identities:** local Keycloak test accounts are documented in `docs/development/local-environment.md`; their current realm user IDs were confirmed by the user in this conversation. Do not record passwords, tokens or customer tax identifiers in this log.
+- **Next action:** fast-forward the clean local checkout to `main`, run the current frontend test/build/audit checks, then provision the CUSTOMER profile through `POST /api/customers` using an ADMINISTRATOR token and the verified CUSTOMER subject. Continue with live API/browser checks and implement the missing completion-evidence presentation before accepting Step 08.
+- **CI policy:** no GitHub Actions workflow was triggered.
