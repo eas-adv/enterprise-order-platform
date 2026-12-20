@@ -135,3 +135,9 @@ The `AuthService` derives allowlisted application roles (`CUSTOMER`, `INVENTORY_
 The latest accepted increment passed 37 frontend tests across 5 files, production build and `git diff --check`. Browser validation confirmed CUSTOMER navigation (Início, Meu perfil, Catálogo, Estoque and Pedidos; no Processamento), logout to the unauthenticated landing state, denial of unauthenticated `/processamento` with redirect to `/acesso-negado`, and preservation of the authenticated session after F5. Other role-specific browser sessions have not been claimed; automated guard tests cover all four roles. No GitHub Actions workflow was triggered.
 
 The production OIDC authority and API origin remain unset pending approved deployment endpoints. Production deployment is blocked until both are configured.
+
+## Customer administration — approved target architecture
+
+[ADR 0012 — Customer Identity Provisioning and Reconciliation](../docs/architecture/adr/0012-customer-identity-provisioning.md) approves a single administrator workflow in which the backend creates the Keycloak identity, assigns `CUSTOMER`, captures the subject and persists the customer mapping. The target form will no longer ask the administrator to copy/paste a Keycloak subject. Angular will call only the EOP backend and will never hold Keycloak administrative credentials or call the Admin REST API.
+
+The current page still reflects the existing manual-subject API contract until the separately approved implementation changes it. Current frontend test/build evidence does not validate the target workflow. The backend contract, pending/uncertain operation presentation and live browser flow must be implemented and accepted before ST-06-10 can be marked Verified.
