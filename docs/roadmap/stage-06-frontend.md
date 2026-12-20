@@ -1,11 +1,11 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Steps 01–07 complete and accepted, including browser OIDC, role-aware routing/navigation, and the shared typed API integration layer. Step 08 — customer experience — is the next implementation step; business workflows in Steps 08–11, consolidated verification and handoff remain pending.
+- **Status:** Steps 01–07 complete and accepted. Step 08 — customer experience — is in progress: customer profile self-service, active product/availability browsing, order placement, order history, order details and customer-requested cancellation are implemented on `main`; formal local validation and live API/browser acceptance remain pending. Customer completion-evidence presentation and Steps 09–11 remain pending.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub `main` at frontend validation commit `61fbe28b1a9e569b7aa98685b0b7f2124df8cbd1`. The dated execution log records the accepted Step 07 implementation and its local validation evidence.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
 - **Related decisions:** ADR 0003 (platform baseline), ADR 0007 (OIDC and authorization), ADR 0008 (REST/API contracts), ADR 0011 (host-native workspace topology), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md).
-- **Execution boundary:** Steps 01–07 are implemented and accepted with local automated/browser evidence recorded in the execution log. The frontend has a functional shell and shared typed API integration layer, while business pages remain placeholders; Steps 08–11 business workflows have not yet been implemented.
+- **Execution boundary:** Steps 01–07 are implemented and accepted with local automated/browser evidence recorded in the execution log. Step 08 source implementation is partially present on `main`, but must not be marked verified until current tests/build and live CUSTOMER API/browser workflows are evidenced. Staff workflows in Steps 09–11, consolidated verification and handoff remain pending.
 
 ## 1. Objective
 
