@@ -103,6 +103,28 @@ describe('CustomerOrdersPage', () => {
     expect(element.querySelectorAll('.product-row .small-primary')[1].disabled).toBe(true);
   });
 
+  it('paginates product selection while retaining the existing cart', async () => {
+    const fixture = await createPage();
+    const component = fixture.componentInstance;
+    component.addToCart(component.products[0]);
+    catalogApi.list.mockReturnValue(of({
+      content: [products[1]], page: 1, size: 20, totalElements: 21, totalPages: 2,
+    }));
+
+    component.loadProducts(1);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(catalogApi.list).toHaveBeenLastCalledWith({
+      page: 1, size: 20, sortBy: 'sku', direction: 'ASC',
+    });
+    expect(component.pageNumber).toBe(1);
+    expect(component.totalPages).toBe(2);
+    expect(component.cart).toHaveLength(1);
+    expect(component.cart[0].product.id).toBe('product-1');
+    expect(component.products[0].product.id).toBe('product-2');
+  });
+
   it('submits a collection order with product IDs and integer quantities', async () => {
     const fixture = await createPage();
     const component = fixture.componentInstance;
