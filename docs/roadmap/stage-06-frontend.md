@@ -2,7 +2,7 @@
 
 - **Status:** Steps 01–06 complete and accepted (including browser OIDC and role-aware routing/navigation). Step 07 — shared API client and cross-cutting HTTP behavior — is the next implementation step; business workflows in Steps 08–11, consolidated verification and handoff remain pending.
 - **Planning date:** 2026-12-17.
-- **Source baseline:** GitHub `main` at `e37969c6815133dc24e5c5c5909f5ff7eb75a26f`; the latest frontend authentication/navigation implementation is commit `c03f886d5d7e93cf373e6a0a93b6fcbc1bb64531`.
+- **Source baseline:** GitHub `main` at `d3b9eec5969996109cbbde8d73750864fb2b7f97` after documentation reconciliation; the latest frontend authentication/navigation implementation is commit `c03f886d5d7e93cf373e6a0a93b6fcbc1bb64531`.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
 - **Related decisions:** ADR 0003 (platform baseline), ADR 0007 (OIDC and authorization), ADR 0008 (REST/API contracts), ADR 0011 (host-native workspace topology), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md).
 - **Execution boundary:** Steps 01–06 are implemented and accepted with local automated/browser evidence recorded in the execution log. The frontend remains a functional shell with placeholder business pages; shared API integration and business workflows have not yet been implemented.
