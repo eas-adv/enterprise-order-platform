@@ -33,9 +33,12 @@ export const routes: Routes = [
   {
     path: 'catalogo',
     canActivate: [roleGuard],
-    loadComponent: placeholder,
+    loadComponent: () =>
+      import('./features/customer/catalog/customer-catalog-page').then(
+        (module) => module.CustomerCatalogPage,
+      ),
     data: {
-      roles: APPLICATION_ROLES,
+      roles: ['CUSTOMER'],
       pageTitle: 'Catálogo',
       pageDescription: 'Área de consulta de produtos e, futuramente, manutenção administrativa do catálogo.',
     },
