@@ -76,7 +76,7 @@ This log records actual repository changes and validation evidence for the eight
 - **Date:** 2026-12-16
 - **Status:** Completed — design closure only; Stage 5.1 implementation not started.
 - **Approval:** user explicitly approved the consolidated nine-decision package.
-- **Decisions recorded:** issuer+subject identity/customer mapping and administrator-provisioned linking; address required/snapshotted for direct delivery; exact inventory adjustment and cancellation reason codes and actor applicability; idempotency canonicalization v1 with SHA-256 and replay/conflict semantics; one-time audited opening balance; ACTIVE/INACTIVE customer lifecycle; notifications deferred with no delivery/attempt persistence; one-way producer-to-Audit contract and same-transaction audit writes.
+- **Decisions recorded:** issuer+subject identity/customer mapping and administrator-provisioned linking (the then-approved rule, superseded by ADR 0012 on 2026-12-20); address required/snapshotted for direct delivery; exact inventory adjustment and cancellation reason codes and actor applicability; idempotency canonicalization v1 with SHA-256 and replay/conflict semantics; one-time audited opening balance; ACTIVE/INACTIVE customer lifecycle; notifications deferred with no delivery/attempt persistence; one-way producer-to-Audit contract and same-transaction audit writes.
 - **Artifacts updated:** Business Rules; Domain Model; Module Boundaries; Persistence and Transactions; Security Architecture; ADR 0004, 0006, 0007 and 0009; Stage 05 plan; Decision Register; Acceptance Matrix.
 - **Validation:** updated documents were fetched back from GitHub after publication and checked for approved rules and consistent Stage 5.0 status. Documentation verification only; no code, migration, API, ArchUnit or runtime behavior is claimed.
 - **Next gate:** separately authorize Stage 5.1 (Customers) implementation. No implementation was started by closing this design package.
@@ -618,14 +618,23 @@ This log records actual repository changes and validation evidence for the eight
 - **Next action:** verify the live ADMINISTRATOR page and provision the designated test CUSTOMER identity through the UI; then verify the customer self-service endpoint and the administrator status transition. Continue Steps 08, 09 and 11 after this workflow.
 - **CI policy:** no GitHub Actions workflow was triggered.
 
-## 2026-12-20 — ADR 0012 customer identity provisioning design approved
+## 2026-12-20 — Previous ADR 0012 decision superseded
 
-- **Decision:** the customer administrator workflow will create the Keycloak identity, assign `CUSTOMER`, capture the external subject and persist the customer plus identity mapping through a durable, internally orchestrated Saga.
-- **Market-pattern rationale:** adopt Saga orchestration; do not adopt choreography, XA/JTA/2PC, a full Transactional Outbox, broker, external workflow engine or identity microservice. Adopt idempotency, retry, compensation and bidirectional reconciliation as scoped capabilities. The rationale and official/reference sources are recorded in ADR 0012.
-- **Consistency invariant:** persist the operation intent in PostgreSQL before calling Keycloak. Persist customer, external identity mapping and `COMPLETED` in one final PostgreSQL transaction. Do not create a durable `CUSTOMER_PERSISTED` intermediate state.
-- **Recovery invariant:** search by stable provisioning identifier before retrying uncertain identity creation. Reconcile PostgreSQL → Keycloak and Keycloak → PostgreSQL, inspecting only EOP-managed identities. Never perform destructive compensation if PostgreSQL is unavailable or any precondition is uncertain.
-- **Scope:** customer identity provisioning only. No generic distributed transaction framework and no change to local transaction behavior in Catalog, Inventory, Orders, Processing/Fulfillment, Notifications or Audit.
-- **Documentation:** ADR 0012, Security Architecture, API Contracts, Persistence and Transactions, frontend API integration inventory, Stage 06 frontend plan, acceptance matrix and READMEs.
-- **Implementation status:** design approval only. No source code, database migration, API endpoint, Keycloak realm configuration or frontend behavior was changed by this decision. The existing manual-subject API/UI remain the current implementation pending a separately executed implementation step.
-- **Validation:** no build, test, browser or live API validation was performed for this documentation-only design update. Existing Stage 06 evidence remains limited to the previously validated source revision.
+- **Historical status:** the administrator-driven identity-provisioning design was approved and documented at this point in the execution history. It has since been withdrawn and is not the active architecture.
+- **Superseding decision:** ADR 0012 now defines self-service Keycloak identity registration, authenticated/resumable EOP customer onboarding, and administrator approval of the business account.
+- **Documentation:** the ADR and dependent architecture, security, persistence, API, frontend, roadmap, acceptance and README documents were rewritten to remove the former target model. Historical implementation/validation entries remain factual records of the transitional code that existed at the time.
+- **Implementation status:** documentation-only decision update. No source code, database migration, live Keycloak realm configuration, frontend behavior or API implementation was changed.
+- **Validation:** no build, test, browser or live API validation was performed for this documentation-only update. Existing evidence remains scoped to the previously implemented manual-subject flow.
+- **CI policy:** no GitHub Actions workflow was triggered.
+
+## 2026-12-20 — ADR 0012 self-service identity registration and customer-account approval approved
+
+- **Decision:** customers create authentication identities through Keycloak's public OIDC registration flow. After authentication, they complete the EOP commercial profile; the backend derives issuer+subject from the validated token and creates the customer plus Identity-owned mapping in one PostgreSQL transaction.
+- **Customer lifecycle:** PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED. Administrators review, approve/reject pending applications, and suspend/reactivate accounts. Only a linked ACTIVE account may use commercial capabilities.
+- **Resumption and consistency:** an unlinked Keycloak identity is a valid resumable onboarding state. Repeated submissions resolve the existing issuer+subject link. No Saga, remote user provisioning, compensation, cleanup job or reconciliation scheduler is required.
+- **Security constraints:** no public account-existence lookup or attribute-based auto-linking; Keycloak owns credentials and email verification; backend never trusts client-supplied subject; CUSTOMER assignment must be restricted to the registration flow, with exact Keycloak 26.8.3 mechanism still an implementation gate. No global CUSTOMER default and no backend Users.manage.
+- **Administrator experience:** preserve `/administracao/clientes` as an ADMINISTRATOR-only route, replacing manual identity provisioning with a paginated review queue, account details, approval/rejection, suspension/reactivation and audit. Required APIs are not yet implemented.
+- **Documentation updated:** ADR 0012, ADR 0007, Business Rules, Domain Model, Module Boundaries, Security Architecture, API Contracts, Persistence and Transactions, frontend API inventory, Stage 06 plan, Acceptance Matrix, Decision Register, root/backend/frontend READMEs.
+- **Implementation status:** target design approved; no source code, database migration, API endpoint, live Keycloak realm configuration or frontend behavior changed. The existing manual-subject API/UI remain transitional and must be replaced in a separately executed implementation increment.
+- **Validation:** documentation-only. No build, test, browser or live API validation was performed. Existing 110-test frontend evidence applies only to the transitional manual-subject page; it does not validate signup, resumable onboarding or approval.
 - **CI policy:** no GitHub Actions workflow was triggered.
