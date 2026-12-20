@@ -17,6 +17,7 @@ This is a status index. ADRs are the canonical records of context, decision, con
 | [0009](../adr/0009-synchronous-module-communication-in-mvp.md) | Synchronous contracts; no broker/cache in MVP | Accepted |
 | [0010](../adr/0010-testing-and-architecture-verification.md) | JUnit 5, Mockito, Testcontainers PostgreSQL 19, ArchUnit | Accepted |
 | [0011](../adr/0011-local-runtime-and-workspace-topology.md) | Host-native backend/frontend; Compose PostgreSQL + Keycloak; separate Keycloak DB | Accepted |
+| [0012](../architecture/adr/0012-customer-identity-provisioning.md) | Self-service Keycloak identity registration, resumable EOP customer onboarding, and administrator approval lifecycle | Accepted — implementation pending |
 
 ## Stage 05 design decisions — closed
 
@@ -24,7 +25,7 @@ All nine Stage 5.0 decision areas were approved and closed on 2026-12-16. Canoni
 
 | Decision | Approved outcome | Canonical record |
 |---|---|---|
-| Identity/customer mapping | Issuer+subject; Identity owns mapping; administrator-provisioned/audited one-to-one link; no self-registration or attribute auto-link; fail closed; ACTIVE/INACTIVE eligibility | Business Rules; Security Architecture; ADR 0007 |
+| Identity/customer mapping | Issuer+subject; Identity owns mapping; self-service Keycloak registration; authenticated EOP link; resumable unlinked identity; no attribute auto-link; PENDING_APPROVAL lifecycle and ACTIVE-only commercial eligibility | Business Rules; Security Architecture; ADR 0012 |
 | Fulfillment address | Collection optional; direct delivery complete address at placement; immutable order snapshot | Business Rules; Domain Model; ADR 0006 |
 | Inventory reason codes | OPENING_BALANCE, RECEIPT, FOUND_STOCK, DAMAGE, LOSS, COUNT_CORRECTION with sign applicability | Business Rules; Domain Model |
 | Cancellation reason codes | CUSTOMER_REQUEST, DUPLICATE_ORDER, OPERATIONAL_ISSUE, ADMINISTRATIVE_CORRECTION with actor restrictions; CONFIRMED-only | Business Rules; ADR 0006 |
@@ -112,7 +113,7 @@ The user approved the consolidated Stage 5.4 package on 2026-12-16. Canonical sp
 
 ## Stage 06 planning baseline — approved for execution
 
-The 13-step plan is maintained in [Stage 06 — Angular Frontend](stage-06-frontend.md). The following planning constraints apply; they do not claim implementation completion.
+The 13-step plan is maintained in [Stage 06 — Angular Frontend](stage-06-frontend.md). The following planning constraints apply; they do not claim implementation completion. ADR 0012 supersedes the previous administrator-driven identity-provisioning design.
 
 | Topic | Planning decision | Canonical record |
 |---|---|---|
@@ -121,7 +122,7 @@ The 13-step plan is maintained in [Stage 06 — Angular Frontend](stage-06-front
 | OIDC library | `angular-auth-oidc-client` 22.0.3; custom hybrid storage isolates temporary PKCE transaction state from memory-only tokens | Stage 06 Step 05; frontend README |
 | Frontend test runner | Not selected yet; select an Angular 22-supported runner and pin it with the workspace | Stage 06 step 03 |
 | API integration | Typed shared client; bearer integration; RFC 9457; pagination; Idempotency-Key | ADR 0008; API Contracts |
-| Customer admin scope | Provisioning and status change only; no customer list/detail API exists in the inspected controller | Stage 06 plan |
+| Customer onboarding/admin scope | Public Keycloak signup/signin, resumable profile completion, and paginated administrator approval queue; target APIs remain pending | ADR 0012; Stage 06 plan |
 | Inventory history | Current balances and adjustments only; no adjustment-history endpoint exists in the inspected controller | Stage 06 plan |
 | Fulfillment proof | Optional opaque proof reference only; no file upload | API Contracts; Stage 06 plan |
 | UI framework | No component framework selected; avoid adding one until a concrete need and compatibility review | Stage 06 governance |
