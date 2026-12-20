@@ -1,11 +1,11 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Steps 01–04 complete; Step 05 (browser OIDC and Keycloak integration) is in progress and remains separately gated. Role-aware routing, shared API behavior and business workflows remain pending.
+- **Status:** Steps 01–06 complete and accepted (including browser OIDC and role-aware routing/navigation). Step 07 — shared API client and cross-cutting HTTP behavior — is the next implementation step; business workflows in Steps 08–11, consolidated verification and handoff remain pending.
 - **Planning date:** 2026-12-17.
-- **Source baseline:** GitHub main at 28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a.
+- **Source baseline:** GitHub `main` at `e37969c6815133dc24e5c5c5909f5ff7eb75a26f`; the latest frontend authentication/navigation implementation is commit `c03f886d5d7e93cf373e6a0a93b6fcbc1bb64531`.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
 - **Related decisions:** ADR 0003 (platform baseline), ADR 0007 (OIDC and authorization), ADR 0008 (REST/API contracts), ADR 0011 (host-native workspace topology), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md).
-- **Execution boundary:** This document is the plan and acceptance contract. The Angular 22 workspace/toolchain baseline for Step 03 is implemented, validated locally and published on `feat/stage-6-openapi-generation`; no business feature, browser OIDC flow or API workflow is claimed yet.
+- **Execution boundary:** Steps 01–06 are implemented and accepted with local automated/browser evidence recorded in the execution log. The frontend remains a functional shell with placeholder business pages; shared API integration and business workflows have not yet been implemented.
 
 ## 1. Objective
 
@@ -77,7 +77,7 @@ Important API limitations:
 | FR-INV-01–FR-INV-06 | Step 09; ST-06-09 | Current balance/availability, one-time opening balance and permitted adjustments. One-warehouse model and stock invariants remain backend-owned; no adjustment-history screen without an endpoint. |
 | FR-ORD-01–FR-ORD-10; FR-RES-01–FR-RES-03 | Steps 07–08 and 11; ST-06-07/ST-06-08/ST-06-11 | Customer order placement/list/detail/cancellation and staff operational processing. Atomicity, reservation transitions, ownership, eligibility and idempotency are enforced by the backend; no direct reservation administration or expiry workflow. |
 | FR-FUL-01–FR-FUL-04 | Steps 08 and 11; ST-06-08/ST-06-11 | Collection/delivery completion and evidence read. Completion means actual collection/delivery; only the existing optional opaque proof reference is supported, not file upload or partial fulfillment. |
-| FR-SEC-01–FR-SEC-04; NFR-SEC-01–NFR-SEC-04 | Steps 05–07 and 08–11; ST-06-05–ST-06-11 | OIDC/PKCE, memory-only access tokens, role-aware UX, explicit CORS and privacy-safe handling. API authorization and ownership are authoritative. Production retention/anonymization (NFR-SEC-05) remains a production-readiness prerequisite, not a Stage 06 feature. |
+| FR-SEC-01–FR-SEC-04; NFR-SEC-01–NFR-SEC-04 | Steps 05–07 and 08–11; ST-06-05–ST-06-11 | OIDC/PKCE, tab-scoped `sessionStorage` for the OIDC client session, role-aware UX, explicit CORS and privacy-safe handling. Do not use `localStorage`; refresh tokens and silent renewal remain disabled. API authorization and ownership are authoritative. Production retention/anonymization (NFR-SEC-05) remains a production-readiness prerequisite, not a Stage 06 feature. |
 | FR-API-01–FR-API-03 | Steps 02 and 07; ST-06-02/ST-06-07 | REST DTOs, RFC 9457, pagination, sorting allowlists, money/time serialization and Idempotency-Key behavior. Exact endpoint schemas and generated OpenAPI are closed in Step 02, not assumed by this scope review. |
 | NFR-REL-01–NFR-REL-04 | Steps 07–12; ST-06-07/ST-06-08/ST-06-11/ST-06-12 | Frontend handles success, retry and conflict states without weakening backend atomicity/idempotency. Notification delivery is excluded; notification failure must not be introduced as a dependency. |
 | NFR-MNT-01–NFR-MNT-04; NFR-REP-01–NFR-REP-04 | Steps 03–04 and 12–13; ST-06-03/ST-06-04/ST-06-12/ST-06-13 | Frontend feature boundaries, pinned toolchain/lockfile and reproducible local validation. Backend module ownership and PostgreSQL integration testing remain existing backend concerns; full CI verification remains subject to the approved quota policy and later Stage 07/08 scope. |
@@ -89,7 +89,7 @@ Important API limitations:
 - Accepted ADRs 0003, 0007, 0008, 0010 and 0011 provide the technology, identity, API, testing and host-native workspace decisions.
 - The business and security role matrix is authoritative. The four named roles and their workflow boundaries are explicit; backend authorization remains the security boundary.
 - Existing API limitations (no customer directory/detail read, no inventory adjustment-history read, no fulfillment file upload) are explicit scope constraints, not assumed capabilities.
-- The Keycloak `basic` default-client-scope discrepancy is a known, visible OIDC acceptance gate for Step 05. It does not block scope definition or API contract review and must be reconciled against the imported realm and actual browser token before OIDC acceptance.
+- The Keycloak `basic` default-client-scope discrepancy was reconciled in the committed realm export and live OIDC validation; it is not an open Step 05 gate.
 - Exact Angular/npm package pins, OIDC client and test runner are deliberately deferred to their dependent steps; no patch version or library is silently preselected.
 - Payments, freight, discounts, tax/fiscal services, returns, partial fulfillment, multiple warehouses, notification delivery, customer directory, inventory history, proof-file upload, production identity/deployment, broad performance targets and full-system quality hardening remain excluded or assigned to later stages as stated below.
 
@@ -211,7 +211,7 @@ The exact role matrix in Security Architecture and the backend method authorizat
 3. Separate route composition, feature pages, shared UI, API clients, authentication and authorization concerns.
 4. Use a typed API integration layer. Avoid ad hoc fetch/HttpClient calls inside feature components.
 5. Attach bearer access tokens through the selected OIDC client's supported integration; never manually decode a token to make authorization decisions.
-6. Keep access tokens, ID tokens, authentication results and user data in memory. Never persist tokens or authenticated user state in localStorage or sessionStorage. A narrowly allowlisted set of temporary Authorization Code + PKCE transaction fields (`authStateControl`, `authNonce`, `codeVerifier`, `storageCodeFlowInProgress` and `authWellKnownEndPoints`) may use namespaced sessionStorage solely to survive the same-tab identity-provider redirect and complete the callback. These fields are transaction state, not an authenticated session, and must be cleared after the flow. Refresh tokens and silent renewal remain disabled.
+6. Use the supported default storage behavior of `angular-auth-oidc-client` 22.0.3: the OIDC client session (including the authentication state needed to restore the session after reload) is held in browser `sessionStorage`, scoped to the current tab. Do not use `localStorage` or reintroduce the removed custom `HybridSecurityStorage`. Refresh-token use and silent renewal remain disabled. This is an explicit usability/security trade-off: same-tab reload preserves the session, while closing the tab ends the tab-scoped storage lifecycle; same-origin JavaScript can access browser storage, so XSS prevention remains essential. Never log or expose tokens.
 7. Keep Keycloak as the local identity provider while preserving the provider-neutral OIDC boundary.
 8. Do not commit secrets, real customer data, tokens, or populated environment files.
 9. Use explicit UI states: loading, empty, success, validation failure, authorization failure, conflict, network/server failure.
@@ -227,7 +227,7 @@ The exact role matrix in Security Architecture and the backend method authorizat
 | 02 | API contract inventory and OpenAPI review | Backend controllers, DTOs, API conventions, security architecture | Endpoint/request/response/error/pagination/authorization map reviewed; generated OpenAPI obtained or its generation gap explicitly resolved; Idempotency-Key and CORS requirements confirmed |
 | 03 | Angular 22 workspace and toolchain | ADR 0003; Node 24 availability | Angular workspace compiles; exact dependencies pinned; lockfile committed; supported test runner selected; reproducible install/build command documented |
 | 04 | Application shell and frontend architecture | Step 03 | Standalone application shell, feature route skeleton, layout/navigation, environment configuration and shared UI conventions in place; no business flow falsely marked complete |
-| 05 | Browser OIDC and Keycloak integration | Step 02; Step 04; ADR 0007 | Actual browser Authorization Code + PKCE login/logout succeeds; issuer/client/redirect/origin and basic scope discrepancy reconciled; tokens and authenticated user data remain memory-only; only allowlisted temporary transaction fields survive the same-tab redirect; authenticated API request succeeds |
+| 05 | Browser OIDC and Keycloak integration | Step 02; Step 04; ADR 0007 | Actual browser Authorization Code + PKCE login/logout succeeds; issuer/client/redirect/origin and `basic` scope are reconciled; OIDC client uses tab-scoped `sessionStorage` (not `localStorage`); refresh tokens and silent renewal are disabled; authenticated API request succeeds |
 | 06 | Role-aware routing and navigation | Step 05; backend role matrix | CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR and ADMINISTRATOR navigation/guards behave as expected; negative navigation cases covered; backend remains authoritative |
 | 07 | Shared API client and cross-cutting HTTP behavior | Step 02; Step 05 | Typed clients, bearer integration, Problem Details mapping, pagination, safe error states and Idempotency-Key strategy implemented and tested |
 | 08 | Customer experience | Steps 06–07 | Profile, product/availability browsing, order placement, order list/detail, eligible cancellation and own completion evidence work against the real local API |
@@ -241,7 +241,7 @@ The exact role matrix in Security Architecture and the backend method authorizat
 
 - Steps 01–02 are planning/contract work and must be closed before frontend implementation.
 - Steps 03–04 create the executable frontend foundation.
-- Step 05 must be accepted before role-dependent feature implementation is treated as functional.
+- Step 05 and Step 06 are accepted: OIDC login/session/logout behavior and role-aware route/navigation foundations are available for dependent feature implementation.
 - Step 07 establishes the shared API behavior before feature pages consume backend services.
 - Steps 08–11 may be implemented as separate vertical slices after their shared dependencies are stable. Keep the documented order unless an explicit dependency review justifies a change.
 - Step 12 is the Stage 6 acceptance run; it does not replace the broader Stage 7 integration and quality work.
@@ -257,7 +257,7 @@ The stage is complete only when all applicable criteria below are Verified with 
 | ST-06-02 | API contracts used by the frontend are inventoried and consistent with backend implementation | OpenAPI artifact/review and endpoint-contract map |
 | ST-06-03 | Angular 22 workspace is reproducible with pinned dependencies | package manifest, lockfile, clean install and successful build |
 | ST-06-04 | Application shell uses standalone/feature-oriented architecture and supports responsive, accessible navigation | Source review and component checks |
-| ST-06-05 | Browser login/logout uses OIDC Authorization Code + PKCE with Keycloak | Browser login flow, callback, logout and authenticated API evidence |
+| ST-06-05 | Browser login/logout uses OIDC Authorization Code + PKCE with Keycloak and the approved tab-scoped session policy | Browser login flow, callback, logout, same-tab reload/session restoration, browser-storage inspection and authenticated API evidence |
 | ST-06-06 | Four roles receive appropriate navigation and route behavior | Role-based positive and negative route tests; backend authorization remains enforced |
 | ST-06-07 | Shared API client handles bearer token, RFC 9457 errors, pagination and order idempotency | Service/interceptor tests and HTTP contract checks |
 | ST-06-08 | Customer profile and commercial order workflows are functional | Customer profile, browse, order, list/detail, cancellation and evidence workflow checks |
@@ -273,7 +273,7 @@ The stage is complete only when all applicable criteria below are Verified with 
 |---|---|
 | Angular 22 ecosystem compatibility lag | Verify exact OIDC/test/UI library compatibility before pinning; do not guess patch versions |
 | Keycloak realm/export drift for basic scope | Compare committed realm, imported local realm and live browser token claims; correct and retest before OIDC acceptance |
-| Browser token persistence | Enforce memory-only access-token handling and inspect browser storage during acceptance |
+| Browser token/session storage | Use the OIDC library's tab-scoped `sessionStorage` behavior; prohibit `localStorage`, keep refresh tokens and silent renewal disabled, inspect storage during acceptance, and apply XSS protections |
 | UI role logic diverges from backend | Derive UI affordances from documented role matrix; test negative API authorization independently |
 | Duplicate orders on retry | Preserve Idempotency-Key only for the same logical payload; test timeout/retry and changed-payload behavior |
 | Contract mismatch | Review generated OpenAPI and actual DTOs; typed client tests |
