@@ -85,11 +85,14 @@ describe('domain API clients', () => {
     create.flush({});
 
     client.update('product-1', { sku: 'SKU-1', description: 'Updated', price: '12.00' }).subscribe();
-    expect(http.expectOne('http://localhost:8080/api/products/product-1').request.method).toBe('PUT');
+    const update = http.expectOne('http://localhost:8080/api/products/product-1');
+    expect(update.request.method).toBe('PUT');
+    update.flush({});
 
     client.changeStatus('product-1', { status: 'INACTIVE' }).subscribe();
-    expect(http.expectOne('http://localhost:8080/api/products/product-1/status').request.method).toBe('PATCH');
-    http.match(() => true).forEach((request) => request.flush({}));
+    const status = http.expectOne('http://localhost:8080/api/products/product-1/status');
+    expect(status.request.method).toBe('PATCH');
+    status.flush({});
   });
 
   it('uses inventory paging, balance and stock mutation endpoints', () => {
