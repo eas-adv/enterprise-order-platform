@@ -9,8 +9,7 @@ import {
   PlaceOrderRequest,
 } from './api-contracts';
 import { ApiHttpClient } from '../http/api-http-client';
-import { PageResponse } from '../http/page-query';
-import { orderPageParams, OrderPageQuery } from '../http/page-query';
+import { orderPageParams, OrderPageQuery, PageResponse } from '../http/page-query';
 import { createOrderIdempotencyHeaders } from '../http/order-idempotency';
 
 /**
@@ -34,18 +33,25 @@ export class OrdersApiClient {
   }
 
   place(submission: OrderSubmission): Observable<OrderCreatedResponse> {
-    return this.api.post('/api/orders', submission.request, submission.headers);
+    return this.api.post<PlaceOrderRequest, OrderCreatedResponse>(
+      '/api/orders',
+      submission.request,
+      submission.headers,
+    );
   }
 
   list(query: OrderPageQuery = {}): Observable<PageResponse<OrderSummaryResponse>> {
-    return this.api.get('/api/orders', orderPageParams(query));
+    return this.api.get<PageResponse<OrderSummaryResponse>>('/api/orders', orderPageParams(query));
   }
 
   get(orderId: string): Observable<OrderResponse> {
-    return this.api.get(`/api/orders/${encodeURIComponent(orderId)}`);
+    return this.api.get<OrderResponse>(`/api/orders/${encodeURIComponent(orderId)}`);
   }
 
   cancel(orderId: string, request: CancelOrderRequest): Observable<void> {
-    return this.api.post(`/api/orders/${encodeURIComponent(orderId)}/cancellation`, request);
+    return this.api.post<CancelOrderRequest, void>(
+      `/api/orders/${encodeURIComponent(orderId)}/cancellation`,
+      request,
+    );
   }
 }
