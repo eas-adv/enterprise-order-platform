@@ -1,7 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { filter, map, of, shareReplay, switchMap } from 'rxjs';
-import { HybridSecurityStorage } from './hybrid-security-storage';
 
 export const APPLICATION_ROLES = [
   'CUSTOMER',
@@ -39,7 +38,6 @@ export function extractRealmRoles(userData: unknown): AppRole[] {
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly oidc = inject(OidcSecurityService);
-  private readonly transactionStorage = inject(HybridSecurityStorage);
 
   readonly isAuthenticated$ = this.oidc.isAuthenticated$;
   readonly userData$ = this.oidc.userData$;
@@ -66,7 +64,6 @@ export class AuthService {
   }
 
   signOut(): void {
-    this.transactionStorage.clearAuthenticationTransactionState();
     this.oidc.logoff().subscribe();
   }
 

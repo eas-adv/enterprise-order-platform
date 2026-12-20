@@ -1,4 +1,7 @@
-import { extractRealmRoles } from './auth.service';
+import { TestBed } from '@angular/core/testing';
+import { OidcSecurityService } from 'angular-auth-oidc-client';
+import { of } from 'rxjs';
+import { AuthService, extractRealmRoles } from './auth.service';
 
 describe('extractRealmRoles', () => {
   it('should extract all recognized realm roles from UserInfo', () => {
@@ -60,5 +63,36 @@ describe('extractRealmRoles', () => {
         },
       }),
     ).toEqual([]);
+  });
+});
+
+
+describe('AuthService', () => {
+  it('should delegate signOut to the OIDC library', () => {
+    const logoff = vi.fn(() => of({ isAuthenticated: false }));
+
+    TestBed.configureTestingModule({
+      providers: [
+        AuthService,
+        {
+          provide: OidcSecurityService,
+          useValue: {
+            isAuthenticated$: of({
+              isAuthenticated: false,
+              allConfigsAuthenticated: false,
+            }),
+            userData$: of({ userData: null, allUserData: [] }),
+            logoff,
+            authorize: vi.fn(),
+            getAccessToken: vi.fn(() => of('')),
+          },
+        },
+      ],
+    });
+
+    const auth = TestBed.inject(AuthService);
+    auth.signOut();
+
+    expect(logoff).toHaveBeenCalledOnce();
   });
 });

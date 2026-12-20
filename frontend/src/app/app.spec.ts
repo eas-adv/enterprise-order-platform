@@ -4,7 +4,6 @@ import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { of } from 'rxjs';
 import { App } from './app';
 import { routes } from './app.routes';
-import { HybridSecurityStorage } from './core/auth/hybrid-security-storage';
 
 describe('App', () => {
   beforeEach(async () => {
@@ -13,15 +12,12 @@ describe('App', () => {
       providers: [
         provideRouter(routes),
         {
-          provide: HybridSecurityStorage,
-          useValue: {
-            clearAuthenticationTransactionState: vi.fn(),
-          },
-        },
-        {
           provide: OidcSecurityService,
           useValue: {
-            isAuthenticated$: of({ isAuthenticated: false, allConfigsAuthenticated: false }),
+            isAuthenticated$: of({
+              isAuthenticated: false,
+              allConfigsAuthenticated: false,
+            }),
             userData$: of({ userData: null, allUserData: [] }),
             authorize: vi.fn(),
             logoff: vi.fn(() => of({ isAuthenticated: false })),
@@ -43,7 +39,9 @@ describe('App', () => {
 
     const compiled = fixture.nativeElement as HTMLElement;
 
-    expect(compiled.querySelector('nav[aria-label="Navegação principal"]')).toBeTruthy();
+    expect(
+      compiled.querySelector('nav[aria-label="Navegação principal"]'),
+    ).toBeTruthy();
     expect(compiled.querySelector('#main-content')).toBeTruthy();
     expect(compiled.querySelector('a[routerLink="/catalogo"]')).toBeNull();
     expect(compiled.textContent).toContain('Entrar');

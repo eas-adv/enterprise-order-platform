@@ -65,7 +65,7 @@ export const routes: Routes = [
     canActivate: [roleGuard],
     loadComponent: placeholder,
     data: {
-      roles: ['CUSTOMER', 'FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
+      roles: ['FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
       pageTitle: 'Processamento',
       pageDescription: 'Área de execução e conclusão das operações de atendimento dos pedidos.',
     },

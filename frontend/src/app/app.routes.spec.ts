@@ -3,6 +3,7 @@ import { provideRouter, Router } from '@angular/router';
 import { of } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
 import { routes } from './app.routes';
+import { roleGuard } from './core/auth/role.guard';
 
 describe('Application routes', () => {
   beforeEach(() => {
@@ -28,8 +29,34 @@ describe('Application routes', () => {
     expect(protectedRoutes).toHaveLength(6);
 
     for (const route of protectedRoutes) {
-      expect(route.canActivate?.some((guard) => typeof guard === 'function')).toBe(true);
+      expect(route.canActivate).toContain(roleGuard);
       expect(route.data?.['roles']).toBeDefined();
+    }
+  });
+
+  it('should enforce the expected role matrix for each protected route', () => {
+    const expectedRoles: Record<string, string[]> = {
+      perfil: ['CUSTOMER'],
+      catalogo: [
+        'CUSTOMER',
+        'INVENTORY_OPERATOR',
+        'FULFILLMENT_OPERATOR',
+        'ADMINISTRATOR',
+      ],
+      estoque: [
+        'CUSTOMER',
+        'INVENTORY_OPERATOR',
+        'FULFILLMENT_OPERATOR',
+        'ADMINISTRATOR',
+      ],
+      pedidos: ['CUSTOMER', 'FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
+      processamento: ['FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
+      'administracao/clientes': ['ADMINISTRATOR'],
+    };
+
+    for (const [path, roles] of Object.entries(expectedRoles)) {
+      const route = routes.find((item) => item.path === path);
+      expect(route?.data?.['roles']).toEqual(roles);
     }
   });
 
