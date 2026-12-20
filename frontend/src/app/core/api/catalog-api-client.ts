@@ -6,30 +6,35 @@ import {
   ProductResponse,
 } from './api-contracts';
 import { ApiHttpClient } from '../http/api-http-client';
-import { PageResponse } from '../http/page-query';
-import { catalogPageParams, CatalogPageQuery } from '../http/page-query';
+import { catalogPageParams, CatalogPageQuery, PageResponse } from '../http/page-query';
 
 @Injectable({ providedIn: 'root' })
 export class CatalogApiClient {
   private readonly api = inject(ApiHttpClient);
 
   list(query: CatalogPageQuery = {}): Observable<PageResponse<ProductResponse>> {
-    return this.api.get('/api/products', catalogPageParams(query));
+    return this.api.get<PageResponse<ProductResponse>>('/api/products', catalogPageParams(query));
   }
 
   get(productId: string): Observable<ProductResponse> {
-    return this.api.get(`/api/products/${encodeURIComponent(productId)}`);
+    return this.api.get<ProductResponse>(`/api/products/${encodeURIComponent(productId)}`);
   }
 
   create(request: ProductRequest): Observable<ProductResponse> {
-    return this.api.post('/api/products', request);
+    return this.api.post<ProductRequest, ProductResponse>('/api/products', request);
   }
 
   update(productId: string, request: ProductRequest): Observable<ProductResponse> {
-    return this.api.put(`/api/products/${encodeURIComponent(productId)}`, request);
+    return this.api.put<ProductRequest, ProductResponse>(
+      `/api/products/${encodeURIComponent(productId)}`,
+      request,
+    );
   }
 
   changeStatus(productId: string, request: ChangeProductStatusRequest): Observable<ProductResponse> {
-    return this.api.patch(`/api/products/${encodeURIComponent(productId)}/status`, request);
+    return this.api.patch<ChangeProductStatusRequest, ProductResponse>(
+      `/api/products/${encodeURIComponent(productId)}/status`,
+      request,
+    );
   }
 }
