@@ -617,3 +617,15 @@ This log records actual repository changes and validation evidence for the eight
 - **Scope boundary:** automated evidence does not prove a live provisioning request, persisted identity mapping, customer self-service access or status transition. No customer directory/read API exists, and the UI does not fabricate one. No direct database writes, password/token handling or customer tax identifiers are part of this validation.
 - **Next action:** verify the live ADMINISTRATOR page and provision the designated test CUSTOMER identity through the UI; then verify the customer self-service endpoint and the administrator status transition. Continue Steps 08, 09 and 11 after this workflow.
 - **CI policy:** no GitHub Actions workflow was triggered.
+
+## 2026-12-20 — ADR 0012 customer identity provisioning design approved
+
+- **Decision:** the customer administrator workflow will create the Keycloak identity, assign `CUSTOMER`, capture the external subject and persist the customer plus identity mapping through a durable, internally orchestrated Saga.
+- **Market-pattern rationale:** adopt Saga orchestration; do not adopt choreography, XA/JTA/2PC, a full Transactional Outbox, broker, external workflow engine or identity microservice. Adopt idempotency, retry, compensation and bidirectional reconciliation as scoped capabilities. The rationale and official/reference sources are recorded in ADR 0012.
+- **Consistency invariant:** persist the operation intent in PostgreSQL before calling Keycloak. Persist customer, external identity mapping and `COMPLETED` in one final PostgreSQL transaction. Do not create a durable `CUSTOMER_PERSISTED` intermediate state.
+- **Recovery invariant:** search by stable provisioning identifier before retrying uncertain identity creation. Reconcile PostgreSQL → Keycloak and Keycloak → PostgreSQL, inspecting only EOP-managed identities. Never perform destructive compensation if PostgreSQL is unavailable or any precondition is uncertain.
+- **Scope:** customer identity provisioning only. No generic distributed transaction framework and no change to local transaction behavior in Catalog, Inventory, Orders, Processing/Fulfillment, Notifications or Audit.
+- **Documentation:** ADR 0012, Security Architecture, API Contracts, Persistence and Transactions, frontend API integration inventory, Stage 06 frontend plan, acceptance matrix and READMEs.
+- **Implementation status:** design approval only. No source code, database migration, API endpoint, Keycloak realm configuration or frontend behavior was changed by this decision. The existing manual-subject API/UI remain the current implementation pending a separately executed implementation step.
+- **Validation:** no build, test, browser or live API validation was performed for this documentation-only design update. Existing Stage 06 evidence remains limited to the previously validated source revision.
+- **CI policy:** no GitHub Actions workflow was triggered.
