@@ -2,7 +2,7 @@
 
 Angular browser application for the Enterprise Order Platform.
 
-The Angular workspace, responsive application shell, Portuguese navigation, OIDC login/logout integration, role-aware routing and shared typed API integration are implemented. Browser authentication uses Keycloak Authorization Code + PKCE through `angular-auth-oidc-client`; the accepted OIDC session uses the library's tab-scoped `sessionStorage` behavior. Steps 01–07 are accepted. Step 08 (customer experience) remains in progress: customer profile self-service, active product/availability browsing, order placement, order history/details, customer-requested cancellation and customer completion-evidence presentation are implemented on `main`; live CUSTOMER API/browser workflows remain pending. Step 10 customer administration is implemented on `main` with an ADMINISTRATOR-only provisioning/status page. User-run synchronized validation at `36e7ebe700a8b2334d29b6f6a7da3181af9ab5cc` passed 110 Vitest tests across 16 files, production build, `npm audit` (zero vulnerabilities), `git diff --check`, clean synchronization and exit code 0. Evidence is recorded in `docs/roadmap/execution-log.md`. Live provisioning and status-change API/browser acceptance remain pending. The backend has no customer directory/read endpoint, so the UI only manages the customer returned by the provisioning request. Steps 09 and 11 remain pending.
+The Angular workspace, responsive application shell, Portuguese navigation, OIDC login/logout integration, role-aware routing and shared typed API integration are implemented. Browser authentication uses Keycloak Authorization Code + PKCE through `angular-auth-oidc-client`; the accepted OIDC session uses the library's tab-scoped `sessionStorage` behavior. Steps 01–07 are accepted. Step 08 (customer experience) remains in progress: customer profile self-service, active product/availability browsing, order placement, order history/details, customer-requested cancellation and customer completion-evidence presentation are implemented on `main`; live CUSTOMER API/browser workflows remain pending. The existing Step 10 administrator manual-subject provisioning/status page is a transitional implementation, not the approved target. Its 110-test/build/audit evidence at `36e7ebe700a8b2334d29b6f6a7da3181af9ab5cc` is historical and does not validate the new workflow. The approved target adds public Keycloak signup/signin, resumable authenticated customer-profile completion, and an ADMINISTRATOR-only paginated review/approval experience. Signup, onboarding APIs, customer review endpoints and approval UI remain pending implementation and acceptance. Steps 09 and 11 remain pending.
 
 The authoritative scope, architecture, execution sequence and acceptance criteria are documented in the [Stage 06 — Angular Frontend plan](../docs/roadmap/stage-06-frontend.md).
 
@@ -136,8 +136,16 @@ The latest accepted increment passed 37 frontend tests across 5 files, productio
 
 The production OIDC authority and API origin remain unset pending approved deployment endpoints. Production deployment is blocked until both are configured.
 
-## Customer administration — approved target architecture
+## Customer onboarding and administration — approved target architecture
 
-[ADR 0012 — Customer Identity Provisioning and Reconciliation](../docs/architecture/adr/0012-customer-identity-provisioning.md) approves a single administrator workflow in which the backend creates the Keycloak identity, assigns `CUSTOMER`, captures the subject and persists the customer mapping. The target form will no longer ask the administrator to copy/paste a Keycloak subject. Angular will call only the EOP backend and will never hold Keycloak administrative credentials or call the Admin REST API.
+[ADR 0012 — Self-Service Identity Registration and Customer Account Approval](../docs/architecture/adr/0012-customer-identity-provisioning.md) defines the target.
 
-The current page still reflects the existing manual-subject API contract until the separately approved implementation changes it. Current frontend test/build evidence does not validate the target workflow. The backend contract, pending/uncertain operation presentation and live browser flow must be implemented and accepted before ST-06-10 can be marked Verified.
+- The public home page offers Create account and Sign in.
+- Create account redirects to Keycloak's native registration flow; Sign in uses OIDC Authorization Code + PKCE. Keycloak owns credentials, configured identity-identifier uniqueness, email verification and authentication.
+- After authentication, the customer completes the EOP commercial profile. Angular sends the access token as a bearer token; the backend derives issuer+subject from the validated token.
+- If no customer is linked, profile completion creates the customer and Identity mapping in one PostgreSQL transaction with PENDING_APPROVAL status. The user can resume after interruption by signing in again.
+- An unlinked identity is valid and does not require cleanup. The backend does not provision Keycloak users through Admin REST, and the flow has no Saga/reconciliation scheduler.
+- `/administracao/clientes` remains ADMINISTRATOR-only but becomes a paginated review queue with details, approve/reject, suspend/reactivate and audit. Target backend endpoints are not yet implemented.
+- The Keycloak registration flow must assign only CUSTOMER using a restricted Keycloak 26.8.3 mechanism. This is an implementation gate; no global CUSTOMER default or backend Users.manage privilege is permitted.
+
+The current manual-subject page/API remain transitional until replaced. Do not represent their historical validation as evidence for the approved target.
