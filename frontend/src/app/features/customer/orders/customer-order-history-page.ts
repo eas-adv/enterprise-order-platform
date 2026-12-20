@@ -2,6 +2,7 @@ import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { Component, OnInit, inject } from '@angular/core';
 import {
+  CancelOrderRequest,
   OrderResponse,
   OrderStatus,
   OrderSummaryResponse,
@@ -56,10 +57,16 @@ type ListState = 'loading' | 'ready' | 'error';
                 <span>{{ fulfillmentLabel(order.fulfillmentMethod) }}</span>
                 <strong>{{ order.total | currency:order.currency:'symbol':'1.2-2':'pt-BR' }}</strong>
               </div>
-              <button class="details-button" type="button" (click)="showDetails(order.id)"
-                [disabled]="detailsLoading && selectedOrderId === order.id">
-                {{ selectedOrderId === order.id ? 'Atualizar detalhes' : 'Ver detalhes' }}
-              </button>
+              <div class="order-actions">
+                <button class="details-button" type="button" (click)="showDetails(order.id)"
+                  [disabled]="detailsLoading && selectedOrderId === order.id">
+                  {{ selectedOrderId === order.id ? 'Atualizar detalhes' : 'Ver detalhes' }}
+                </button>
+                @if (order.status === 'CONFIRMED') {
+                  <button class="cancel-button" type="button" (click)="beginCancellation(order.id)"
+                    [disabled]="cancellingOrderId !== null">Cancelar pedido</button>
+                }
+              </div>
             </article>
           }
         </div>
@@ -76,6 +83,35 @@ type ListState = 'loading' | 'ready' | 'error';
         }
       }
     </section>
+
+    @if (cancellationOrderId) {
+      <section class="detail-card cancellation-card" aria-labelledby="cancellation-title">
+        <div class="card-heading">
+          <div>
+            <h2 id="cancellation-title">Cancelar pedido</h2>
+            <p>{{ cancellationOrderId }}</p>
+          </div>
+          <button class="secondary-button" type="button" (click)="closeCancellation()"
+            [disabled]="cancellingOrderId !== null">Voltar</button>
+        </div>
+        <p class="state-message">O cancelamento só será concluído se o pedido ainda estiver confirmado. A reserva de estoque será liberada pelo servidor.</p>
+        <label for="cancellation-note">Observação (opcional)</label>
+        <textarea id="cancellation-note" rows="3" maxlength="500"
+          [value]="cancellationNote" [disabled]="cancellingOrderId !== null"
+          (input)="setCancellationNote($any($event.target).value)"></textarea>
+        @if (cancellationError) {
+          <p class="error" role="alert">{{ cancellationError }}</p>
+        }
+        <button class="cancel-confirm-button" type="button" (click)="confirmCancellation()"
+          [disabled]="cancellingOrderId !== null">
+          {{ cancellingOrderId ? 'Cancelando...' : 'Confirmar cancelamento' }}
+        </button>
+      </section>
+    }
+
+    @if (cancellationSuccess) {
+      <p class="state-message" role="status">{{ cancellationSuccess }}</p>
+    }
 
     @if (selectedOrderId) {
       <section class="detail-card" aria-labelledby="detail-title">
@@ -147,7 +183,12 @@ type ListState = 'loading' | 'ready' | 'error';
     .status { color: #315e8c !important; font-weight: 750; }
     .status.completed { color: #176b48 !important; }
     .status.cancelled { color: #912018 !important; }
+    .order-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
     .details-button { flex: 0 0 auto; }
+    .cancel-button, .cancel-confirm-button { min-height: 2.4rem; padding: .5rem .8rem; border: 1px solid #d7aaa6; border-radius: .5rem; color: #912018; background: var(--color-surface); font: inherit; font-size: .76rem; font-weight: 700; cursor: pointer; }
+    .cancel-confirm-button { margin-top: .8rem; color: white; border-color: #912018; background: #912018; }
+    .cancellation-card label { display: block; margin-top: .8rem; color: var(--color-text); font-size: .76rem; font-weight: 650; }
+    .cancellation-card textarea { box-sizing: border-box; display: block; width: 100%; max-width: 38rem; margin-top: .35rem; padding: .65rem; border: 1px solid var(--color-border); border-radius: .45rem; color: var(--color-text); background: var(--color-surface); font: inherit; font-size: .82rem; resize: vertical; }
     .pagination { display: flex; align-items: center; justify-content: center; gap: 1rem; margin-top: 1rem; }
     .pagination span { color: var(--color-muted); font-size: .75rem; font-variant-numeric: tabular-nums; }
     .state-message { color: var(--color-muted); font-size: .8rem; line-height: 1.5; }
@@ -180,6 +221,11 @@ export class CustomerOrderHistoryPage implements OnInit {
   listError = '';
   selectedOrderId: string | null = null;
   selectedOrder: OrderResponse | null = null;
+  cancellationOrderId: string | null = null;
+  cancellationNote = '';
+  cancellationError = '';
+  cancellationSuccess = '';
+  cancellingOrderId: string | null = null;
   detailsLoading = false;
   detailsError = '';
 
@@ -222,6 +268,54 @@ export class CustomerOrderHistoryPage implements OnInit {
       error: (error: unknown) => {
         this.detailsError = mapApiError(error).message;
         this.detailsLoading = false;
+      },
+    });
+  }
+
+  beginCancellation(orderId: string): void {
+    if (this.cancellingOrderId !== null) return;
+    this.cancellationOrderId = orderId;
+    this.cancellationNote = '';
+    this.cancellationError = '';
+    this.cancellationSuccess = '';
+  }
+
+  setCancellationNote(value: string): void {
+    if (this.cancellingOrderId !== null) return;
+    this.cancellationNote = value.slice(0, 500);
+  }
+
+  closeCancellation(): void {
+    if (this.cancellingOrderId !== null) return;
+    this.cancellationOrderId = null;
+    this.cancellationNote = '';
+    this.cancellationError = '';
+  }
+
+  confirmCancellation(): void {
+    const orderId = this.cancellationOrderId;
+    if (!orderId || this.cancellingOrderId !== null) return;
+
+    const request: CancelOrderRequest = {
+      reason: 'CUSTOMER_REQUEST',
+      note: this.cancellationNote.trim() || null,
+    };
+    this.cancellingOrderId = orderId;
+    this.cancellationError = '';
+    this.ordersApi.cancel(orderId, request).subscribe({
+      next: () => {
+        this.cancellingOrderId = null;
+        this.cancellationOrderId = null;
+        this.cancellationNote = '';
+        this.cancellationSuccess = 'Pedido cancelado. A disponibilidade do estoque será atualizada pelo servidor.';
+        this.loadOrders(this.pageNumber);
+        if (this.selectedOrderId === orderId) {
+          this.showDetails(orderId);
+        }
+      },
+      error: (error: unknown) => {
+        this.cancellingOrderId = null;
+        this.cancellationError = mapApiError(error).message;
       },
     });
   }
