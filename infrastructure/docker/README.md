@@ -41,6 +41,14 @@ docker compose ps
 
 Wait until both services report healthy. Keycloak is available at `http://localhost:8081`. It uses development mode and is not a production configuration.
 
+## Local Keycloak application test accounts
+
+The `enterprise-order-platform` realm uses four dedicated local application test accounts: `admin` (`ADMINISTRATOR`), `customer` (`CUSTOMER`), `inventory` (`INVENTORY_OPERATOR`), and `fulfillment` (`FULFILLMENT_OPERATOR`). Each account has its own local-only password and should receive only its corresponding realm role.
+
+These human accounts are created manually in the Keycloak Admin Console; they are not included in the realm export. The bootstrap administrator configured through `.env` belongs to Keycloak's `master` realm and is not the application's `admin` account. The customer account also requires an active application customer record linked to its current Keycloak subject (`sub`).
+
+See [Local Development Environment — Local Keycloak test users](../../docs/development/local-environment.md#local-keycloak-test-users) for the complete account directory, naming convention, and recreation/verification procedure. Never document or commit test passwords.
+
 ## Useful commands
 
 ```bash
