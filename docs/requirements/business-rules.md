@@ -7,7 +7,7 @@ Canonical business invariants. Implementations and tests must preserve these rul
 2. Individual: full name, CPF, email, phone mandatory.
 3. Legal entity: legal name, CNPJ, email, phone mandatory; trade name optional.
 4. CPF validation is local (11 numeric positions and check digits). CNPJ validation supports both legacy numeric identifiers and the current 14-position alphanumeric format: the first 12 positions may contain A-Z or 0-9, while the final two check digits remain numeric. Normalize letters to uppercase and validate locally using the applicable module-11 calculation; no external registry integration.
-5. Normalized CPF/CNPJ unique across active and inactive customers.
+5. Normalized CPF/CNPJ is unique across all customer account states, including PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED.
 
 Technical reference — CNPJ alphanumeric: [Receita Federal overview](https://www.gov.br/receitafederal/pt-br/acesso-a-informacao/acoes-e-programas/programas-e-atividades/cnpj-alfanumerico) and [SERPRO check-digit calculation manual](https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/documentos-tecnicos/cnpj/manual-dv-cnpj.pdf/%40%40download/file).
 6. Address is not mandatory to place an order.
