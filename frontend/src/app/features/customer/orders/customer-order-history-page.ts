@@ -3,10 +3,12 @@ import localePt from '@angular/common/locales/pt';
 import { Component, OnInit, inject } from '@angular/core';
 import {
   CancelOrderRequest,
+  FulfillmentCompletionResponse,
   OrderResponse,
   OrderStatus,
   OrderSummaryResponse,
   OrdersApiClient,
+  ProcessingApiClient,
 } from '../../../core/api';
 import { mapApiError } from '../../../core/http/api-error';
 
@@ -138,6 +140,26 @@ type ListState = 'loading' | 'ready' | 'error';
             <div><span>Total confirmado</span><strong>{{ order.total | currency:order.currency:'symbol':'1.2-2':'pt-BR' }}</strong></div>
           </div>
 
+          @if (order.status === 'COMPLETED') {
+            <section class="completion-evidence" aria-labelledby="completion-title">
+              <h3 id="completion-title">Comprovante de conclusão</h3>
+              @if (completionLoading) {
+                <p class="state-message" role="status">Consultando as evidências de conclusão...</p>
+              } @else if (completionError) {
+                <div class="state-message error" role="alert">
+                  <p>{{ completionError }}</p>
+                  <button class="secondary-button" type="button" (click)="loadCompletion(order.id)">Tentar novamente</button>
+                </div>
+              } @else if (completion; as evidence) {
+                <dl class="completion-list">
+                  <div><dt>Modalidade</dt><dd>{{ fulfillmentLabel(evidence.fulfillmentMethod) }}</dd></div>
+                  <div><dt>Concluído em</dt><dd>{{ evidence.completedAt | date:'dd/MM/yyyy HH:mm:ss' }}</dd></div>
+                  <div><dt>Referência do comprovante</dt><dd>{{ evidence.proofReference || 'Não informada' }}</dd></div>
+                </dl>
+              }
+            </section>
+          }
+
           @if (order.deliveryAddress; as address) {
             <div class="address-block">
               <h3>Endereço de entrega</h3>
@@ -197,6 +219,12 @@ type ListState = 'loading' | 'ready' | 'error';
     .detail-summary div { display: grid; gap: .3rem; }
     .detail-summary span { color: var(--color-muted); font-size: .7rem; }
     .detail-summary strong { color: var(--color-text); font-size: .8rem; overflow-wrap: anywhere; }
+    .completion-evidence { margin-top: 1rem; padding: .9rem; border: 1px solid var(--color-border); border-radius: .5rem; }
+    .completion-evidence h3 { margin-top: 0; }
+    .completion-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin: 0; }
+    .completion-list div { min-width: 0; }
+    .completion-list dt { color: var(--color-muted); font-size: .7rem; }
+    .completion-list dd { margin: .25rem 0 0; color: var(--color-text); font-size: .8rem; overflow-wrap: anywhere; }
     .address-block { margin-top: 1rem; padding: .9rem; border-radius: .5rem; background: var(--color-surface-subtle); }
     .address-block h3 { margin-top: 0; }
     .address-block p { margin: .25rem 0; color: var(--color-text); font-size: .78rem; }
@@ -205,7 +233,7 @@ type ListState = 'loading' | 'ready' | 'error';
       .order-row { align-items: stretch; flex-direction: column; }
       .order-meta { justify-items: start; }
       .details-button { align-self: flex-start; }
-      .detail-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .detail-summary, .completion-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
       .card-heading { align-items: stretch; flex-direction: column; }
       .pagination { gap: .5rem; }
     }
@@ -213,6 +241,7 @@ type ListState = 'loading' | 'ready' | 'error';
 })
 export class CustomerOrderHistoryPage implements OnInit {
   private readonly ordersApi = inject(OrdersApiClient);
+  private readonly processingApi = inject(ProcessingApiClient);
 
   orders: OrderSummaryResponse[] = [];
   pageNumber = 0;
@@ -228,6 +257,9 @@ export class CustomerOrderHistoryPage implements OnInit {
   cancellingOrderId: string | null = null;
   detailsLoading = false;
   detailsError = '';
+  completion: FulfillmentCompletionResponse | null = null;
+  completionLoading = false;
+  completionError = '';
 
   get isLoading(): boolean {
     return this.state === 'loading';
@@ -264,10 +296,33 @@ export class CustomerOrderHistoryPage implements OnInit {
       next: (order) => {
         this.selectedOrder = order;
         this.detailsLoading = false;
+        if (order.status === 'COMPLETED') {
+          this.loadCompletion(order.id);
+        } else {
+          this.completion = null;
+          this.completionError = '';
+          this.completionLoading = false;
+        }
       },
       error: (error: unknown) => {
         this.detailsError = mapApiError(error).message;
         this.detailsLoading = false;
+      },
+    });
+  }
+
+  loadCompletion(orderId: string): void {
+    this.completion = null;
+    this.completionError = '';
+    this.completionLoading = true;
+    this.processingApi.getCompletion(orderId).subscribe({
+      next: (evidence) => {
+        this.completion = evidence;
+        this.completionLoading = false;
+      },
+      error: (error: unknown) => {
+        this.completionError = mapApiError(error).message;
+        this.completionLoading = false;
       },
     });
   }
@@ -325,6 +380,9 @@ export class CustomerOrderHistoryPage implements OnInit {
     this.selectedOrder = null;
     this.detailsError = '';
     this.detailsLoading = false;
+    this.completion = null;
+    this.completionError = '';
+    this.completionLoading = false;
   }
 
   statusLabel(status: OrderStatus): string {
