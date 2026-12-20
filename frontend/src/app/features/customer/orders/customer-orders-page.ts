@@ -1,5 +1,4 @@
 import { AsyncPipe, CurrencyPipe } from '@angular/common';
-import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { forkJoin } from 'rxjs';
@@ -7,6 +6,7 @@ import { AuthService } from '../../../core/auth/auth.service';
 import {
   CatalogApiClient,
   FulfillmentMethod,
+  InventoryApiClient,
   OrderCreatedResponse,
   OrderSubmission,
   OrdersApiClient,
@@ -294,6 +294,7 @@ export class CustomerOrdersPage implements OnInit {
   readonly auth = inject(AuthService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly catalogApi = inject(CatalogApiClient);
+  private readonly inventoryApi = inject(InventoryApiClient);
   private readonly ordersApi = inject(OrdersApiClient);
 
   readonly form = this.formBuilder.nonNullable.group({
@@ -344,18 +345,25 @@ export class CustomerOrdersPage implements OnInit {
           this.loadingProducts = false;
           return;
         }
-        forkJoin(page.content.map((product) => this.catalogApi.get(product.id))).subscribe({
-          next: (products) => {
-            forkJoin(products.map((product) => this.getProductBalance(product))).subscribe({
-              next: (items) => {
-                this.products = items;
+        // Match stock snapshots by product ID. Inventory pages are not aligned
+        // with active-only catalog pages and may contain inactive products.
+        forkJoin(page.content.map((product) => this.inventoryApi.getBalance(product.id))).subscribe({
+          next: (balances) => {
+            const balancesByProductId = new Map(
+              balances.map((balance) => [balance.productId, balance]),
+            );
+            const joined: AvailableProduct[] = [];
+            for (const product of page.content) {
+              const balance = balancesByProductId.get(product.id);
+              if (!balance) {
+                this.catalogError = 'A disponibilidade de um produto não pôde ser associada ao catálogo. Atualize a página e tente novamente.';
                 this.loadingProducts = false;
-              },
-              error: (error: unknown) => {
-                this.catalogError = mapApiError(error).message;
-                this.loadingProducts = false;
-              },
-            });
+                return;
+              }
+              joined.push({ product, balance });
+            }
+            this.products = joined;
+            this.loadingProducts = false;
           },
           error: (error: unknown) => {
             this.catalogError = mapApiError(error).message;
@@ -526,7 +534,4 @@ export class CustomerOrdersPage implements OnInit {
     this.form.controls.deliveryAddress.updateValueAndValidity({ emitEvent: false });
   }
 
-  private getProductBalance(product: ProductResponse) {
-    return this.catalogApi['__unused'] ? this.catalogApi.get(product.id) : this.catalogApi.get(product.id);
-  }
 }
