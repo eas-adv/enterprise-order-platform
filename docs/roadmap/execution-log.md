@@ -555,3 +555,18 @@ This log records actual repository changes and validation evidence for the eight
 - **Browser validation (user-confirmed):** authenticated CUSTOMER navigation shows Início, Meu perfil, Catálogo, Estoque and Pedidos, without Processamento. Logout returns to the unauthenticated landing state, showing Entrar and only Início. Direct unauthenticated navigation to `/processamento` redirects to `/acesso-negado`, showing Entrar and only Início. The authenticated session survives F5. Automated route/guard tests cover positive and negative cases for all four roles; live browser sessions for the other three roles are not claimed.
 - **Acceptance:** ST-06-05 and ST-06-06 are Verified locally within the evidence boundary above. Steps 01–06 are complete. Step 07 is the next task: shared typed API client, bearer integration, RFC 9457 Problem Details mapping, pagination and Idempotency-Key behavior. Steps 08–11 business workflows, Step 12 consolidated verification and Step 13 handoff remain pending.
 - **Publication and local synchronization:** this documentation reconciliation updates the Stage 06 plan, acceptance matrix, implementation roadmap, frontend README and this execution log. The user's local checkout must be fast-forward synchronized from `origin/main` before any further local validation or frontend work. No GitHub Actions workflow was triggered.
+
+
+
+## 2026-12-20 — Stage 06 Step 07 shared API integration validation
+
+- **Status:** ST-06-07 Verified locally; Steps 01–07 are complete within their documented acceptance boundaries. Step 08 is the next implementation step.
+- **Source baseline:** GitHub `main`, commit `61fbe28b1a9e569b7aa98685b0b7f2124df8cbd1`; the local checkout was synchronized with `git fetch origin` and `git pull --ff-only origin main` before validation.
+- **Implemented shared HTTP behavior:** bearer-token interceptor with API-origin/path restrictions; RFC 9457-compatible API error mapping; typed shared HTTP client; typed pagination and query-parameter factories; order Idempotency-Key factory and retry-safe order submission handling.
+- **Typed domain API layer:** customer, catalog, inventory, orders and processing contracts/clients, with focused HTTP tests for methods, endpoint paths, request bodies, query parameters and order idempotency behavior.
+- **Toolchain:** Node.js 24.23.0 and npm 11.21.3, selected through the `frontend/.nvmrc` configuration.
+- **Automated validation (user-run):** Vitest passed 70 tests across 11 test files (0 failures); production Angular build succeeded; `git diff --check` succeeded. Final repository status was clean and synchronized with `origin/main`. Overall validation exit code: 0.
+- **Evidence:** `~/.local/state/enterprise-order-platform/validation/stage-6-step-07-domain-clients-20261220-145443.log`; matching `.exit` contains `0`.
+- **Acceptance boundary:** this evidence validates the shared API integration layer and automated HTTP-client behavior. It does not claim live end-to-end business workflows against the running Spring API; those are the subject of Steps 08–11. The current frontend business pages remain placeholders until their respective vertical slices are implemented.
+- **CI policy:** no GitHub Actions workflow was triggered.
+- **Next action:** begin Step 08 — customer experience — starting with the authenticated customer's own profile read/update workflow, then continue through the customer product, order and fulfillment-evidence capabilities defined by the Stage 06 plan.
