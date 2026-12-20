@@ -41,9 +41,17 @@ After successful registration and required verification, the user completes OIDC
 
 The public Keycloak client remains a public OIDC client using Authorization Code + PKCE S256. Angular never receives Keycloak administrative credentials and never calls the Admin REST API.
 
-New self-registered customer identities must receive only the fixed `CUSTOMER` realm role. The realm's global default-role configuration must not grant CUSTOMER to administrative or operational identities. A restricted Keycloak registration-flow extension (for example, a version-compatible FormAction) is the preferred candidate for assigning CUSTOMER to a newly registered user. Its exact implementation, execution ordering, and role-grant behavior must be verified against Keycloak 26.8.3 before implementation. It must not grant any staff role or require the EOP backend to hold `Users.manage`.
+New self-registered customer identities must receive only the fixed `CUSTOMER` realm role. The realm's global default-role configuration must not grant CUSTOMER to administrative or operational identities.
 
-If a safe, narrowly scoped registration-time role assignment cannot be demonstrated, stop and revisit the role-assignment design before implementation. Do not silently replace it with broad realm-management privileges, Direct Access Grants, or a global CUSTOMER default role.
+**Selected mechanism (verified against the Keycloak 26.8.3 documentation and model API):** implement a dedicated Keycloak `FormAction` and `FormActionFactory` provider. Copy the built-in registration flow and add the provider as a required execution after `Registration User Creation`. In `success(FormContext)`, obtain the newly created `UserModel` from `context.getUser()`, resolve the pre-existing `CUSTOMER` realm role from `context.getRealm()`, and call `user.grantRole(customerRole)`. The provider must fail closed if the user or role is missing; it must never accept a role name or user identifier from registration form input. The role is a fixed constant in the provider. Package the provider in a JAR, register its factory through `META-INF/services/org.keycloak.authentication.FormActionFactory`, deploy it under Keycloak's `providers/` directory, and run the Keycloak build step. The built-in registration flow must be copied rather than modified in place.
+
+The official 26.8.3 Server Developer Guide documents that a FormAction placed after `Registration User Creation` can access the newly created user through `FormContext.getUser()`; the Keycloak role-mapping model exposes `grantRole(RoleModel)`. The registration-flow binding is realm-level, so every self-registration using this realm's bound flow receives CUSTOMER. Keep this realm dedicated to EOP customer self-registration; do not reuse it for unrelated public registration populations.
+
+This mechanism does not grant any staff role and does not require the EOP backend to hold `Users.manage`. The provider executes inside Keycloak and uses its own model API, not the Admin REST API.
+
+The documentation/API compatibility is established; runtime proof on the repository's actual Keycloak 26.8.3 container remains an implementation acceptance gate. Tests must prove that a public self-registration receives CUSTOMER, receives no staff role, and that users created through administrative or other non-registration paths do not receive CUSTOMER merely because of this FormAction. The realm's default-role composite must also be inspected to ensure it does not contain CUSTOMER.
+
+Do not replace this mechanism with broad realm-management privileges, Direct Access Grants, or a global CUSTOMER default role.
 
 The CUSTOMER role is an authentication/authorization claim, not evidence of commercial approval. Backend use cases must additionally verify a linked EOP account with status ACTIVE.
 
