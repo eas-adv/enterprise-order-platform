@@ -58,7 +58,10 @@ export const routes: Routes = [
   {
     path: 'pedidos',
     canActivate: [roleGuard],
-    loadComponent: placeholder,
+    loadComponent: () =>
+      import('./features/customer/orders/customer-orders-page').then(
+        (module) => module.CustomerOrdersPage,
+      ),
     data: {
       roles: ['CUSTOMER', 'FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
       pageTitle: 'Pedidos',
