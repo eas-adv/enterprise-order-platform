@@ -120,7 +120,7 @@ The 13-step plan is maintained in [Stage 06 — Angular Frontend](stage-06-front
 | Frontend architecture | Angular 22 standalone components, feature-oriented structure, Angular-native state initially; no NgRx without a demonstrated need | ADR 0003; Stage 06 plan |
 | Browser identity | OIDC Authorization Code + PKCE S256; Keycloak local; provider-neutral boundary; tokens and authenticated user data memory-only; narrowly allowlisted temporary OIDC transaction state and public discovery metadata (`authWellKnownEndPoints`) in namespaced sessionStorage; tokens and authenticated user data remain memory-only | ADR 0007; Security Architecture |
 | OIDC library | `angular-auth-oidc-client` 22.0.3; accepted tab-scoped `sessionStorage` behavior; no `localStorage`, refresh tokens or silent renewal | Stage 06 Step 05; frontend README |
-| Frontend test runner | Not selected yet; select an Angular 22-supported runner and pin it with the workspace | Stage 06 step 03 |
+| Frontend test runner | Vitest 5.1.2 with jsdom 31.3.0 through Angular's supported unit-test builder | Stage 06 step 03; frontend/package.json and package-lock.json |
 | API integration | Typed shared client; bearer integration; RFC 9457; pagination; Idempotency-Key | ADR 0008; API Contracts |
 | Customer onboarding/admin scope | Public Keycloak signup/signin, resumable profile completion, and paginated administrator approval queue; target APIs remain pending | ADR 0012; Stage 06 plan |
 | Inventory history | Current balances and adjustments only; no adjustment-history endpoint exists in the inspected controller | Stage 06 plan |
