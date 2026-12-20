@@ -1,7 +1,7 @@
 import { AsyncPipe, CurrencyPipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { forkJoin } from 'rxjs';
+import { filter, forkJoin, take } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
   CatalogApiClient,
@@ -45,7 +45,7 @@ interface CartLine {
               <h2>Pedido confirmado</h2>
               <p>Seu pedido <strong>{{ order.id }}</strong> foi registrado com sucesso.</p>
               <p class="confirmation-total">Total confirmado pelo servidor:
-                <strong>{{ order.total | currency:order.currency:'symbol':'1.2-2' }}</strong>
+                <strong>{{ order.total | currency:order.currency:'symbol':'1.2-2':'pt-BR' }}</strong>
               </p>
               <button class="secondary-button" type="button" (click)="startAnotherOrder()">Criar outro pedido</button>
             </div>
@@ -88,7 +88,7 @@ interface CartLine {
                     <div class="product-info">
                       <span class="sku">{{ item.product.sku }}</span>
                       <h3>{{ item.product.description }}</h3>
-                      <strong class="price">{{ item.product.price | currency:item.product.currency:'symbol':'1.2-2' }}</strong>
+                      <strong class="price">{{ item.product.price | currency:item.product.currency:'symbol':'1.2-2':'pt-BR' }}</strong>
                       <span class="stock" [class.out-of-stock]="item.balance.available <= 0">
                         {{ item.balance.available }} unidade(s) disponível(is)
                       </span>
@@ -134,7 +134,7 @@ interface CartLine {
                   <article class="cart-row">
                     <div>
                       <strong>{{ line.product.description }}</strong>
-                      <span>{{ line.product.sku }} · {{ line.product.price | currency:line.product.currency:'symbol':'1.2-2' }} por unidade</span>
+                      <span>{{ line.product.sku }} · {{ line.product.price | currency:line.product.currency:'symbol':'1.2-2':'pt-BR' }} por unidade</span>
                     </div>
                     <div class="cart-controls">
                       <button class="quantity-button" type="button" [disabled]="submitting || line.quantity <= 1"
@@ -345,7 +345,16 @@ export class CustomerOrdersPage implements OnInit {
       this.pendingSubmission = null;
     });
     this.applyAddressValidators(this.form.controls.fulfillmentMethod.value);
-    this.loadProducts();
+    this.auth.roles$.pipe(
+      filter((roles) => roles.length > 0),
+      take(1),
+    ).subscribe((roles) => {
+      if (roles.includes('CUSTOMER')) {
+        this.loadProducts();
+      } else {
+        this.loadingProducts = false;
+      }
+    });
   }
 
   loadProducts(page = this.pageNumber): void {
@@ -535,7 +544,7 @@ export class CustomerOrdersPage implements OnInit {
     const address = this.form.controls.deliveryAddress.controls;
     const required = method === 'DIRECT_DELIVERY';
     const requiredValidators = required
-      ? [Validators.required, Validators.pattern(/\\S/)]
+      ? [Validators.required, Validators.pattern(/\S/)]
       : [];
     address.postalCode.setValidators(requiredValidators);
     address.street.setValidators(requiredValidators);
