@@ -80,10 +80,10 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 **Status: IMPLEMENTED AND LOCALLY VERIFIED — initial Customers vertical slice published to main; JDK 25 clean verification passed against PostgreSQL 19 Testcontainers. Its administrator-subject provisioning and ACTIVE/INACTIVE lifecycle are historical transitional behavior; ADR 0012 now defines the replacement target.**
 
 - Individual and legal-entity profiles with required fields, local CPF validation, and support for both legacy numeric and current alphanumeric CNPJ check-digit validation.
-- Normalize tax identifiers and enforce uniqueness across active and inactive records at the database boundary.
+- The initial implementation normalized tax identifiers and enforced uniqueness across its ACTIVE/INACTIVE states; the approved target requires uniqueness across all customer account states and a lifecycle migration.
 - The original Stage 5.1 implementation used ACTIVE/INACTIVE lifecycle and administrator-only status changes. This is transitional; ADR 0012 replaces the target lifecycle with PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED.
 - The original Stage 5.1 implementation exposed administrator-only provisioning with a manually supplied OIDC subject. This remains in the current source only as a transitional implementation; it is not the approved onboarding model. Public Keycloak signup followed by authenticated EOP account creation and administrator approval is the active target.
-- Publish stable customer directory and order-eligibility application contracts; inactive customers are rejected.
+- Publish customer order-eligibility application contracts; only an ACTIVE customer is eligible for commercial operations. This is a fail-closed target invariant.
 - Preserve customer commercial-name and tax-identifier snapshots in orders.
 - Add domain, validation, persistence, API and authorization tests.
 
