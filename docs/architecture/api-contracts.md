@@ -57,9 +57,9 @@ Enforce roles and resource ownership server-side. Generate OpenAPI from implemen
 
 ## Customer signup, onboarding and approval — target contract (ADR 0012)
 
-The existing POST /api/customers administrator-provisioning contract is transitional implementation only. It currently accepts an administrator-supplied identitySubject; this field and workflow are not part of the approved target and must be removed when the onboarding implementation is delivered. The existing PATCH /api/customers/{customerId}/status ACTIVE/INACTIVE contract is also transitional and must be aligned with the approved customer lifecycle.
+The existing `POST /api/customers` administrator-provisioning contract is transitional implementation only. It currently accepts an administrator-supplied `identitySubject`; this field and workflow are not part of the approved target and must be removed when the onboarding implementation is delivered. The existing `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE contract is also transitional and must be aligned with the approved customer lifecycle.
 
-The target flow is public Angular home → Keycloak signup or signin → OIDC Authorization Code + PKCE callback → authenticated EOP onboarding. The browser sends the access token in the Authorization bearer header. The backend validates issuer, signature/JWKS, audience and time claims, derives iss and sub, and never accepts a client-supplied subject or issuer as the ownership key.
+The target flow is public Angular home → Keycloak signup or signin → OIDC Authorization Code + PKCE callback → authenticated EOP onboarding. The browser sends the access token in the `Authorization: Bearer` header. The backend validates issuer, signature/JWKS, audience and time claims, derives `iss` and `sub`, and never accepts a client-supplied subject or issuer as the ownership key.
 
 The authenticated onboarding API must support retrieving the current principal's onboarding state and submitting the commercial customer profile. Exact endpoint paths, DTOs and response codes must be finalized before implementation; do not invent or document them as existing. Profile submission creates the customer, Identity-owned external-principal mapping and required audit fact in one PostgreSQL transaction, with idempotent behavior for retries and lost responses. The initial account state is PENDING_APPROVAL.
 
