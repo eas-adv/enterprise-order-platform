@@ -4,11 +4,25 @@ import { switchMap, take } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
 
-function isApiRequest(requestUrl: string): boolean {
-  if (!environment.apiBaseUrl) return false;
+const RELATIVE_API_ORIGIN = 'https://same-origin.invalid';
 
+export function isApiRequest(
+  requestUrl: string,
+  apiBaseUrl: string = environment.apiBaseUrl,
+): boolean {
   try {
-    const apiBase = new URL(environment.apiBaseUrl);
+    if (!apiBaseUrl) {
+      // Production may use a same-origin reverse proxy and a relative /api URL.
+      // Only accept root-relative paths; never attach credentials to protocol-relative
+      // or absolute third-party URLs when the API origin is intentionally unspecified.
+      if (!requestUrl.startsWith('/') || requestUrl.startsWith('//')) return false;
+
+      const target = new URL(requestUrl, RELATIVE_API_ORIGIN);
+      return target.origin === RELATIVE_API_ORIGIN &&
+        (target.pathname === '/api' || target.pathname.startsWith('/api/'));
+    }
+
+    const apiBase = new URL(apiBaseUrl);
     const target = new URL(requestUrl, apiBase);
     const basePath = apiBase.pathname.replace(/\/+$/, '');
     const apiPath = `${basePath}/api`;
