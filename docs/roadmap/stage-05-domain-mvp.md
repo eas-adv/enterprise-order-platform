@@ -65,7 +65,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 **Audit integration direction (approved):** Audit owns its append-only records and publishes a narrow application recording contract. Business modules that must record a success fact call that contract from their application layer inside the existing transaction. Audit does not depend on business-module internals; producers depend only on the published Audit contract. The dependency matrix and application contracts are now updated. Complete executable ArchUnit dependency-matrix enforcement was implemented in Stage 5.6.1 and passed the consolidated local Stage 5.6 verification, including 14/14 ModuleBoundaryTest checks. Do not write audit tables directly from other modules.
 
-**Identity mapping (approved):** external identity is keyed by issuer + subject and resolves to an internal actor/customer association. Customers remains owner of the commercial profile; Identity owns the external-subject mapping and actor resolution. A customer request must fail closed when no valid mapping exists. Resource ownership is always checked in the backend.
+**Identity mapping (current approved target, ADR 0012):** external identity is keyed by issuer + subject and resolves to an internal customer association. Keycloak owns self-service identity registration; Customers owns the commercial profile and approval lifecycle; Identity owns the external-subject mapping. After authentication, profile creation and linking occur in one PostgreSQL transaction. Unlinked identities are valid and resumable. A customer request must fail closed unless the mapping resolves to an ACTIVE account. Resource ownership is always checked in the backend.
 
 **Fulfillment address (approved):** CUSTOMER_COLLECTION does not require a delivery address. DIRECT_DELIVERY requires the complete address at order placement and stores that address as an immutable order snapshot.
 
@@ -77,17 +77,17 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 ### 5.1 — Customers
 
-**Status: IMPLEMENTED AND LOCALLY VERIFIED — initial Customers vertical slice published to main; JDK 25 clean verification passed against PostgreSQL 19 Testcontainers.**
+**Status: IMPLEMENTED AND LOCALLY VERIFIED — initial Customers vertical slice published to main; JDK 25 clean verification passed against PostgreSQL 19 Testcontainers. Its administrator-subject provisioning and ACTIVE/INACTIVE lifecycle are historical transitional behavior; ADR 0012 now defines the replacement target.**
 
 - Individual and legal-entity profiles with required fields, local CPF validation, and support for both legacy numeric and current alphanumeric CNPJ check-digit validation.
 - Normalize tax identifiers and enforce uniqueness across active and inactive records at the database boundary.
-- Implement ACTIVE/INACTIVE lifecycle, customer-owned profile read/update and administrator-only status changes.
-- Administrator-only customer provisioning links an existing OIDC subject to the new profile; no public self-registration or automatic matching.
+- The original Stage 5.1 implementation used ACTIVE/INACTIVE lifecycle and administrator-only status changes. This is transitional; ADR 0012 replaces the target lifecycle with PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED.
+- The original Stage 5.1 implementation exposed administrator-only provisioning with a manually supplied OIDC subject. This remains in the current source only as a transitional implementation; it is not the approved onboarding model. Public Keycloak signup followed by authenticated EOP account creation and administrator approval is the active target.
 - Publish stable customer directory and order-eligibility application contracts; inactive customers are rejected.
 - Preserve customer commercial-name and tax-identifier snapshots in orders.
 - Add domain, validation, persistence, API and authorization tests.
 
-**Stage 5.1 verification evidence (2026-12-16):** `./mvnw -B clean verify` completed with `BUILD SUCCESS` on OpenJDK 25.0.5.1 and Docker Engine 29.10.2. Surefire: 46 tests, 0 failures, 0 errors, 0 skipped. Customers domain (5), CPF/CNPJ (8), Customers PostgreSQL/MockMvc integration (10), persistence context (1), Flyway PostgreSQL (1), JWT decoder (5), role converter (3), audience validator (3), HTTP security (7), and module boundaries (3) all passed. PostgreSQL 19.0 Testcontainers started successfully; Flyway migrations and Spring Boot JAR packaging completed. The alphanumeric CNPJ `00.000.000/E08G-12` was normalized and its database uniqueness verified. This is local automated verification, not a live Keycloak-issued-token-to-customer API round trip. Full ArchUnit dependency-matrix enforcement remains assigned to 5.6. Known non-fatal warnings: Flyway's latest verified PostgreSQL major is 18; Mockito/Byte Buddy dynamically attached an agent. Maven Wrapper 3.10.3 versus ADR 0003's Maven 3.9.x line remains unresolved.
+**Stage 5.1 verification evidence (2026-12-16; historical implementation):** `./mvnw -B clean verify` completed with `BUILD SUCCESS` on OpenJDK 25.0.5.1 and Docker Engine 29.10.2. Surefire: 46 tests, 0 failures, 0 errors, 0 skipped. Customers domain (5), CPF/CNPJ (8), Customers PostgreSQL/MockMvc integration (10), persistence context (1), Flyway PostgreSQL (1), JWT decoder (5), role converter (3), audience validator (3), HTTP security (7), and module boundaries (3) all passed. PostgreSQL 19.0 Testcontainers started successfully; Flyway migrations and Spring Boot JAR packaging completed. The alphanumeric CNPJ `00.000.000/E08G-12` was normalized and its database uniqueness verified. This is local automated verification, not a live Keycloak-issued-token-to-customer API round trip. Full ArchUnit dependency-matrix enforcement remains assigned to 5.6. Known non-fatal warnings: Flyway's latest verified PostgreSQL major is 18; Mockito/Byte Buddy dynamically attached an agent. Maven Wrapper 3.10.3 versus ADR 0003's Maven 3.9.x line remains unresolved.
 
 ### 5.2 — Catalog
 
@@ -154,7 +154,7 @@ Canonical details remain in requirements, ADRs and architecture documents linked
 
 | Scenario | Required result | Evidence |
 |---|---|---|
-| Duplicate normalized CPF/CNPJ across active/inactive customers | Database rejects duplicate | PostgreSQL uniqueness test |
+| Duplicate normalized CPF/CNPJ across customer accounts | Database rejects duplicate across all account states | PostgreSQL uniqueness test; current implementation migration pending for expanded lifecycle |
 | Inactive product in new order | Rejected; no side effects | Application/API integration test |
 | Two customers compete for final units | No overselling | Coordinated concurrent PostgreSQL test |
 | Multi-item order has one insufficient item | Entire placement rolls back | Testcontainers rollback test |
@@ -204,16 +204,16 @@ Stage 5.0 design is closed. Stage 5.1 Customers and Stage 5.2 Catalog were expli
 
 ## 9. Stage 5.0 approved decision record
 
-All nine design decisions below were explicitly approved and are binding MVP design rules:
+The nine original Stage 5.0 decisions were approved on 2026-12-16. The identity/customer onboarding and customer-lifecycle portions below were superseded by ADR 0012 on 2026-12-20; the updated wording is the current target:
 
-1. **Identity/customer mapping:** exact issuer + subject key; Identity owns mapping, Customers owns profile; one external identity to one customer; administrator-authenticated and audited initial profile/link provisioning; no public self-registration or automatic matching by CPF/CNPJ/email; unmapped identities fail closed; inactive customers cannot order.
+1. **Identity/customer mapping (updated by ADR 0012 on 2026-12-20):** exact issuer + subject key; Identity owns mapping, Customers owns profile and approval lifecycle; self-service Keycloak identity registration; authenticated EOP profile submission creates customer and mapping in one PostgreSQL transaction; unlinked identities are resumable; no automatic matching by email/username/CPF/CNPJ; only linked ACTIVE customers can use commercial capabilities. The former administrator-provisioned/no-self-registration rule is withdrawn.
 2. **Fulfillment address:** collection requires no address; direct delivery requires a complete address at order placement; immutable snapshot contains CEP, street, number, district, city, UF and country; complement and recipient are optional.
 3. **Inventory adjustment reasons:** OPENING_BALANCE, RECEIPT and FOUND_STOCK positive-only; DAMAGE and LOSS negative-only; COUNT_CORRECTION either sign; record before/delta/after, actor, timestamp and reason.
 4. **Cancellation reasons:** CUSTOMER_REQUEST (owner/operator), DUPLICATE_ORDER (operator), OPERATIONAL_ISSUE (operator), ADMINISTRATIVE_CORRECTION (administrator); customers may use only CUSTOMER_REQUEST; CONFIRMED-only cancellation with atomic release.
 5. **Idempotency v1:** canonical lowercase UUIDs, positive integer quantities, product-ID-sorted lines, duplicate product rejection, fulfillment method and delivery snapshot included, absent/null optional fields equivalent, server-derived prices excluded; SHA-256 over canonical UTF-8; persist version/scope/key/hash/order/original status and response; same request replays, different request returns 409, concurrent duplicates create one order.
 6. **Audit direction:** Audit publishes narrow append-only recording contract; producers depend one-way on that contract and call inside business transaction; Audit has no producer dependencies; no direct audit-table writes; required audit failure rolls back operation.
 7. **Opening stock:** one-time explicit positive OPENING_BALANCE adjustment per product, authorized and audited; subsequent changes use ordinary adjustments.
-8. **Customer lifecycle:** ACTIVE/INACTIVE; inactive cannot order; profile/history retained; CPF/CNPJ unique across both statuses; status changes administrator-only and audited; customer may update permitted own profile data.
+8. **Customer lifecycle (updated by ADR 0012 on 2026-12-20):** PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED; only ACTIVE can use commercial capabilities; normalized CPF/CNPJ is unique across all states; approval/rejection/suspension/reactivation is administrator-only and audited; customer may update permitted own profile data.
 9. **Notifications:** no MVP delivery, provider, broker, outbox, attempt or outcome persistence; Notifications remains extension seam and cannot affect commercial operations.
 
 **Closure boundary:** this records design approval only. It does not claim business code, migrations, API behavior, ArchUnit enforcement, or runtime tests have been implemented. Stage 5.1 implementation started after separate user authorization on 2026-12-16; design closure does not imply implementation completion.
@@ -222,7 +222,7 @@ All nine design decisions below were explicitly approved and are binding MVP des
 
 | Requirement group | Owning module | Primary use-case/API responsibility | Persistence/migration ownership | Required verification |
 |---|---|---|---|---|
-| FR-CUS-01..06 | Customers; Identity for principal mapping | Customer profile create/update/status, eligibility, identity-to-customer resolution | Customers and Identity schemas; forward-only Flyway migrations | CPF/CNPJ normalization/uniqueness across statuses, lifecycle, ownership and provisioning audit tests |
+| FR-CUS-01..13 | Customers; Identity for principal mapping; Keycloak for authentication identity | Self-service identity registration, resumable customer onboarding, profile approval lifecycle, eligibility and identity-to-customer resolution | Customers and Identity schemas; forward-only Flyway migrations; Keycloak realm/registration configuration | OIDC signup/signin, issuer+subject uniqueness, idempotent profile linking, account-state authorization, admin approval/audit tests |
 | FR-CAT-01..05 | Catalog | Product/SKU lifecycle, active eligibility and BRL price query | Catalog schema | SKU uniqueness, active/inactive behavior and price snapshot tests |
 | FR-INV-01..06 | Inventory | Stock balance, opening balance and authorized adjustment | Inventory schema | Invariants, reason/sign applicability, authorization, audit and PostgreSQL concurrency tests |
 | FR-RES-01..03 | Inventory | Reserve, consume and release through published contracts | Inventory schema | All-or-nothing reservation, legal transitions, race and rollback tests |
@@ -259,7 +259,7 @@ This is a responsibility and evidence map, not a claim that the listed endpoints
 
 - **Append-only enforcement:** V2 already rejected row UPDATE and DELETE. New V8 adds a statement-level PostgreSQL trigger rejecting TRUNCATE on `audit.audit_record`; the integration test now attempts UPDATE, DELETE and TRUNCATE.
 - **Audit metadata:** customer provisioning integration evidence now asserts the recorded action, issuer, subject and timestamp are present and correct.
-- **Customer operations:** provisioning/identity linking, own-profile update and lifecycle status change are audited. New failure-injection tests assert that an unavailable Audit insert rolls back customer profile, identity-link and status changes.
+- **Customer operations:** the original implementation audited administrator provisioning/identity linking, own-profile update and lifecycle status change. The replacement target audits authenticated signup submission and administrator approval/rejection/suspension/reactivation. New failure-injection tests assert that an unavailable Audit insert rolls back customer profile, identity-link and status changes.
 - **Catalog operations:** create, commercial update and status change are audited. Existing create rollback coverage is retained; new failure-injection coverage asserts update and status changes roll back when the audit insert fails.
 - **Inventory operations:** opening balance, adjustments, reservation, consumption and release already have audit-failure rollback integration coverage, including restoration of stock and reservation state.
 - **Orders/Processing operations:** order placement, cancellation, processing start and completion already have audit-failure rollback coverage, including coordinated Inventory reservation/release/consumption and fulfillment evidence.
