@@ -54,3 +54,11 @@ Enforce roles and resource ownership server-side. Generate OpenAPI from implemen
 - `POST /api/processing/orders/{orderId}/completion` records actual collection/delivery, conditionally changes `PROCESSING -> COMPLETED`, consumes the full reservation and persists immutable evidence atomically. Optional proof reference is opaque and limited to 512 characters; file upload is excluded.
 - `GET /api/processing/orders/{orderId}/completion` is owner/operations scoped. Customer ownership is verified through the Orders published contract; operators and administrators may read operational evidence. The response exposes fulfillment method, UTC completion time and optional proof reference, but not internal actor issuer/subject values.
 - Both command endpoints derive actor identity from the validated JWT. Invalid state or unavailable reservation returns 409; missing/invisible completion evidence returns 404.
+
+## Customer identity provisioning — target contract (ADR 0012)
+
+The current customer-administration endpoint is a transitional implementation: `POST /api/customers` currently accepts an administrator-supplied `identitySubject`. The approved target removes that field from the Angular request. The backend must own Keycloak identity creation, assignment of `CUSTOMER`, subject capture, and customer/identity persistence.
+
+The target API contract must be finalized before implementation. It must define an administrator-only provisioning command, an idempotency key scoped to the logical provisioning request, a safe result for confirmed completion, and a correlated pending/uncertain outcome when the remote workflow has not completed. Do not claim the new endpoint or response schema exists until implemented and generated OpenAPI is updated.
+
+The final PostgreSQL transaction must persist the customer, external identity mapping and operation state `COMPLETED` atomically. Do not expose Keycloak administrative credentials, tokens or raw internal diagnostics. Preserve RFC 9457 Problem Details and existing authorization/ownership rules. Detailed workflow and failure semantics are in [ADR 0012](adr/0012-customer-identity-provisioning.md).
