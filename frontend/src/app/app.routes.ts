@@ -19,11 +19,14 @@ export const routes: Routes = [
   {
     path: 'perfil',
     canActivate: [roleGuard],
-    loadComponent: placeholder,
+    loadComponent: () =>
+      import('./features/customer/profile/customer-profile-page').then(
+        (module) => module.CustomerProfilePage,
+      ),
     data: {
       roles: ['CUSTOMER'],
       pageTitle: 'Meu perfil',
-      pageDescription: 'Área reservada à consulta e atualização do perfil do cliente.',
+      pageDescription: 'Consulte e atualize os dados cadastrais vinculados à sua conta.',
     },
     title: 'Perfil | Enterprise Order Platform',
   },
