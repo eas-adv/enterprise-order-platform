@@ -34,8 +34,10 @@ Do not rerun the consolidated backend verification without a concrete reason; us
 
 See the architecture and roadmap documents at the repository root for module ownership, persistence, security, and acceptance requirements.
 
-## Customer identity provisioning architecture
+## Customer identity and account onboarding architecture
 
-The approved target design is documented in [ADR 0012 — Customer Identity Provisioning and Reconciliation](../docs/architecture/adr/0012-customer-identity-provisioning.md). The backend will coordinate customer identity creation through the Keycloak Admin REST API using a durable, internally orchestrated Saga. PostgreSQL stores the operation state and remains the commercial customer system of record. The backend assigns the fixed `CUSTOMER` role and persists the customer plus external identity mapping atomically.
+The approved target is documented in [ADR 0012 — Self-Service Identity Registration and Customer Account Approval](../docs/architecture/adr/0012-customer-identity-provisioning.md). Customers create authentication identities through Keycloak's public OIDC registration flow. Keycloak owns credentials, email verification and authentication; the EOP owns commercial customer accounts and approval state.
 
-The design includes idempotency, retry, compensation and bidirectional reconciliation, restricted to customer identity provisioning. Keycloak administrative credentials remain backend-only. Do not use XA/JTA/2PC for the Keycloak REST call, access the Keycloak internal database, enable Direct Access Grants, or introduce a broker/microservice for this workflow. This is an accepted design; implementation and operational configuration remain pending.
+After OIDC authentication, the backend derives the validated issuer+subject principal and creates the customer profile, Identity-owned external-principal mapping and audit fact in one PostgreSQL transaction. New accounts start as PENDING_APPROVAL. Only a linked ACTIVE customer may use commercial capabilities. An unlinked Keycloak identity is a valid resumable onboarding state.
+
+The backend does not create customer identities through Keycloak Admin REST, does not hold Users.manage for this flow, and does not use a Saga, compensation, cleanup or reconciliation scheduler. The exact restricted Keycloak 26.8.3 registration-flow mechanism for assigning only CUSTOMER is an implementation gate. The current manual-subject provisioning API remains transitional until replaced and validated.
