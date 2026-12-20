@@ -99,8 +99,9 @@ describe('CustomerOrdersPage', () => {
     expect(element.textContent).toContain('Produto um');
     expect(element.textContent).toContain('5 unidade(s) disponível(is)');
     expect(element.textContent).toContain('0 unidade(s) disponível(is)');
-    expect(element.querySelector<HTMLButtonElement>('.product-row .small-primary')?.disabled).toBe(false);
-    expect(element.querySelectorAll('.product-row .small-primary')[1].disabled).toBe(true);
+    const addButtons = element.querySelectorAll<HTMLButtonElement>('.product-row .small-primary');
+    expect(addButtons[0]?.disabled).toBe(false);
+    expect(addButtons[1]?.disabled).toBe(true);
   });
 
   it('paginates product selection while retaining the existing cart', async () => {
