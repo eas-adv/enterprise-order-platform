@@ -1,105 +1,129 @@
-# ADR 0012 — Customer Identity Provisioning and Reconciliation
+# ADR 0012 — Self-Service Identity Registration and Customer Account Approval
 
-- **Status:** Accepted — design decision; implementation pending.
+- **Status:** Accepted — target architecture; implementation pending.
 - **Date:** 2026-12-20.
-- **Scope:** Customer identity provisioning only.
-- **Related decisions:** ADR 0007 (OIDC and authorization), ADR 0008 (REST/API contracts), Security Architecture, API Contracts, Persistence and Transactions, Stage 06 frontend plan.
+- **Scope:** Customer identity onboarding, business-account creation, and administrative approval.
+- **Supersedes:** The previous ADR 0012 customer identity provisioning/reconciliation design. That design is withdrawn and is not an implementation target.
+- **Related decisions:** ADR 0007 (OIDC and authorization), ADR 0008 (REST/API contracts), Business Rules, Domain Model, Security Architecture, API Contracts, Persistence and Transactions, Stage 06 frontend plan.
 
 ## Context
 
-The current administrator workflow requires a Keycloak user to be created separately, its subject (`sub`) copied, and that value submitted with the customer profile. The approved target is one Angular workflow in which the EOP backend creates the identity, assigns `CUSTOMER`, obtains the subject, and persists the customer and identity mapping.
+The previous workflow required an administrator to create a Keycloak user separately, copy its `sub`, and submit that subject with a customer profile. That made the backend responsible for remote identity creation and introduced cross-system provisioning, compensation, and reconciliation concerns.
 
-PostgreSQL and Keycloak are independent systems. The EOP accesses Keycloak through its Admin REST API; this HTTP interaction is not an XA resource and cannot join the EOP PostgreSQL transaction. Keycloak's internal use of PostgreSQL does not make its Admin REST API part of the EOP transaction. Direct writes to Keycloak's internal database are prohibited.
+The approved product experience is a public home page with **Create account** and **Sign in** actions. A prospective customer creates their own authentication identity through Keycloak. After authenticating, they complete the EOP commercial profile. The EOP creates a business customer account only after validating the authenticated identity. New accounts require administrator approval before commercial use.
+
+Authentication identity and commercial customer account are distinct entities with independent lifecycles. An identity may legitimately exist in Keycloak without an EOP customer account when registration is interrupted or the user has not completed the commercial profile.
 
 ## Decision
 
-Adopt a **durable, orchestrated Saga**, implemented inside the existing Spring Boot modular monolith, exclusively for customer identity provisioning. PostgreSQL is the durable source of truth for the operation and commercial customer record; Keycloak remains the identity provider.
+Adopt **self-service identity registration with business-account approval**.
 
-The backend owns identity creation, assignment of the fixed `CUSTOMER` role, subject capture, customer persistence, identity linking, recovery and compensation. Angular must not call the Keycloak Admin API or receive administrative credentials.
+- Keycloak owns identity registration, credentials, email verification, authentication, sessions, and OIDC token issuance.
+- EOP owns the commercial customer account, profile, tax identifier, contact/business data, approval lifecycle, and authorization to use commercial capabilities.
+- The backend does not create, update, search, or delete Keycloak users through the Admin REST API as part of customer signup.
+- The backend links an authenticated identity to a customer using only the validated `(iss, sub)` pair.
+- Customer profile creation and identity linking occur in one local PostgreSQL transaction.
+- An account is created in `PENDING_APPROVAL`; only an administrator can approve, reject, suspend, or reactivate it according to the defined lifecycle.
+- An unlinked Keycloak identity is a valid, resumable onboarding state, not an orphan requiring cleanup.
 
-### Provisioning sequence
+## Public application experience
 
-1. Validate administrator authorization, customer profile and idempotency key.
-2. Persist a durable provisioning operation in PostgreSQL; confirm its commit before any Keycloak call.
-3. Create the Keycloak identity with a stable EOP provisioning identifier in custom attributes.
-4. Assign the `CUSTOMER` role.
-5. Persist customer, external identity mapping and `COMPLETED` status in one PostgreSQL transaction.
-6. Return confirmed success only after that transaction commits. Pending or uncertain outcomes must be represented safely and correlated.
+The Angular root route is a public product home page with two actions:
 
-If the initial commit outcome is uncertain, query by idempotency key before any remote side effect. Never assume rollback and create a second operation.
+1. **Create account (signup):** initiate Keycloak's native registration flow through the public OIDC client. The Keycloak realm enforces its configured username/email uniqueness and credential policies. Email verification is required before the identity can proceed to normal authenticated onboarding.
+2. **Sign in:** initiate the normal OIDC Authorization Code Flow with PKCE S256.
 
-### Durable operation record
+The application must not expose a public endpoint that checks whether an email, username, CPF, or CNPJ already exists. Such lookups enable account enumeration. Keycloak enforces authentication-identifier uniqueness during registration and returns safe, non-enumerating feedback. Existing users use Sign in or account recovery.
 
-Use a dedicated table provisionally named `identity_provisioning_operations`. Final schema, constraints, indexes and retention belong to the persistence design.
+After successful registration and required verification, the user completes OIDC authentication and returns to Angular. The same authenticated path is used when an existing user signs in later to resume an unfinished EOP registration.
 
-Conceptual fields: operation UUID, unique idempotency key, correlation ID, Keycloak user ID/subject when known, customer ID when created, status, attempt count, safe error detail/classification, next attempt time, created/updated timestamps. Do not store passwords, tokens, client secrets or unnecessary personal data.
+## Identity registration and role assignment
 
-### State model
+The public Keycloak client remains a public OIDC client using Authorization Code + PKCE S256. Angular never receives Keycloak administrative credentials and never calls the Admin REST API.
 
-- `PROVISIONING`: durable intent exists; remote provisioning may be active, uncertain or awaiting recovery.
-- `IDENTITY_CREATED`: identity is found/created and subject is known; customer/link completion is pending.
-- `COMPLETED`: customer, identity mapping and completed operation state committed atomically in PostgreSQL.
-- `COMPENSATION_PENDING`: a managed Keycloak identity requires compensation.
-- `COMPENSATED`: compensation completed and verified.
-- `MANUAL_REVIEW`: outcome is ambiguous or cannot safely be resolved automatically.
+New self-registered customer identities must receive only the fixed `CUSTOMER` realm role. The realm's global default-role configuration must not grant CUSTOMER to administrative or operational identities. A restricted Keycloak registration-flow extension (for example, a version-compatible FormAction) is the preferred candidate for assigning CUSTOMER to a newly registered user. Its exact implementation, execution ordering, and role-grant behavior must be verified against Keycloak 26.8.3 before implementation. It must not grant any staff role or require the EOP backend to hold `Users.manage`.
 
-There is no durable `CUSTOMER_PERSISTED` intermediate state: customer persistence, identity linking and transition to `COMPLETED` are one local transaction.
+If a safe, narrowly scoped registration-time role assignment cannot be demonstrated, stop and revisit the role-assignment design before implementation. Do not silently replace it with broad realm-management privileges, Direct Access Grants, or a global CUSTOMER default role.
 
-### Keycloak correlation attributes
+The CUSTOMER role is an authentication/authorization claim, not evidence of commercial approval. Backend use cases must additionally verify a linked EOP account with status ACTIVE.
 
-Create identities with technical attributes such as `eopManaged=true`, `eopProvisioningId=<operation-UUID>` and `eopProvisioningState=IN_PROGRESS`. These are correlation/recovery metadata, not customer business data or a second system of record. Verify Keycloak 26.8.3 User Profile configuration and Admin REST behavior before implementation.
+## OIDC callback and account onboarding
 
-### Recovery, retry and compensation
+After OIDC authentication, Angular calls the EOP backend using the access token in the Authorization bearer header. It does not send a trusted `sub` or issuer in the request body.
 
-Prefer forward recovery when a step can safely be retried. Before retrying identity creation after an uncertain response, search Keycloak by `eopProvisioningId`; never blindly create another user. Role assignment and other repeatable steps must be idempotent or preceded by a state check.
+The backend must validate the JWT signature/JWKS, issuer, audience, expiry and applicable claims, then derive `iss` and `sub` from the validated principal.
 
-Automatic deletion or disabling of a remote identity is forbidden unless all conditions are proven: (1) `eopManaged=true`; (2) valid `eopProvisioningId` mapped to an EOP operation; (3) identity created by this EOP workflow; (4) no linked customer; (5) no legitimate operation in progress; (6) configured grace period elapsed (initial proposal: 30 minutes); (7) PostgreSQL query succeeded; and (8) conditions rechecked immediately before the destructive action. If PostgreSQL is unavailable, a query fails, or evidence is ambiguous, do not delete or disable automatically. Keep the operation pending or route it to manual review.
+The onboarding use case follows these rules:
 
-### Bidirectional reconciliation
+1. Resolve the authenticated external principal by exact `(issuer, subject)`.
+2. If it is already linked, return the existing account's safe onboarding state; never create a duplicate account.
+3. If it is not linked, accept the customer profile data and validate type-specific fields, CPF/CNPJ, email/contact rules, and domain uniqueness.
+4. Create the customer profile and external identity mapping in the same PostgreSQL transaction, together with the required audit fact.
+5. Commit with initial status `PENDING_APPROVAL`.
+6. Return the persisted account state only after the local transaction commits.
 
-An internal idempotent process handles both directions:
+The transaction is idempotent under repeated requests and uncertain browser/network outcomes. A unique constraint on `(issuer, subject)` is mandatory. Tax-identifier uniqueness is enforced by the database. A repeated authenticated request resolves the existing link and returns its current status. Do not auto-link an existing customer by email, username, CPF, CNPJ, name, or profile similarity; ambiguous pre-existing records require a separately authorized administrative resolution.
 
-- **PostgreSQL → Keycloak:** inspect incomplete operations, look up identity by provisioning identifier, recover subject, retry safe steps, or route to compensation/manual review.
-- **Keycloak → PostgreSQL:** enumerate only EOP-managed identities using search and pagination, verify the operation and customer mapping, and identify genuine orphans.
+One external identity maps to exactly one EOP customer. The existing domain model permits a customer to have more than one external identity; do not add inverse one-to-one uniqueness unless a separate business decision explicitly changes that rule.
 
-Initial proposal: incremental reconciliation every 10 minutes with an overlap window (initially up to 24 hours), plus a full daily scan. Do not limit the incremental scan to only the immediately preceding 10 minutes. Tune intervals based on volume and operational evidence. Multiple backend instances must prevent concurrent processing of the same operation with a PostgreSQL-backed lock/claim strategy.
+## Resumption and failure behavior
 
-### Security and audit
+- If the user creates a Keycloak identity and closes the browser before completing the EOP profile, the identity remains valid.
+- On a later Sign in, the backend reports that no EOP customer account is linked and Angular resumes profile completion.
+- If PostgreSQL is unavailable, no customer/link is committed; the user retains the Keycloak identity and can retry after service recovery.
+- If the transaction commits but the response is lost, the repeated request finds the existing `(iss, sub)` link and returns the existing account state.
+- If the account is already PENDING_APPROVAL, ACTIVE, REJECTED, or SUSPENDED, the application presents that state and does not create another account.
+- No scheduled cleanup, identity deletion, remote compensation, or bidirectional reconciliation is required for incomplete onboarding identities.
 
-Use a dedicated Keycloak service account with least privilege for user creation, lookup and CUSTOMER role assignment. Credentials and tokens remain backend-only. Never enable Direct Access Grants as a workaround, write directly to Keycloak's internal database, or log passwords, tokens, secrets, CPF/CNPJ or unnecessary personal data. Audit the business provisioning action and security-relevant outcomes. The administrator cannot choose an arbitrary role in the customer form.
+## Customer account lifecycle and administration
 
-## Market patterns and source-based rationale
+Customer account statuses are:
 
-| Pattern/source | Decision | Technical rationale |
-|---|---|---|
-| **Saga Pattern** — [AWS Prescriptive Guidance](https://docs.aws.amazon.com/prescriptive-guidance/latest/modernization-data-persistence/saga-pattern.html); [microservices.io](https://microservices.io/patterns/data/saga.html) | Adopt the core pattern | Independent PostgreSQL and Keycloak effects cannot share one ACID transaction. Local transactions, durable progress, retry and compensation fit this consistency problem. |
-| **Saga Orchestration** — [AWS orchestration](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-orchestration.html) | Adopt | The sequence is short and linear. An internal coordinator makes progress and recovery explicit without an external workflow platform. |
-| **Saga Choreography** — [AWS choreography](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/saga-choreography.html) | Do not adopt | There are no autonomous event participants requiring decentralized event reactions. Broker delivery and event correlation add complexity without proportional benefit. |
-| **Two-Phase Commit / XA** — [PostgreSQL](https://www.postgresql.org/docs/16/two-phase.html), [PREPARE TRANSACTION](https://www.postgresql.org/docs/16/sql-prepare-transaction.html), [Spring JTA](https://docs.spring.io/spring-boot/reference/io/jta.html) | Do not adopt | Keycloak Admin REST is not an XA resource. JTA cannot enlist an ordinary HTTP request; PostgreSQL prepared transactions cannot make the remote effect atomic. |
-| **Transactional Outbox** — [AWS](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html); [microservices.io](https://microservices.io/patterns/data/transactional-outbox.html) | Adopt durable-intent principle only | Persisting intent before the remote call is essential. A generic event outbox, broker, publisher and consumer are unnecessary; Outbox does not make an already committed HTTP side effect atomic with PostgreSQL. |
-| **Idempotency and retry** — Saga/Outbox guidance above | Adopt as cross-cutting requirements | Lost responses and retries can create duplicate identities/customers. Stable idempotency and provisioning identifiers enable lookup-before-retry. |
-| **Reconciliation** — [Keycloak 26.8 Admin REST API](https://www.keycloak.org/docs-api/26.8.0/rest-api/index.html), [Server Administration Guide](https://www.keycloak.org/docs/26.8.0/server_admin/) | Adopt as recovery complement | User search, custom attributes and pagination enable reverse discovery of EOP-managed identities. Reconciliation supplements rather than replaces durable operation records. |
+- `PENDING_APPROVAL`: profile submitted; awaiting administrator review. No commercial operations are permitted.
+- `ACTIVE`: approved and eligible for customer capabilities, subject to normal ownership and business rules.
+- `REJECTED`: administrator declined the application. Commercial operations are denied.
+- `SUSPENDED`: previously approved account is temporarily blocked. Commercial operations are denied.
 
-No Kafka, RabbitMQ, Redis, microservice, external workflow engine, XA/JTA coordinator or generic distributed-transaction platform is introduced. This is a scope decision, not a claim that those technologies are universally unsuitable.
+Allowed administrative transitions are `PENDING_APPROVAL → ACTIVE`, `PENDING_APPROVAL → REJECTED`, `ACTIVE → SUSPENDED`, and `SUSPENDED → ACTIVE`. Rejection is terminal in this MVP; a rejected applicant must be handled through a separately reviewed reapplication policy rather than silently creating a second account. Every decision records the administrator actor, timestamp, outcome, and safe reason/audit details. The Keycloak identity is not deleted or disabled when the EOP account is rejected or suspended.
 
-## Scope boundary
+The existing `/administracao/clientes` route remains ADMINISTRATOR-only, but its purpose changes from identity provisioning to customer-account review and lifecycle management. The target experience requires a paginated customer queue/directory and review details, plus approve, reject, suspend, and reactivate actions. The existing backend does not yet expose all required list/detail/decision contracts; their paths and DTOs must be finalized before implementation.
 
-This decision applies only to customer identity provisioning and its identity mapping. It does not create a generic Saga framework or change transaction design for Catalog, Inventory, Orders, Processing/Fulfillment, Notifications or Audit. Those modules retain their existing local PostgreSQL transaction contracts. Future cross-system requirements must be evaluated separately.
+## Persistence and transaction boundary
 
-## Consequences
+PostgreSQL remains the source of truth for customer business data and approval state. Identity owns the external-principal mapping; Customers owns the commercial customer aggregate and lifecycle.
 
-**Benefits:** one administrator workflow; no manual subject copying; durable progress and recovery; safer uncertain-outcome handling; no new infrastructure platform.
+The customer aggregate and external identity link are committed in one PostgreSQL transaction. The external identity is created earlier by Keycloak and is not part of that transaction. Its independent existence is intentional and does not require a distributed transaction.
 
-**Costs:** additional persistence, orchestration and reconciliation code; Keycloak service-account and user-profile configuration; focused retry, compensation, manual-review and scheduler tests; conservative destructive-compensation rules.
+No Saga, XA/JTA/2PC coordinator, transactional outbox, broker, provisioning-operation table, compensation workflow, or reconciliation scheduler is introduced for this signup path. Existing local transaction and audit rules remain in force.
+
+## Security and privacy
+
+- Require verified email before normal authenticated onboarding, subject to the final Keycloak realm configuration and tests.
+- Enforce Keycloak username/email uniqueness during registration; do not offer existence-probing endpoints or distinguish existing accounts in public responses.
+- Keep CPF/CNPJ and commercial profile data in EOP, not in Keycloak identity attributes unless a separately reviewed requirement justifies it.
+- Never accept issuer/subject as client-controlled ownership data; derive both from the validated token.
+- Never auto-link accounts using email or tax identifier.
+- Do not store passwords, access tokens, ID tokens, refresh tokens, or Keycloak administrative credentials in PostgreSQL or frontend application data.
+- The backend must deny commercial operations unless the identity is linked to an ACTIVE customer, even when the token contains CUSTOMER.
+- Rate-limit and protect public registration/onboarding against automated abuse; do not log credentials, tokens, CPF/CNPJ, or unnecessary personal data.
+- Audit customer-account submission and every administrative approval/rejection/suspension/reactivation.
 
 ## Implementation gates
 
-1. Verify Keycloak 26.8.3 Admin REST endpoints, service-account permissions, role mapping and custom-attribute profile configuration.
-2. Finalize API request/response and idempotency contract.
-3. Finalize schema, uniqueness constraints and operation retention.
-4. Test uncertain HTTP outcomes, process restart, PostgreSQL outage, duplicate requests, role-assignment failure and concurrent reconciliation.
-5. Test both reconciliation directions and prove PostgreSQL unavailability never triggers deletion.
-6. Replace Angular's manual-subject field with the single provisioning workflow.
-7. Preserve existing authorization, external identity mapping, audit and fail-closed ownership invariants.
+1. Verify Keycloak 26.8.3 native registration, email verification, duplicate-identifier behavior, browser redirect/callback, and safe error presentation.
+2. Prove a restricted registration-flow mechanism grants only CUSTOMER to newly self-registered users, without granting global default CUSTOMER or EOP backend `Users.manage`.
+3. Finalize the authenticated onboarding API contract for checking current registration state and submitting the customer profile. Do not invent endpoint paths or DTOs before contract review.
+4. Finalize administrator list/detail, approval/rejection, suspension/reactivation APIs and pagination/filter semantics.
+5. Align the customer status model and persistence constraints with PENDING_APPROVAL, ACTIVE, REJECTED, and SUSPENDED; preserve existing product ACTIVE/INACTIVE semantics.
+6. Test duplicate submissions, lost responses, PostgreSQL outage, existing identity with no customer, existing linked identity, tax-identifier conflicts, unverified email, rejected/suspended account denial, and concurrent signup requests.
+7. Verify audit, authorization, ownership, privacy, rate limiting, and fail-closed behavior.
+8. Replace the current manual-subject administrator UI with public signup/signin, resumable onboarding, and administrator account review.
+9. Update generated OpenAPI and the frontend integration inventory only after the actual API is implemented.
 
-**Implementation status:** this ADR records an accepted design only. Existing API and frontend behavior remain unchanged until separately implemented and validated.
+## Consequences
+
+**Benefits:** no backend Keycloak user-management privilege; no cross-system identity-creation Saga; interrupted onboarding is naturally resumable; PostgreSQL owns account approval; customer identity and business data remain separated; retries are idempotent within the local transaction.
+
+**Costs:** Keycloak registration and role assignment require careful realm/extension configuration; the EOP needs an onboarding-state API and administrator review APIs; customer lifecycle changes require implementation and migration; public signup needs abuse controls and explicit pending/rejected UX.
+
+**Implementation status:** this ADR records an accepted target architecture only. The current backend and Angular administrator-subject provisioning flow remain transitional implementation until replaced and validated. No source code, database migration, live Keycloak realm configuration, or frontend behavior is changed by this decision.
