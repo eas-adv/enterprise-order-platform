@@ -4,22 +4,30 @@
 Provide a reliable digital workflow for customers to browse products, place orders, and track commercial/fulfillment status, while authorized staff manage inventory and complete fulfillment. This is a portfolio MVP, not a claim of production readiness.
 
 ## Actors
-- **Customer:** individual or legal entity managing its own profile and commercial orders.
+- **Prospective Customer:** person or legal representative creating an authentication identity and submitting a commercial account application.
+- **Customer:** individual or legal entity with an approved EOP account, managing its own profile and commercial orders.
 - **Inventory Operator:** authorized staff member viewing stock and recording manual adjustments.
 - **Fulfillment Operator:** authorized staff member advancing eligible orders and recording actual delivery/collection.
-- **Administrator:** privileged operator responsible for controlled administrative functions and access oversight.
+- **Administrator:** privileged operator responsible for controlled administrative functions, customer application review/approval, and access oversight.
 
 ## Capabilities
-1. Maintain individual and legal-entity customer profiles.
-2. Maintain products, unique SKUs, active status, and final commercial prices.
-3. Show stock availability for one logical warehouse.
-4. Place orders with one or more products.
-5. Reserve all requested inventory atomically during placement.
-6. Track order status through confirmation, processing, completion, or eligible cancellation.
-7. Release reservations on eligible cancellation and consume them on actual fulfillment completion.
-8. Record auditable manual inventory adjustments.
-9. Enforce authentication, role permissions, and customer ownership.
-10. Provide audit evidence for material business actions.
+1. Provide a public home page with signup and signin entry points.
+2. Allow prospective customers to create authentication identities through Keycloak and resume EOP onboarding after later signin.
+3. Submit individual and legal-entity customer profiles for administrator approval.
+4. Allow administrators to review, approve, reject, suspend and reactivate customer accounts with audit.
+5. Maintain individual and legal-entity customer profiles.
+6. Maintain products, unique SKUs, active status, and final commercial prices.
+7. Show stock availability for one logical warehouse.
+8. Place orders with one or more products.
+9. Reserve all requested inventory atomically during placement.
+10. Track order status through confirmation, processing, completion, or eligible cancellation.
+11. Release reservations on eligible cancellation and consume them on actual fulfillment completion.
+12. Record auditable manual inventory adjustments.
+13. Enforce authentication, role permissions, customer approval state, and customer ownership.
+14. Provide audit evidence for material business actions.
+
+## Identity and customer-account principles
+Keycloak owns authentication identities and credentials; the EOP owns commercial customer accounts. A customer identity may exist before an EOP account is created. The EOP links the authenticated identity by validated issuer+subject, creates the account as PENDING_APPROVAL, and permits commercial use only after administrator approval. Unlinked identities are resumable; no automatic cleanup is required.
 
 ## Commercial principles
 Prices are final commercial prices with applicable taxes included. Initial currency is BRL. Freight and discounts are excluded. No tax engine, fiscal-document issuance, payment integration, or manual payment registration. Order confirmation is not proof of payment.
