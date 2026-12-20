@@ -230,6 +230,9 @@ export class CustomerAdministrationPage {
 
   provision(): void {
     if (this.state !== 'ready') return;
+
+    // Normalize surrounding whitespace before Angular's email validator runs.
+    this.form.controls.email.setValue(this.form.controls.email.value.trim());
     this.form.markAllAsTouched();
     if (this.form.invalid) return;
 
