@@ -25,6 +25,8 @@ export class ProcessingApiClient {
   }
 
   getCompletion(orderId: string): Observable<FulfillmentCompletionResponse> {
-    return this.api.get(`/api/processing/orders/${encodeURIComponent(orderId)}/completion`);
+    return this.api.get<FulfillmentCompletionResponse>(
+      `/api/processing/orders/${encodeURIComponent(orderId)}/completion`,
+    );
   }
 }
