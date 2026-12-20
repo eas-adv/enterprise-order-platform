@@ -172,6 +172,18 @@ describe('CustomerOrdersPage', () => {
     component.form.controls.fulfillmentMethod.setValue('DIRECT_DELIVERY');
 
     expect(component.form.controls.deliveryAddress.invalid).toBe(true);
+    component.form.controls.deliveryAddress.setValue({
+      postalCode: '   ',
+      street: '   ',
+      number: '   ',
+      district: '   ',
+      city: '   ',
+      state: 'SP',
+      country: 'BR',
+      complement: '',
+      recipient: '',
+    });
+    expect(component.form.controls.deliveryAddress.invalid).toBe(true);
     component.submitOrder();
     expect(ordersApi.place).not.toHaveBeenCalled();
 
