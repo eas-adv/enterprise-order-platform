@@ -40,6 +40,9 @@
              roles.includes('ADMINISTRATOR')) {
           <a routerLink="/pedidos" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▧</span><span>Pedidos</span></a>
         }
+        @if (roles.includes('CUSTOMER')) {
+          <a routerLink="/meus-pedidos" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▤</span><span>Meus pedidos</span></a>
+        }
 
         @if (roles.includes('FULFILLMENT_OPERATOR') ||
              roles.includes('ADMINISTRATOR')) {
