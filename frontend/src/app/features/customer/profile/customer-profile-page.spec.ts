@@ -141,7 +141,7 @@ describe('CustomerProfilePage', () => {
     expect(fixture.nativeElement.textContent).toContain('Não foi possível carregar seu perfil');
     expect(fixture.nativeElement.textContent).toContain('The server could not complete the request.');
 
-    fixture.nativeElement.querySelector<HTMLButtonElement>('button')?.click();
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button')?.click();
     await fixture.whenStable();
     fixture.detectChanges();
 
