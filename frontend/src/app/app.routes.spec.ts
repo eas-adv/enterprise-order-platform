@@ -22,11 +22,11 @@ describe('Application routes', () => {
 
   it('should define role requirements for protected application routes', () => {
     const protectedRoutes = routes.filter((route) =>
-      ['perfil', 'catalogo', 'estoque', 'pedidos', 'meus-pedidos', 'processamento',
+      ['cadastro', 'perfil', 'catalogo', 'estoque', 'pedidos', 'meus-pedidos', 'processamento',
        'administracao/clientes'].includes(route.path ?? ''),
     );
 
-    expect(protectedRoutes).toHaveLength(7);
+    expect(protectedRoutes).toHaveLength(8);
 
     for (const route of protectedRoutes) {
       expect(route.canActivate).toContain(roleGuard);
@@ -36,6 +36,7 @@ describe('Application routes', () => {
 
   it('should enforce the expected role matrix for each protected route', () => {
     const expectedRoles: Record<string, string[]> = {
+      cadastro: ['CUSTOMER'],
       perfil: ['CUSTOMER'],
       catalogo: [
         'CUSTOMER',
