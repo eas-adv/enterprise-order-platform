@@ -35,14 +35,26 @@ public class AdminCustomerController {
             @Parameter(description = "PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED, or ALL.",
                     schema = @Schema(allowableValues = {"PENDING_APPROVAL", "ACTIVE", "REJECTED", "SUSPENDED", "ALL"}))
             @RequestParam(defaultValue = "PENDING_APPROVAL") String status,
+            @Parameter(schema = @Schema(minimum = "0"))
             @RequestParam(defaultValue = "0") int page,
+            @Parameter(schema = @Schema(minimum = "1", maximum = "100"))
             @RequestParam(defaultValue = "20") int size,
+            @Parameter(schema = @Schema(allowableValues = {"createdAt", "commercialName", "status"}))
             @RequestParam(defaultValue = "createdAt") String sortBy,
+            @Parameter(schema = @Schema(allowableValues = {"ASC", "DESC"}))
             @RequestParam(defaultValue = "ASC") String direction
     ) {
-        CustomerStatus filter = "ALL".equalsIgnoreCase(status)
-                ? null
-                : CustomerStatus.valueOf(status.toUpperCase(Locale.ROOT));
+        CustomerStatus filter;
+        if ("ALL".equalsIgnoreCase(status)) {
+            filter = null;
+        } else {
+            try {
+                filter = CustomerStatus.valueOf(status.toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException exception) {
+                throw new IllegalArgumentException(
+                        "Customer status filter must be PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED or ALL");
+            }
+        }
         CustomerPageRequest request = new CustomerPageRequest(page, size, sortBy, direction);
         return CustomerQueuePageResponse.from(customers.listForAdministration(filter, request));
     }
