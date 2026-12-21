@@ -59,3 +59,12 @@ After the user authenticates, the backend derives the exact (issuer, subject) pr
 The onboarding command must be idempotent. A repeated request for an already linked principal returns the existing account state. If the transaction did not commit, a retry may create the account; if it committed but the response was lost, the unique mapping resolves the existing account. No transaction spans PostgreSQL and Keycloak.
 
 Customer account status is PENDING_APPROVAL, ACTIVE, REJECTED or SUSPENDED. Status transitions and audit requirements are defined in [ADR 0012](adr/0012-customer-identity-provisioning.md) and Business Rules. Existing order/inventory local transaction guarantees remain unchanged.
+
+
+## Approved customer identity registration transaction boundary — ADR 0012
+
+Keycloak native Signup creates the authentication identity first. After OIDC authentication, Angular collects the complementary commercial profile and the backend derives `(issuer, subject)` from the validated token. The backend creates the Customers aggregate, Identity-owned external-principal link and required Audit fact in one PostgreSQL transaction, initially `PENDING_APPROVAL`. The transaction must be idempotent and protected by the unique external-principal constraint.
+
+A Keycloak identity without a PostgreSQL customer is a valid `NOT_STARTED` onboarding state. A later Signin resumes commercial-profile completion. Keycloak identity creation is not part of the PostgreSQL transaction: there is no distributed ACID transaction, Saga, compensation, automatic deletion, cleanup scheduler or reconciliation job. If PostgreSQL is unavailable or the user abandons the form, the Keycloak identity remains and the user can retry. If the PostgreSQL commit succeeds but the response is lost, retry resolves the existing `(issuer, subject)` link.
+
+This is a deliberate boundary, not an incomplete distributed workflow. The unresolved CUSTOMER-only registration-role mechanism is a security implementation gate; it does not alter the approved Signup journey. See [ADR 0012](adr/0012-customer-identity-provisioning.md) and the [Customer Onboarding and Approval API Contract](../api/customer-onboarding-and-approval-contract.md).
