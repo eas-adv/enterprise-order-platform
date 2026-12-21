@@ -59,6 +59,77 @@ public class CustomerApplicationService implements CustomerDirectory {
         return saved;
     }
 
+    @Transactional(readOnly = true)
+    public CustomerOnboardingState getOnboardingState(String issuer, String subject) {
+        validateCustomerIdentity(issuer, subject);
+        UUID customerId = identities.findCustomerId(issuer, subject).orElse(null);
+        if (customerId == null) {
+            return new CustomerOnboardingState("NOT_STARTED", null);
+        }
+        Customer customer = customers.findById(customerId).orElseThrow(CustomerNotFoundException::new);
+        return new CustomerOnboardingState(customer.status().name(), customer);
+    }
+
+    public CustomerOnboardingSubmission submitOnboarding(
+            String issuer, String subject, CustomerProfileCommand command) {
+        validateCustomerIdentity(issuer, subject);
+        identityLinker.lockForOnboarding(issuer, subject);
+
+        UUID existingId = identities.findCustomerId(issuer, subject).orElse(null);
+        if (existingId != null) {
+            Customer existing = customers.findById(existingId).orElseThrow(CustomerNotFoundException::new);
+            Customer candidate = pendingCustomer(command);
+            if (!sameProfile(existing, candidate)) {
+                throw new CustomerOnboardingAlreadyCompletedException();
+            }
+            return new CustomerOnboardingSubmission(existing, false);
+        }
+
+        Customer pending = pendingCustomer(command);
+        Customer saved = customers.save(pending);
+        identityLinker.link(issuer, subject, saved.id());
+        audit.record(new AuditEvent(
+                issuer,
+                subject,
+                "CUSTOMER_ONBOARDING_SUBMITTED",
+                "CUSTOMER",
+                saved.id(),
+                pending.createdAt(),
+                "",
+                Map.of("type", saved.type().name(), "status", saved.status().name())));
+        return new CustomerOnboardingSubmission(saved, true);
+    }
+
+    private Customer pendingCustomer(CustomerProfileCommand command) {
+        Instant now = Instant.now();
+        return Customer.createPending(
+                UUID.randomUUID(),
+                command.type(),
+                command.fullName(),
+                command.legalName(),
+                command.tradeName(),
+                command.taxIdentifier(),
+                command.email(),
+                command.phone(),
+                now);
+    }
+
+    private boolean sameProfile(Customer left, Customer right) {
+        return left.type() == right.type()
+                && java.util.Objects.equals(left.fullName(), right.fullName())
+                && java.util.Objects.equals(left.legalName(), right.legalName())
+                && java.util.Objects.equals(left.tradeName(), right.tradeName())
+                && left.taxIdentifier().equals(right.taxIdentifier())
+                && left.email().equals(right.email())
+                && left.phone().equals(right.phone());
+    }
+
+    private void validateCustomerIdentity(String issuer, String subject) {
+        if (issuer == null || subject == null || subject.isBlank() || !configuredIssuer.equals(issuer)) {
+            throw new UnmappedCustomerIdentityException();
+        }
+    }
+
     @Override
     @Transactional(readOnly = true)
     public CustomerSnapshot getOrderEligibleCustomer(UUID customerId) {
