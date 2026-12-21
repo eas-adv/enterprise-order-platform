@@ -252,8 +252,6 @@ class CustomerApplicationIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.commercialName").value("API Customer"));
     }
-}
-
 
     @Test
     void repeatedLifecycleDecisionReturnsConflictProblemDetail() throws Exception {
