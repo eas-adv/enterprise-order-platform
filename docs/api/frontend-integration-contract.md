@@ -3,7 +3,7 @@
 - **Review date:** 2026-12-21.
 - **Source revision:** GitHub `main` customer-administration backend validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`.
 - **Purpose:** source-backed inventory of implemented endpoints plus approved target contracts for the Stage 06 Angular client. This document is not a substitute for generated OpenAPI.
-- **Status:** existing Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from source. The ADR 0012 administrator queue/detail/decision/history endpoints are implemented and backend-validated; authenticated customer onboarding endpoints remain specified but pending implementation. Reconcile generated OpenAPI for onboarding after those endpoints are added. The target administrator Angular UI is still pending.
+- **Status:** existing Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from source. The ADR 0012 administrator queue/detail/decision/history endpoints are implemented and backend-validated. Authenticated customer onboarding endpoints are published in source and await the documented local backend validation evidence. Reconcile generated OpenAPI against the implemented onboarding endpoints after validation. The target administrator Angular UI is still pending.
 
 ## 1. Global transport and security contract
 
@@ -32,8 +32,8 @@ The configured Angular origin must match the browser origin exactly. Do not use 
 |---|---|---|---|
 | `GET /api/customers/me` | None | `CustomerResponse` | CUSTOMER only; issuer+subject resolves the caller's own profile. |
 | `PUT /api/customers/me` | `CustomerProfileRequest` | `CustomerResponse` | CUSTOMER only; updates own profile. |
-| `POST /api/customers` | `ProvisionCustomerRequest` | 201, `CustomerResponse` | **Transitional implementation only:** ADMINISTRATOR supplies `identitySubject`; not part of the approved target. |
-| `PATCH /api/customers/{customerId}/status` | `{ "status": "ACTIVE" | "INACTIVE" }` | `CustomerResponse` | **Transitional implementation only:** current lifecycle contract; target lifecycle is defined by ADR 0012. |
+| `POST /api/customers` | — | — | Removed transitional manual-subject provisioning route; not part of the approved target. |
+| `PATCH /api/customers/{customerId}/status` | — | — | Removed transitional ACTIVE/INACTIVE lifecycle route; use the explicit administrator lifecycle commands below. |
 
 ### 2.1.1 Administrator customer review and lifecycle
 
@@ -57,7 +57,7 @@ All endpoints below are restricted at controller level to `ROLE_ADMINISTRATOR`. 
 
 The backend records decision metadata in the append-only Audit module in the same transaction as the customer transition. The UI must display only the returned decision events and must not create or edit audit records.
 
-The previous `POST /api/customers` manual-subject provisioning and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE endpoints remain transitional. Do not use them for the approved administrator lifecycle.
+The previous `POST /api/customers` manual-subject provisioning and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE endpoints have been removed. Do not reintroduce them for the approved administrator lifecycle.
 
 **CustomerProfileRequest**
 - `type`: required enum `INDIVIDUAL` or `LEGAL_ENTITY` (the backend enum is `CustomerType`).
@@ -69,7 +69,7 @@ The previous `POST /api/customers` manual-subject provisioning and `PATCH /api/c
 
 **CustomerResponse** contains `id`, `type`, `commercialName`, `fullName`, `legalName`, `tradeName`, `taxIdentifier`, `email`, `phone`, `status`, `createdAt`, and `updatedAt`. The tax identifier is returned by this API; do not place it in logs, telemetry, browser persistence, or error diagnostics.
 
-Customer self-service onboarding endpoints are still pending. The administrator queue/detail endpoints are now implemented under `/api/admin/customers`; see section 2.1.1. The legacy `POST /api/customers` and `PATCH /api/customers/{customerId}/status` remain transitional source APIs and must not be used by the target administrator UI.
+Customer self-service onboarding endpoints are published in source and await local backend validation; the administrator queue/detail endpoints are implemented under `/api/admin/customers`; see section 2.1.1. The legacy `POST /api/customers` and `PATCH /api/customers/{customerId}/status` remain transitional source APIs and must not be used by the target administrator UI.
 
 ### 2.2 Catalog
 
