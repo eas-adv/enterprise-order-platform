@@ -3,7 +3,11 @@ package com.easadv.enterpriseorderplatform.audit.infrastructure;
 import com.easadv.enterpriseorderplatform.audit.application.AuditEvent;
 import com.easadv.enterpriseorderplatform.audit.application.AuditHistoryEntry;
 import jakarta.persistence.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -33,6 +37,10 @@ public class AuditRecordJpaEntity {
     @Column(nullable = false, length = 1000)
     private String details;
 
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(name = "metadata", nullable = false, columnDefinition = "jsonb")
+    private Map<String, String> metadata;
+
     protected AuditRecordJpaEntity() {
     }
 
@@ -46,11 +54,12 @@ public class AuditRecordJpaEntity {
         entity.aggregateId = event.aggregateId();
         entity.occurredAt = event.occurredAt();
         entity.details = event.details();
+        entity.metadata = event.metadata();
         return entity;
     }
 
     AuditHistoryEntry toHistoryEntry() {
         return new AuditHistoryEntry(
-                id, action, actorIssuer, actorSubject, occurredAt, details);
+                id, action, actorIssuer, actorSubject, occurredAt, details, metadata);
     }
 }
