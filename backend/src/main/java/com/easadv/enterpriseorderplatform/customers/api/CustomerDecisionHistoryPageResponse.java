@@ -4,7 +4,6 @@ import com.easadv.enterpriseorderplatform.customers.application.CustomerDecision
 
 import java.time.Instant;
 import java.util.List;
-import java.util.UUID;
 
 /**
  * Public, privacy-minimized representation of customer lifecycle decision history.
@@ -24,7 +23,6 @@ public record CustomerDecisionHistoryPageResponse(
         return new CustomerDecisionHistoryPageResponse(
                 page.entries().stream()
                         .map(entry -> new DecisionItem(
-                                entry.id(),
                                 entry.action(),
                                 entry.actorSubject(),
                                 entry.occurredAt(),
@@ -37,7 +35,6 @@ public record CustomerDecisionHistoryPageResponse(
     }
 
     public record DecisionItem(
-            UUID id,
             String action,
             String actorSubject,
             Instant occurredAt,
