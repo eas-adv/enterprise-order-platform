@@ -351,8 +351,8 @@ class CustomerApplicationIntegrationTest {
             assertThrows(RuntimeException.class,
                     () -> service.provision(profile("96385274128"), "customer-audit-failure", admin()));
             assertEquals(0, jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='96385274128'",
-                    Integer.class));
+                    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier=?",
+                    Integer.class, validCpf("975318642")));
             assertEquals(0, jdbc.queryForObject(
                     "SELECT COUNT(*) FROM identity.customer_identity_link WHERE subject='customer-audit-failure'",
                     Integer.class));
@@ -481,10 +481,11 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void customerCanSubmitOnboardingAndCreatesPendingCustomerIdentityAndAuditAtomically() throws Exception {
+        String taxIdentifier = validCpf("846201357");
         String body = """
-                {"type":"INDIVIDUAL","fullName":" Ana Silva ","taxIdentifier":"529.982.247-25",
+                {"type":"INDIVIDUAL","fullName":" Ana Silva ","taxIdentifier":"%s",
                  "email":"ANA@example.com","phone":" +5511999999999 "}
-                """;
+                """.formatted(taxIdentifier);
         mockMvc.perform(post("/api/customers/me/onboarding")
                         .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("onboarding-new-customer"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
@@ -493,7 +494,7 @@ class CustomerApplicationIntegrationTest {
                 .andExpect(header().string("Location", "/api/customers/me/onboarding"))
                 .andExpect(jsonPath("$.state").value("PENDING_APPROVAL"))
                 .andExpect(jsonPath("$.customer.commercialName").value("Ana Silva"))
-                .andExpect(jsonPath("$.customer.taxIdentifier").value("52998224725"));
+                .andExpect(jsonPath("$.customer.taxIdentifier").value(taxIdentifier));
 
         UUID customerId = jdbc.queryForObject(
                 "SELECT customer_id FROM identity.customer_identity_link WHERE issuer=? AND subject=?",
@@ -511,10 +512,11 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void identicalOnboardingRetryReturnsExistingCustomerWithoutDuplicateRecords() throws Exception {
+        String taxIdentifier = validCpf("735194826");
         String body = """
-                {"type":"INDIVIDUAL","fullName":"Retry Customer","taxIdentifier":"111.444.777-35",
+                {"type":"INDIVIDUAL","fullName":"Retry Customer","taxIdentifier":"%s",
                  "email":"retry@example.com","phone":"+5511999999999"}
-                """;
+                """.formatted(taxIdentifier);
         var request = post("/api/customers/me/onboarding")
                 .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("onboarding-retry"))
                         .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
@@ -544,17 +546,18 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void changedOnboardingPayloadConflictsWithoutOverwritingExistingApplication() {
-        service.submitOnboarding(ISSUER, "onboarding-changed", profile("22233344405"));
+        String taxIdentifier = validCpf("624813579");
+        service.submitOnboarding(ISSUER, "onboarding-changed", profile(taxIdentifier));
         var changed = new CustomerProfileCommand(CustomerType.INDIVIDUAL,
-                "Different Name", null, null, "22233344405",
+                "Different Name", null, null, taxIdentifier,
                 "different@example.com", "+5511999999999");
 
         assertThrows(CustomerOnboardingAlreadyCompletedException.class,
                 () -> service.submitOnboarding(ISSUER, "onboarding-changed", changed));
         assertEquals("Ana Silva", service.getOwnProfile(ISSUER, "onboarding-changed").commercialName());
         assertEquals(1, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='22233344405'",
-                Integer.class));
+                "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier=?",
+                Integer.class, taxIdentifier));
     }
 
     @Test
@@ -581,7 +584,7 @@ class CustomerApplicationIntegrationTest {
         try {
             assertThrows(RuntimeException.class,
                     () -> service.submitOnboarding(ISSUER, "onboarding-audit-failure",
-                            profile("96385274128")));
+                            profile(validCpf("975318642"))));
             assertEquals(0, jdbc.queryForObject(
                     "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='96385274128'",
                     Integer.class));
@@ -601,7 +604,7 @@ class CustomerApplicationIntegrationTest {
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
         try {
-            var command = profile("74185296355");
+            var command = profile(validCpf("864209753"));
             java.util.concurrent.Callable<CustomerOnboardingSubmission> submit = () -> {
                 ready.countDown();
                 if (!start.await(10, TimeUnit.SECONDS)) {
@@ -620,8 +623,8 @@ class CustomerApplicationIntegrationTest {
             assertEquals(firstResult.customer().id(), secondResult.customer().id());
             assertEquals(1, (firstResult.created() ? 1 : 0) + (secondResult.created() ? 1 : 0));
             assertEquals(1, jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='74185296355'",
-                    Integer.class));
+                    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier=?",
+                    Integer.class, validCpf("864209753")));
             assertEquals(1, jdbc.queryForObject(
                     "SELECT COUNT(*) FROM identity.customer_identity_link WHERE issuer=? AND subject=?",
                     Integer.class, ISSUER, "onboarding-concurrent"));
@@ -635,12 +638,13 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void differentPrincipalsCannotRegisterTheSameTaxIdentifier() {
-        service.submitOnboarding(ISSUER, "onboarding-tax-owner", profile("12345678909"));
+        String taxIdentifier = validCpf("951753852");
+        service.submitOnboarding(ISSUER, "onboarding-tax-owner", profile(taxIdentifier));
         assertThrows(DataIntegrityViolationException.class,
-                () -> service.submitOnboarding(ISSUER, "onboarding-tax-duplicate", profile("12345678909")));
+                () -> service.submitOnboarding(ISSUER, "onboarding-tax-duplicate", profile(taxIdentifier)));
         assertEquals(1, jdbc.queryForObject(
-                "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='12345678909'",
-                Integer.class));
+                "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier=?",
+                Integer.class, taxIdentifier));
     }
 
 }
