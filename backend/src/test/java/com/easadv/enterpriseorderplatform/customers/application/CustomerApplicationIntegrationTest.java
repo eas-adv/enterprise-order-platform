@@ -586,8 +586,8 @@ class CustomerApplicationIntegrationTest {
                     () -> service.submitOnboarding(ISSUER, "onboarding-audit-failure",
                             profile(validCpf("975318642"))));
             assertEquals(0, jdbc.queryForObject(
-                    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='96385274128'",
-                    Integer.class));
+                    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier=?",
+                    Integer.class, validCpf("975318642")));
             assertEquals(0, jdbc.queryForObject(
                     "SELECT COUNT(*) FROM identity.customer_identity_link WHERE issuer=? AND subject=?",
                     Integer.class, ISSUER, "onboarding-audit-failure"));
