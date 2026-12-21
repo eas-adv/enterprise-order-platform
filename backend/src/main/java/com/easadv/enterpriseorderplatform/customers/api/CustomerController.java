@@ -1,14 +1,12 @@
 package com.easadv.enterpriseorderplatform.customers.api;
 
 import com.easadv.enterpriseorderplatform.customers.application.CustomerApplicationService;
-import com.easadv.enterpriseorderplatform.customers.application.CustomerActor;
 import com.easadv.enterpriseorderplatform.customers.application.CustomerOnboardingSubmission;
 import com.easadv.enterpriseorderplatform.customers.domain.Customer;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,7 +14,6 @@ import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
-import java.util.UUID;
 
 @Tag(name = "Customers", description = "Customer self-service onboarding and profile operations.")
 @SecurityRequirement(name = "bearerAuth")
@@ -76,7 +73,4 @@ public class CustomerController {
                 jwt.getIssuer().toString(), jwt.getSubject(), request.toCommand()));
     }
 
-    private CustomerActor actor(Jwt jwt) {
-        return new CustomerActor(jwt.getIssuer().toString(), jwt.getSubject());
-    }
 }
