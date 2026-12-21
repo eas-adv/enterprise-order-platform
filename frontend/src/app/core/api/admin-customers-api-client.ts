@@ -1,3 +1,4 @@
+import { HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import {
@@ -7,7 +8,7 @@ import {
   CustomerResponse,
 } from './api-contracts';
 import { ApiHttpClient } from '../http/api-http-client';
-import { customerQueuePageParams, CustomerQueuePageQuery, PageResponse } from '../http/page-query';
+import { customerQueuePageParams, CustomerQueuePageQuery } from '../http/page-query';
 
 @Injectable({ providedIn: 'root' })
 export class AdminCustomersApiClient {
@@ -51,7 +52,7 @@ export class AdminCustomersApiClient {
     }
     return this.api.get<CustomerDecisionHistoryPageResponse>(
       `/api/admin/customers/${encodeURIComponent(customerId)}/decisions`,
-      { page, size },
+      new HttpParams().set('page', page).set('size', size),
     );
   }
 }
