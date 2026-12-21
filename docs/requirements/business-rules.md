@@ -131,3 +131,11 @@ No notification delivery is part of the MVP. No email/SMS provider, broker, outb
 10. Concurrency uses safe insert-if-absent where needed, SELECT FOR UPDATE, ascending product UUID lock order, conditional transitions and database CHECK constraints.
 
 The reservation persistence model uses one unique reservation header per order plus product-specific lines. This enforces the one-batch-per-order rule across all terminal states. A missing balance row is treated as zero; the opening operation materializes it.
+
+## Official customer signup and commercial-account journey — ADR 0012
+
+The customer journey is public self-service and is mandatory: the Angular Home presents Signup and Signin; Signup invokes Keycloak native registration; Signin uses OIDC Authorization Code + PKCE. Keycloak enforces configured username/email uniqueness and credential/email-verification policy. When an identity already exists, Keycloak provides safe feedback and directs the person to Signin/account recovery. EOP must not expose a public account-existence lookup.
+
+After successful registration and authentication, the customer completes the complementary EOP commercial profile in Angular. The backend derives issuer and subject from the validated access token and atomically creates the commercial customer, Identity-owned principal link and audit fact in PostgreSQL, initially PENDING_APPROVAL. An authenticated identity with no EOP customer is a valid NOT_STARTED state; later Signin resumes profile completion. Administrators review the commercial account, not the Keycloak identity.
+
+Public self-registration may receive only CUSTOMER; users cannot choose roles and must never receive staff roles. A technical Keycloak provider/runtime compatibility issue is an implementation gate, not a product decision to omit Signup. No global CUSTOMER default or broad backend Users.manage privilege is permitted. Keycloak identity creation and PostgreSQL account creation are separate steps: no distributed ACID transaction, Saga, compensation, automatic identity deletion or cleanup job. Only the PostgreSQL customer + identity link + audit write is atomic.
