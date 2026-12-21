@@ -381,3 +381,48 @@ ADR 0012 has been replaced. The previous administrator-driven Keycloak identity 
 The existing manual-subject page/API and their historical test evidence describe the current transitional implementation only. They do not validate the approved target. ST-06-05 signup, ST-06-08 onboarding and ST-06-10 administration approval remain pending until implemented and verified.
 
 See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md) and the [frontend API inventory](../api/frontend-integration-contract.md).
+
+
+## 2026-12-21 — Customer onboarding and approval contract consolidation
+
+- **Status:** target API contract approved; backend implementation not started. Angular must not implement the new onboarding or administrator review clients until the backend API is published and validated.
+- **Source revision:** GitHub `main` after the customer onboarding contract documentation package.
+- **Canonical contract:** [Customer Onboarding and Approval API Contract](../api/customer-onboarding-and-approval-contract.md), aligned with ADR 0012.
+
+### Source audit findings
+
+The current backend still implements the transitional administrator-driven model:
+- `POST /api/customers` accepts `ProvisionCustomerRequest.identitySubject` from an ADMINISTRATOR.
+- `PATCH /api/customers/{customerId}/status` supports only ACTIVE/INACTIVE.
+- `CustomerStatus` contains only ACTIVE and INACTIVE; the current database status column is VARCHAR(10) with a matching two-state check constraint.
+- The existing Identity mapping already has a unique `(issuer, subject)` key and can be reused; the customer aggregate, identity link and Audit recording contract already participate in local PostgreSQL transactions.
+- Audit is append-only and records actor issuer/subject and event time, but it has no published query contract for customer decision history.
+- There is no customer queue/detail API, no onboarding-state API, and no lifecycle-decision API.
+
+### Approved target API and persistence changes
+
+The new contract defines:
+- `GET /api/customers/me/onboarding` for the authenticated CUSTOMER's own state, including `NOT_STARTED` when no identity mapping exists.
+- `POST /api/customers/me/onboarding` for a profile-only submission; the backend derives issuer/subject from JWT, creates PENDING_APPROVAL customer + Identity link + audit in one transaction, and resolves identical retries without duplicates.
+- `GET /api/admin/customers` for the paginated review queue, defaulting to PENDING_APPROVAL; `GET /api/admin/customers/{customerId}` for review details.
+- Explicit approval, rejection, suspension and reactivation commands with mandatory reason, plus a customer decision-history query backed by an Audit application contract.
+- The four persisted statuses PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED; REJECTED is terminal in the MVP and only ACTIVE permits commercial operations.
+- A forward-only migration that widens the status column, maps existing INACTIVE accounts to SUSPENDED, preserves ACTIVE accounts and adds the four-state constraint and review-queue index.
+- Structured decision reason in append-only Audit data; no direct Customers-to-Audit repository access.
+
+### Keycloak runtime compatibility gate
+
+The user selected Option A: preserve the official Keycloak 26.8.3 image. Keycloak's official [Supported Configurations](https://www.keycloak.org/server/supported-configurations) states that the official container uses OpenJDK 21. The project requires Java 25 for new Java components, so a Java 25 FormAction provider cannot be loaded by the unchanged Java 21 container runtime. Realm-wide default CUSTOMER roles would violate the requirement that non-self-registration users must not receive CUSTOMER. Do not create a custom image, compile a provider for Java 21, assign CUSTOMER globally, or grant backend Users.manage without a separately approved decision. Public signup role assignment remains blocked; the PostgreSQL onboarding and administrator API work can proceed independently.
+
+### Implementation order
+
+1. Implement and validate the backend customer lifecycle and forward-only migration.
+2. Implement authenticated onboarding state/submission and transaction/idempotency tests.
+3. Implement administrator queue/detail/decision/history endpoints and audit query contract.
+4. Regenerate and reconcile OpenAPI; update the source-backed frontend integration inventory.
+5. Remove the transitional manual-subject Angular page/client and replace it with the target review queue.
+6. Implement the Angular onboarding states and form against the validated endpoints.
+7. Resume public signup only after the Keycloak role-isolation compatibility gate is resolved.
+8. Continue Steps 09 and 11 as independent staff-workflow vertical slices, then complete Step 12 browser/quality acceptance.
+
+No implementation status is changed by this contract publication. ST-06-05 signup, ST-06-08 onboarding and ST-06-10 target administration remain unverified until source, tests and live browser/API evidence exist.
