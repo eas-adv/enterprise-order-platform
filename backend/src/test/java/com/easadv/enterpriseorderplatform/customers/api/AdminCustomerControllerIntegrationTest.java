@@ -190,6 +190,17 @@ class AdminCustomerControllerIntegrationTest {
                 .andExpect(jsonPath("$.content[1].action").value("CUSTOMER_SUSPENDED"))
                 .andExpect(jsonPath("$.content[2].action").value("CUSTOMER_REACTIVATED"));
 
+        mockMvc.perform(get("/api/admin/customers/{customerId}/decisions", pending.id())
+                        .param("page", "1")
+                        .param("size", "1")
+                        .with(administrator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(1))
+                .andExpect(jsonPath("$.size").value(1))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.totalPages").value(3))
+                .andExpect(jsonPath("$.content[0].action").value("CUSTOMER_SUSPENDED"));
+
         mockMvc.perform(get("/api/admin/customers/{customerId}/decisions", rejected.id())
                         .with(administrator))
                 .andExpect(status().isOk())
