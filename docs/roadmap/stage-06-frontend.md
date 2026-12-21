@@ -378,7 +378,7 @@ ADR 0012 has been replaced. The previous administrator-driven Keycloak identity 
 - Do not auto-link by email, username, CPF, CNPJ or profile similarity. Do not create public account-existence endpoints.
 - An unlinked Keycloak identity is a valid resumable state. No Saga, compensation, cleanup job, provisioning operation table or reconciliation scheduler is required.
 
-The existing manual-subject page/API and their historical test evidence describe the current transitional implementation only. They do not validate the approved target. ST-06-05 signup, ST-06-08 onboarding and ST-06-10 administration approval remain pending until implemented and verified.
+Historical note for the state recorded on 2026-12-20: the manual-subject page/API then in use and their test evidence did not validate the approved target. Those HTTP routes have since been removed and the manual-subject Angular page has been replaced by the administrator review UI. The complete approved Signup/onboarding/admin browser journey remains In Progress until implementation and end-to-end evidence are complete.
 
 See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md) and the [frontend API inventory](../api/frontend-integration-contract.md).
 
@@ -389,9 +389,9 @@ See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md), [API
 - **Source revision:** GitHub `main`, customer-administration validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`.
 - **Canonical contract:** [Customer Onboarding and Approval API Contract](../api/customer-onboarding-and-approval-contract.md), aligned with ADR 0012.
 
-### Current source audit
+### Source audit at the time of this dated entry
 
-The current backend has advanced beyond the original contract-publication audit:
+This subsection records the source state observed before the subsequent publication of the self-service onboarding endpoints; it is historical, not a statement of current source. At that time, the administrator API was implemented while the customer onboarding endpoints were still pending:
 
 **Implemented and validated administrator API**
 - `GET /api/admin/customers`: paginated queue; default status PENDING_APPROVAL; filters PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED and ALL; page/size and allowlisted sorting.
@@ -401,10 +401,9 @@ The current backend has advanced beyond the original contract-publication audit:
 - Controller class requires ADMINISTRATOR. Queue DTO omits CPF/CNPJ; detail is the explicit review response. Decision actor and timestamp are server-derived; structured audit metadata is recorded transactionally.
 - Customer lifecycle and decision-history behavior, including audit rollback and pagination, are covered by the backend test suite.
 
-**Still pending backend implementation**
-- `GET /api/customers/me/onboarding` for the authenticated CUSTOMER's own state, including NOT_STARTED when no identity mapping exists.
-- `POST /api/customers/me/onboarding` for profile-only submission; backend derives issuer/subject from JWT and creates PENDING_APPROVAL customer + Identity link + audit in one transaction, resolving identical retries without duplicates.
-- Generated OpenAPI reconciliation for these two onboarding endpoints after implementation.
+**Pending at the time of this historical audit**
+- At that point, `GET /api/customers/me/onboarding` and `POST /api/customers/me/onboarding` had not yet been published.
+- Generated OpenAPI reconciliation was pending their implementation.
 
 The old `POST /api/customers` manual-subject provisioning and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE operations have been removed from the HTTP surface. Do not reintroduce them.
 
