@@ -248,7 +248,7 @@ class SecurityHttpIntegrationTest {
                         .with(inventoryOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/processing/orders/00000000-0000-0000-0000-000000000001/completion")
-                        .contentType("application/json").content("{}").with(inventoryOperator))
+                        .contentType("application/json").content("{\"type\":\"INDIVIDUAL\",\"taxIdentifier\":\"11111111111\",\"email\":\"inventory-role@example.com\",\"phone\":\"11999999999\"}").with(inventoryOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/orders").header("Idempotency-Key", "inventory-role-matrix")
                         .contentType("application/json").content(orderBody).with(inventoryOperator))
@@ -304,7 +304,7 @@ class SecurityHttpIntegrationTest {
                         .with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/customers/me/onboarding").contentType("application/json")
-                        .content("{}").with(fulfillmentOperator))
+                        .content("{\"type\":\"INDIVIDUAL\",\"taxIdentifier\":\"22222222222\",\"email\":\"fulfillment-role@example.com\",\"phone\":\"11999999999\"}").with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/orders").header("Idempotency-Key", "fulfillment-role-matrix")
                         .contentType("application/json").content(orderBody).with(fulfillmentOperator))
