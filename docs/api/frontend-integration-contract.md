@@ -65,11 +65,11 @@ The previous `POST /api/customers` manual-subject provisioning and `PATCH /api/c
 - `taxIdentifier`: required string, maximum 30 characters. Treat as sensitive personal/business data.
 - `email`: required valid email, maximum 254 characters.
 - `phone`: required string, maximum 30 characters.
-- `ProvisionCustomerRequest` adds required `identitySubject` (maximum 255) and a required nested `profile`.
+- Historical only: the removed `ProvisionCustomerRequest` once added an administrator-supplied `identitySubject`; it is not an active request DTO or part of the approved target.
 
 **CustomerResponse** contains `id`, `type`, `commercialName`, `fullName`, `legalName`, `tradeName`, `taxIdentifier`, `email`, `phone`, `status`, `createdAt`, and `updatedAt`. The tax identifier is returned by this API; do not place it in logs, telemetry, browser persistence, or error diagnostics.
 
-Customer self-service onboarding endpoints are published in source and await local backend validation; the administrator queue/detail endpoints are implemented under `/api/admin/customers`; see section 2.1.1. The legacy `POST /api/customers` and `PATCH /api/customers/{customerId}/status` remain transitional source APIs and must not be used by the target administrator UI.
+Customer self-service onboarding endpoints are published in source and await local backend validation; the administrator queue/detail endpoints are implemented under `/api/admin/customers`; see section 2.1.1. The legacy `POST /api/customers` and `PATCH /api/customers/{customerId}/status` HTTP routes have been removed and must not be reintroduced.
 
 ### 2.2 Catalog
 
