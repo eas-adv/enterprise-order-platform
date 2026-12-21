@@ -1,5 +1,6 @@
 package com.easadv.enterpriseorderplatform.customers.api;
 import com.easadv.enterpriseorderplatform.customers.application.*;
+import com.easadv.enterpriseorderplatform.customers.domain.CustomerLifecycleConflictException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -12,6 +13,10 @@ public class CustomerExceptionHandler {
  @ExceptionHandler(MethodArgumentNotValidException.class)
  ResponseEntity<ProblemDetail> validation(MethodArgumentNotValidException e) {
   return problem(HttpStatus.BAD_REQUEST,"invalid-customer-request","Customer request contains missing or invalid fields");
+ }
+ @ExceptionHandler(CustomerLifecycleConflictException.class)
+ ResponseEntity<ProblemDetail> lifecycleConflict(CustomerLifecycleConflictException e) {
+  return problem(HttpStatus.CONFLICT,"customer-lifecycle-conflict",e.getMessage());
  }
  @ExceptionHandler(CustomerNotEligibleException.class)
  ResponseEntity<ProblemDetail> ineligible(CustomerNotEligibleException e) {
