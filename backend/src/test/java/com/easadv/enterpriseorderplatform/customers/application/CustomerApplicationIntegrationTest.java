@@ -156,6 +156,21 @@ class CustomerApplicationIntegrationTest {
                 "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?", Integer.class, customer.id()));
     }
 
+    private String validCpf(String base) {
+        int firstSum = 0;
+        for (int i = 0; i < 9; i++) {
+            firstSum += Character.digit(base.charAt(i), 10) * (10 - i);
+        }
+        int firstDigit = firstSum % 11 < 2 ? 0 : 11 - firstSum % 11;
+        int secondSum = 0;
+        for (int i = 0; i < 9; i++) {
+            secondSum += Character.digit(base.charAt(i), 10) * (11 - i);
+        }
+        secondSum += firstDigit * 2;
+        int secondDigit = secondSum % 11 < 2 ? 0 : 11 - secondSum % 11;
+        return base + firstDigit + secondDigit;
+    }
+
     private com.easadv.enterpriseorderplatform.customers.domain.Customer pendingCustomer(String cpf) {
         var now = Instant.now();
         var pending = com.easadv.enterpriseorderplatform.customers.domain.Customer.createPending(
@@ -166,7 +181,7 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void administrativeDecisionsApplyAllowedLifecycleAndRecordStructuredAudit() {
-        var customer = pendingCustomer("45678912364");
+        var customer = pendingCustomer(validCpf("812345670"));
 
         var approved = service.applyDecision(
                 customer.id(), CustomerDecision.APPROVE, "  Documents verified  ", admin());
@@ -194,7 +209,7 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void rejectionIsTerminalAndHasItsOwnDecisionAction() {
-        var customer = pendingCustomer("39053344705");
+        var customer = pendingCustomer(validCpf("812345671"));
 
         var rejected = service.applyDecision(
                 customer.id(), CustomerDecision.REJECT, "Required documents were not provided", admin());
@@ -210,7 +225,7 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void administrativeDecisionValidatesReasonAndAuthenticatedActor() {
-        var customer = pendingCustomer("98765432100");
+        var customer = pendingCustomer(validCpf("812345672"));
 
         assertThrows(IllegalArgumentException.class,
                 () -> service.applyDecision(customer.id(), CustomerDecision.APPROVE, "  ", admin()));
@@ -230,7 +245,7 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void decisionHistoryFiltersOutNonDecisionAuditEventsBeforePagination() {
-        var customer = pendingCustomer("11144477735");
+        var customer = pendingCustomer(validCpf("812345673"));
         auditRecorder.record(new AuditEvent(
                 ISSUER, "admin-subject", "CUSTOMER_PROFILE_UPDATED", "CUSTOMER",
                 customer.id(), Instant.now(), "profile=updated"));
@@ -248,7 +263,7 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void administrativeDecisionAuditFailureRollsBackCustomerStatus() {
-        var customer = pendingCustomer("74185296355");
+        var customer = pendingCustomer(validCpf("812345674"));
         int auditBefore = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",
                 Integer.class, customer.id());
