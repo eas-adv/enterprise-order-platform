@@ -202,22 +202,22 @@ A generic uniqueness conflict must not confirm whether another person or company
 
 ## 6. Required backend implementation work
 
-1. Replace the transitional customer creation/status use cases and remove the administrator-supplied `identitySubject` request path.
+1. Remove the transitional customer creation/status use cases and administrator-supplied `identitySubject` request path. **Completed in the current HTTP source; do not reintroduce these routes.**
 2. Extend `CustomerStatus` and the Customers domain transition methods to the four-state lifecycle; keep REJECTED terminal and enforce ACTIVE-only commercial eligibility.
 3. Add a forward-only Flyway migration: widen the status column, migrate INACTIVE to SUSPENDED, preserve ACTIVE rows, and add the four-state check constraint and queue index.
-4. Implement authenticated onboarding state lookup and idempotent profile submission using JWT issuer+subject and the existing Identity linker/lookup contracts.
+4. Implemented authenticated onboarding state lookup and idempotent profile submission using JWT issuer+subject and the existing Identity linker/lookup contracts. **Published in source; local Java 25/Testcontainers validation evidence remains pending.**
 5. Keep customer, identity link and onboarding audit in one transaction; enforce uniqueness for principal and tax identifier under concurrent requests.
 6. Implement administrator page/detail/decision use cases and offset-paginated queries with explicit sorting allowlists. **Completed and backend-validated** in the current source baseline.
 7. Extend the Audit module with a published query contract for customer decision history; do not cross module boundaries through repositories. **Completed and backend-validated** for lifecycle decisions.
 8. Store decision reason as structured audit data, not by parsing an unstructured details string. Preserve append-only database protections. **Completed and backend-validated** for lifecycle decisions.
-9. Update Spring MVC controllers, DTOs, RFC 9457 handlers, method security and generated OpenAPI. **Administrator endpoints are implemented**; regenerate/reconcile OpenAPI again when the still-pending onboarding endpoints are added.
+9. Update Spring MVC controllers, DTOs, RFC 9457 handlers, method security and generated OpenAPI. **Administrator and authenticated onboarding endpoints are published in source.** Regenerate/reconcile OpenAPI after the onboarding backend validation run.
 10. Add Testcontainers PostgreSQL tests for atomicity, concurrent duplicate onboarding, duplicate tax identifier, all valid/invalid lifecycle transitions, audit rollback, pagination, ownership, and role denial. **Lifecycle, audit rollback, pagination and authorization tests are present; onboarding concurrency and tax-identifier onboarding tests remain pending with the onboarding implementation.**
-11. Remove or replace the Angular transitional manual-subject provisioning page and its client contracts after the administrator endpoints are validated. **Backend prerequisite is now satisfied; the Angular replacement remains pending.**
+11. Remove the Angular transitional manual-subject provisioning page and its client contracts. **Completed in the published frontend source:** the administrator review queue/detail/decision/history UI and typed clients replace the old form. Local npm validation and live ADMINISTRATOR browser evidence remain pending.
 12. Preserve the official Keycloak 26.8.3 image and the project's Java 25 baseline. The selected Keycloak FormAction remains a separate implementation gate: do not ship Java 25 bytecode into the official Java 21 runtime, silently compile a new provider for Java 21, assign CUSTOMER as a realm-wide default, or grant backend Users.manage. Resolve and explicitly approve a compatible role-isolation strategy before accepting public signup.
 
 ## 7. Frontend consumption sequence
 
-1. Public landing page exposes Create account and Sign in. Signup remains gated on the Keycloak role-isolation implementation gate in section 6.
+1. Public landing page exposes Create account and Sign in. Signup is a mandatory approved journey. Secure CUSTOMER-only role assignment remains an implementation/acceptance gate described in section 6; it does not suspend or remove the Signup requirement.
 2. After OIDC callback, call `GET /api/customers/me/onboarding`.
 3. For `NOT_STARTED`, show the commercial profile form and submit to `POST /api/customers/me/onboarding`.
 4. For `PENDING_APPROVAL`, show a non-commercial waiting state and no order-placement affordance.
