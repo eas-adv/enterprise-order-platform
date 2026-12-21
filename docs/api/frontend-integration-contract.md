@@ -1,9 +1,9 @@
 # Frontend API Integration Contract Inventory
 
 - **Review date:** 2026-12-21.
-- **Source revision:** GitHub `main` at `39c4a8be955edbc44d78230d0b8f10cfddc38fe8`.
+- **Source revision:** GitHub `main` customer-administration backend validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`.
 - **Purpose:** source-backed inventory of implemented endpoints plus approved target contracts for the Stage 06 Angular client. This document is not a substitute for generated OpenAPI.
-- **Status:** existing Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from source. The ADR 0012 onboarding and approval target is now specified in [Customer Onboarding and Approval API Contract](customer-onboarding-and-approval-contract.md); backend implementation and generated OpenAPI reconciliation remain pending for those new endpoints.
+- **Status:** existing Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from source. The ADR 0012 administrator queue/detail/decision/history endpoints are implemented and backend-validated; authenticated customer onboarding endpoints remain specified but pending implementation. Reconcile generated OpenAPI for onboarding after those endpoints are added. The target administrator Angular UI is still pending.
 
 ## 1. Global transport and security contract
 
@@ -35,6 +35,30 @@ The configured Angular origin must match the browser origin exactly. Do not use 
 | `POST /api/customers` | `ProvisionCustomerRequest` | 201, `CustomerResponse` | **Transitional implementation only:** ADMINISTRATOR supplies `identitySubject`; not part of the approved target. |
 | `PATCH /api/customers/{customerId}/status` | `{ "status": "ACTIVE" | "INACTIVE" }` | `CustomerResponse` | **Transitional implementation only:** current lifecycle contract; target lifecycle is defined by ADR 0012. |
 
+### 2.1.1 Administrator customer review and lifecycle
+
+All endpoints below are restricted at controller level to `ROLE_ADMINISTRATOR`. The authenticated actor and decision timestamp are derived by the backend; no request accepts an actor identity or Keycloak subject.
+
+| Method and path | Request/query | Success response | Authorization and behavior |
+|---|---|---|---|
+| `GET /api/admin/customers` | Optional `status`, `page=0`, `size=20`, `sortBy=createdAt`, `direction=ASC` | `CustomerQueuePageResponse` | ADMINISTRATOR only. Status accepts PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED or ALL; default PENDING_APPROVAL. Page is zero-based; size 1–100. Sort allowlist: createdAt, commercialName, status. |
+| `GET /api/admin/customers/{customerId}` | UUID path | `CustomerResponse` | ADMINISTRATOR only. Returns the selected review detail, including CPF/CNPJ; do not log or persist sensitive fields. |
+| `POST /api/admin/customers/{customerId}/approval` | `{ "reason": "..." }` | `CustomerResponse` | ADMINISTRATOR only; PENDING_APPROVAL → ACTIVE. |
+| `POST /api/admin/customers/{customerId}/rejection` | `{ "reason": "..." }` | `CustomerResponse` | ADMINISTRATOR only; PENDING_APPROVAL → REJECTED; terminal in the MVP. |
+| `POST /api/admin/customers/{customerId}/suspension` | `{ "reason": "..." }` | `CustomerResponse` | ADMINISTRATOR only; ACTIVE → SUSPENDED. |
+| `POST /api/admin/customers/{customerId}/reactivation` | `{ "reason": "..." }` | `CustomerResponse` | ADMINISTRATOR only; SUSPENDED → ACTIVE. |
+| `GET /api/admin/customers/{customerId}/decisions` | `page=0`, `size=20` | `CustomerDecisionHistoryPageResponse` | ADMINISTRATOR only; chronological lifecycle decision history. |
+
+**CustomerQueuePageResponse** contains `content`, `page`, `size`, `totalElements`, and `totalPages`. Each `CustomerQueueItemResponse` contains `id`, `type`, `commercialName`, `email`, `status`, and `createdAt`. CPF/CNPJ is deliberately omitted from queue items.
+
+**CustomerDecisionRequest** contains a required nonblank `reason`, maximum 500 characters. The backend trims and validates the reason. A successful command returns the updated `CustomerResponse`; invalid lifecycle transitions return 409 and unknown customer IDs return 404.
+
+**CustomerDecisionHistoryPageResponse** uses the same page envelope. Each item contains `action` (CUSTOMER_APPROVED, CUSTOMER_REJECTED, CUSTOMER_SUSPENDED or CUSTOMER_REACTIVATED), `actorSubject`, `occurredAt` (UTC instant) and `reason`. Do not infer or fabricate a human display name from the opaque subject.
+
+The backend records decision metadata in the append-only Audit module in the same transaction as the customer transition. The UI must display only the returned decision events and must not create or edit audit records.
+
+The previous `POST /api/customers` manual-subject provisioning and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE endpoints remain transitional. Do not use them for the approved administrator lifecycle.
+
 **CustomerProfileRequest**
 - `type`: required enum `INDIVIDUAL` or `LEGAL_ENTITY` (the backend enum is `CustomerType`).
 - `fullName`, `legalName`, `tradeName`: optional strings, maximum 200 characters each; domain rules determine which are required for the selected customer type.
@@ -45,7 +69,7 @@ The configured Angular origin must match the browser origin exactly. Do not use 
 
 **CustomerResponse** contains `id`, `type`, `commercialName`, `fullName`, `legalName`, `tradeName`, `taxIdentifier`, `email`, `phone`, `status`, `createdAt`, and `updatedAt`. The tax identifier is returned by this API; do not place it in logs, telemetry, browser persistence, or error diagnostics.
 
-There is currently no customer collection GET or customer-by-ID GET endpoint. The approved target requires a paginated administrator review queue and account details; these capabilities must be implemented before the target administration UI is accepted.
+Customer self-service onboarding endpoints are still pending. The administrator queue/detail endpoints are now implemented under `/api/admin/customers`; see section 2.1.1. The legacy `POST /api/customers` and `PATCH /api/customers/{customerId}/status` remain transitional source APIs and must not be used by the target administrator UI.
 
 ### 2.2 Catalog
 
