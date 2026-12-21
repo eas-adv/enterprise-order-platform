@@ -4,6 +4,7 @@ import io.swagger.v3.oas.annotations.Hidden;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -71,6 +72,9 @@ class SecurityHttpIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}")
+    private String configuredIssuer;
 
     @Test
     void healthEndpointMustBePublic() throws Exception {
@@ -383,7 +387,7 @@ class SecurityHttpIntegrationTest {
     @Test
     void administratorMayReachAdministrativeAndInventoryOperations() throws Exception {
         var administrator = jwt().jwt(token -> token
-                .issuer("http://localhost:8081/realms/enterprise-order-platform")
+                .issuer(configuredIssuer)
                 .subject("administrator-role-matrix"))
                 .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"));
         mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
