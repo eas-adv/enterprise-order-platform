@@ -11,10 +11,11 @@ export const routes: Routes = [
     path: '',
     pathMatch: 'full',
     canActivate: [customerOnboardingEntryGuard],
-    loadComponent: placeholder,
+    loadComponent: () =>
+      import('./features/public-home/public-home-page').then((module) => module.PublicHomePage),
     data: {
-      pageTitle: 'Visão geral',
-      pageDescription: 'Ponto de entrada da plataforma de gestão de pedidos e operações.',
+      pageTitle: 'Início',
+      pageDescription: 'Conheça a plataforma e acesse sua conta.',
     },
     title: 'Início | Enterprise Order Platform',
   },
