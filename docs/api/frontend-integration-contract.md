@@ -1,9 +1,9 @@
 # Frontend API Integration Contract Inventory
 
-- **Review date:** 2026-12-17.
-- **Source revision:** `a14803d1e576131b04ffc949889af1983177ef42` (feature branch `feat/stage-6-openapi-generation`).
-- **Purpose:** source-backed contract inventory for the Stage 06 Angular client. This document records observed controller, DTO, application-service, security and configuration behavior. It is not a substitute for generated OpenAPI.
-- **Status:** source-backed endpoint and DTO inventory reviewed; OpenAPI generation and contract enrichment are implemented on the feature branch. Final generated-artifact validation and publication remain pending.
+- **Review date:** 2026-12-21.
+- **Source revision:** GitHub `main` at `39c4a8be955edbc44d78230d0b8f10cfddc38fe8`.
+- **Purpose:** source-backed inventory of implemented endpoints plus approved target contracts for the Stage 06 Angular client. This document is not a substitute for generated OpenAPI.
+- **Status:** existing Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from source. The ADR 0012 onboarding and approval target is now specified in [Customer Onboarding and Approval API Contract](customer-onboarding-and-approval-contract.md); backend implementation and generated OpenAPI reconciliation remain pending for those new endpoints.
 
 ## 1. Global transport and security contract
 
@@ -178,12 +178,8 @@ The OpenAPI document is generated from the implemented Spring MVC API, consisten
 
 ## Customer signup, onboarding and approval — approved target (ADR 0012)
 
-**Current implementation (transitional):** POST /api/customers accepts ProvisionCustomerRequest with an administrator-supplied identitySubject; PATCH /api/customers/{customerId}/status uses the current ACTIVE/INACTIVE lifecycle. These are factual descriptions of the existing source only. They are not the approved target and must be replaced during implementation.
+The exact target endpoint paths, request/response DTOs, authorization, lifecycle transitions, pagination, error codes, privacy rules, transaction requirements and audit query boundary are specified in the separate [Customer Onboarding and Approval API Contract](customer-onboarding-and-approval-contract.md).
 
-**Approved target:** Angular exposes public Create account and Sign in actions. Signup redirects to Keycloak's native registration flow; signin uses OIDC Authorization Code + PKCE. Keycloak manages credentials, configured username/email uniqueness, email verification and identity. No public account-existence lookup endpoint is allowed. After authentication, Angular sends the access token as a bearer token to the EOP backend.
+That contract is the implementation baseline for ADR 0012. It replaces the earlier statement that target paths and DTOs were still undecided. The current `POST /api/customers` administrator-supplied `identitySubject` flow and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE flow remain transitional source behavior only; neither satisfies the approved target.
 
-The backend validates the token and derives iss and sub; the browser never supplies a trusted identity subject. If the principal is not linked, the authenticated user can submit the commercial profile. The backend creates the customer profile, Identity-owned mapping and audit fact in one PostgreSQL transaction, with initial status PENDING_APPROVAL. Repeated requests return the existing account state. An identity without an EOP account is a valid resumable state; no cleanup or reconciliation is needed.
-
-The target administrator experience requires a paginated customer review queue, account details, approve/reject, suspend and reactivate actions. The target lifecycle is PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED. The target onboarding and administration endpoint paths/DTOs are not yet implemented or finalized; do not infer that they exist.
-
-The Keycloak registration flow must grant only CUSTOMER to new customer identities. The exact restricted Keycloak 26.8.3 mechanism is an implementation gate. Do not use a global CUSTOMER default role or grant Users.manage to the EOP backend. See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md).
+The new onboarding and administrator endpoints do not exist yet. Do not implement Angular clients against them until the backend controllers, DTOs, security rules, migration, tests and generated OpenAPI are published and validated. Public signup also remains gated by the Keycloak role-isolation compatibility decision recorded in ADR 0012.
