@@ -34,7 +34,7 @@ export const routes: Routes = [
   },
   {
     path: 'perfil',
-    canActivate: [roleGuard],
+    canActivate: [roleGuard, customerOnboardingEntryGuard],
     loadComponent: () =>
       import('./features/customer/profile/customer-profile-page').then(
         (module) => module.CustomerProfilePage,
@@ -48,7 +48,7 @@ export const routes: Routes = [
   },
   {
     path: 'catalogo',
-    canActivate: [roleGuard],
+    canActivate: [roleGuard, customerOnboardingEntryGuard],
     loadComponent: () =>
       import('./features/customer/catalog/customer-catalog-page').then(
         (module) => module.CustomerCatalogPage,
@@ -62,7 +62,7 @@ export const routes: Routes = [
   },
   {
     path: 'estoque',
-    canActivate: [roleGuard],
+    canActivate: [roleGuard, customerOnboardingEntryGuard],
     loadComponent: placeholder,
     data: {
       roles: APPLICATION_ROLES,
@@ -73,7 +73,7 @@ export const routes: Routes = [
   },
   {
     path: 'pedidos',
-    canActivate: [roleGuard],
+    canActivate: [roleGuard, customerOnboardingEntryGuard],
     loadComponent: () =>
       import('./features/customer/orders/customer-orders-page').then(
         (module) => module.CustomerOrdersPage,
@@ -87,7 +87,7 @@ export const routes: Routes = [
   },
   {
     path: 'meus-pedidos',
-    canActivate: [roleGuard],
+    canActivate: [roleGuard, customerOnboardingEntryGuard],
     loadComponent: () =>
       import('./features/customer/orders/customer-order-history-page').then(
         (module) => module.CustomerOrderHistoryPage,
