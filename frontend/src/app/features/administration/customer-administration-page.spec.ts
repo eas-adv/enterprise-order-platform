@@ -1,7 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { CustomerResponse, CustomersApiClient } from '../../core/api';
+import {
+  AdminCustomersApiClient,
+  CustomerDecisionHistoryPageResponse,
+  CustomerQueuePageResponse,
+  CustomerResponse,
+} from '../../core/api';
 import { CustomerAdministrationPage } from './customer-administration-page';
 
 describe('CustomerAdministrationPage', () => {
@@ -15,168 +20,191 @@ describe('CustomerAdministrationPage', () => {
     taxIdentifier: '00000000000',
     email: 'customer@example.test',
     phone: '+5511999999999',
-    status: 'ACTIVE',
+    status: 'PENDING_APPROVAL',
     createdAt: '2026-12-20T10:00:00Z',
     updatedAt: '2026-12-20T10:00:00Z',
   };
 
+  const queue: CustomerQueuePageResponse = {
+    content: [{
+      id: customer.id,
+      type: customer.type,
+      commercialName: customer.commercialName,
+      email: customer.email,
+      status: customer.status,
+      createdAt: customer.createdAt,
+    }],
+    page: 0,
+    size: 20,
+    totalElements: 1,
+    totalPages: 1,
+  };
+
+  const history: CustomerDecisionHistoryPageResponse = {
+    content: [{
+      action: 'CUSTOMER_APPROVED',
+      actorSubject: 'admin-subject',
+      occurredAt: '2026-12-21T10:00:00Z',
+      reason: 'Documentos conferidos.',
+    }],
+    page: 0,
+    size: 20,
+    totalElements: 1,
+    totalPages: 1,
+  };
+
   let api: {
-    provision: ReturnType<typeof vi.fn>;
-    changeStatus: ReturnType<typeof vi.fn>;
+    list: ReturnType<typeof vi.fn>;
+    get: ReturnType<typeof vi.fn>;
+    decide: ReturnType<typeof vi.fn>;
+    decisions: ReturnType<typeof vi.fn>;
   };
 
   beforeEach(() => {
     api = {
-      provision: vi.fn().mockReturnValue(of(customer)),
-      changeStatus: vi.fn().mockReturnValue(of({ ...customer, status: 'INACTIVE' })),
+      list: vi.fn().mockReturnValue(of(queue)),
+      get: vi.fn().mockReturnValue(of(customer)),
+      decide: vi.fn().mockReturnValue(of({ ...customer, status: 'ACTIVE' })),
+      decisions: vi.fn().mockReturnValue(of(history)),
     };
 
     TestBed.configureTestingModule({
       imports: [CustomerAdministrationPage],
-      providers: [{ provide: CustomersApiClient, useValue: api }],
+      providers: [{ provide: AdminCustomersApiClient, useValue: api }],
     });
   });
 
-  it('renders the administrator provisioning form and does not imply a customer directory', () => {
+  it('loads the paginated review queue and does not expose manual identity provisioning', async () => {
     const fixture = TestBed.createComponent(CustomerAdministrationPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
     fixture.detectChanges();
 
     const element = fixture.nativeElement as HTMLElement;
-    expect(element.querySelector('#identity-subject')).toBeTruthy();
-    expect(element.querySelector('#tax-identifier')).toBeTruthy();
-    expect(element.textContent).toContain('não apresenta diretório ou pesquisa de clientes');
-    expect(element.textContent).toContain('Provisionar cliente');
+    expect(api.list).toHaveBeenCalledWith({
+      status: 'PENDING_APPROVAL',
+      page: 0,
+      size: 20,
+      sortBy: 'createdAt',
+      direction: 'ASC',
+    });
+    expect(element.textContent).toContain('Fila de clientes');
+    expect(element.textContent).toContain('Cliente de Teste');
+    expect(element.querySelector('#identity-subject')).toBeNull();
+    expect(element.textContent).not.toContain('Provisionar cliente');
+    expect(element.textContent).not.toContain(customer.taxIdentifier);
   });
 
-  it('requires identity subject and mandatory individual profile fields', () => {
+  it('loads authorized customer details and paginated decision history', async () => {
     const fixture = TestBed.createComponent(CustomerAdministrationPage);
     fixture.detectChanges();
+    await fixture.whenStable();
 
-    fixture.componentInstance.provision();
+    fixture.componentInstance.openCustomer(customer.id);
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-    expect(fixture.componentInstance.form.invalid).toBe(true);
-    expect(api.provision).not.toHaveBeenCalled();
+    expect(api.get).toHaveBeenCalledWith(customer.id);
+    expect(api.decisions).toHaveBeenCalledWith(customer.id, { page: 0, size: 20 });
+    expect(fixture.nativeElement.textContent).toContain('CPF');
+    expect(fixture.nativeElement.textContent).toContain(customer.taxIdentifier);
+    expect(fixture.nativeElement.textContent).toContain('Aprovar cadastro');
+    expect(fixture.nativeElement.textContent).toContain('Rejeitar cadastro');
+    expect(fixture.nativeElement.textContent).toContain('Documentos conferidos.');
+    expect(fixture.nativeElement.textContent).toContain('admin-subject');
   });
 
-  it('provisions an individual customer with normalized values and the supplied Keycloak subject', async () => {
+  it('requires a nonblank reason before submitting an administrative decision', async () => {
     const fixture = TestBed.createComponent(CustomerAdministrationPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
 
     const component = fixture.componentInstance;
-    component.form.setValue({
-      identitySubject: '  keycloak-customer-sub  ',
-      type: 'INDIVIDUAL',
-      fullName: '  Cliente de Teste  ',
-      legalName: '',
-      tradeName: '',
-      taxIdentifier: '  00000000000  ',
-      email: ' customer@example.test ',
-      phone: ' +5511999999999 ',
-    });
-    fixture.detectChanges();
-    component.provision();
+    component.openCustomer(customer.id);
     await fixture.whenStable();
-    fixture.detectChanges();
+    component.beginDecision('approval');
+    component.decisionForm.controls.reason.setValue('   ');
+    component.submitDecision();
 
-    expect(api.provision).toHaveBeenCalledWith({
-      identitySubject: 'keycloak-customer-sub',
-      profile: {
-        type: 'INDIVIDUAL',
-        fullName: 'Cliente de Teste',
-        legalName: null,
-        tradeName: null,
-        taxIdentifier: '00000000000',
-        email: 'customer@example.test',
-        phone: '+5511999999999',
-      },
-    });
-    expect(component.customer?.id).toBe('customer-123');
-    expect(fixture.nativeElement.textContent).toContain('Cliente provisionado com sucesso');
-    expect(fixture.nativeElement.textContent).not.toContain('00000000000');
+    expect(api.decide).not.toHaveBeenCalled();
+    expect(component.decisionForm.controls.reason.touched).toBe(true);
   });
 
-  it('requires the legal name for a legal entity and submits only legal-entity name fields', async () => {
+  it('submits a trimmed reason, updates the selected customer and refreshes queue/history', async () => {
     const fixture = TestBed.createComponent(CustomerAdministrationPage);
     fixture.detectChanges();
+    await fixture.whenStable();
 
     const component = fixture.componentInstance;
-    component.form.controls.type.setValue('LEGAL_ENTITY');
-    component.onTypeChange();
-    component.form.patchValue({
-      identitySubject: 'keycloak-company-sub',
-      legalName: 'Empresa Exemplo Ltda.',
-      taxIdentifier: '00000000000000',
-      email: 'company@example.test',
-      phone: '+551133334444',
-    });
-
-    expect(component.form.controls.fullName.hasError('required')).toBe(false);
-    expect(component.form.controls.legalName.valid).toBe(true);
-
-    component.provision();
+    component.openCustomer(customer.id);
     await fixture.whenStable();
-
-    expect(api.provision).toHaveBeenCalledWith({
-      identitySubject: 'keycloak-company-sub',
-      profile: {
-        type: 'LEGAL_ENTITY',
-        fullName: null,
-        legalName: 'Empresa Exemplo Ltda.',
-        tradeName: null,
-        taxIdentifier: '00000000000000',
-        email: 'company@example.test',
-        phone: '+551133334444',
-      },
-    });
-  });
-
-  it('shows a safe error and keeps the form available when provisioning fails', async () => {
-    api.provision.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
-    const fixture = TestBed.createComponent(CustomerAdministrationPage);
-    fixture.detectChanges();
-
-    fixture.componentInstance.form.setValue({
-      identitySubject: 'keycloak-customer-sub',
-      type: 'INDIVIDUAL',
-      fullName: 'Cliente de Teste',
-      legalName: '',
-      tradeName: '',
-      taxIdentifier: '00000000000',
-      email: 'customer@example.test',
-      phone: '+5511999999999',
-    });
-    fixture.componentInstance.provision();
+    component.beginDecision('approval');
+    component.decisionForm.controls.reason.setValue('  Documentos conferidos.  ');
+    component.submitDecision();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('The operation conflicts with the current state.');
-    expect(fixture.nativeElement.querySelector('#identity-subject')).toBeTruthy();
-    expect(fixture.componentInstance.customer).toBeNull();
+    expect(api.decide).toHaveBeenCalledWith(customer.id, 'approval', {
+      reason: 'Documentos conferidos.',
+    });
+    expect(component.customer?.status).toBe('ACTIVE');
+    expect(component.pendingCommand).toBeNull();
+    expect(component.successMessage).toContain('Decisão registrada');
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(api.decisions).toHaveBeenCalledTimes(2);
   });
 
-  it('changes status for the provisioned customer and updates the displayed state', async () => {
+  it('offers only the lifecycle command allowed by the current customer state', async () => {
     const fixture = TestBed.createComponent(CustomerAdministrationPage);
-    fixture.componentInstance.customer = customer;
     fixture.detectChanges();
+    await fixture.whenStable();
 
-    fixture.componentInstance.changeStatus('INACTIVE');
+    const component = fixture.componentInstance;
+    component.customer = { ...customer, status: 'ACTIVE' };
+    expect(component.availableCommands()).toEqual(['suspension']);
+
+    component.customer = { ...customer, status: 'SUSPENDED' };
+    expect(component.availableCommands()).toEqual(['reactivation']);
+
+    component.customer = { ...customer, status: 'REJECTED' };
+    expect(component.availableCommands()).toEqual([]);
+  });
+
+  it('shows a safe queue error and permits retry', async () => {
+    api.list
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
+      .mockReturnValueOnce(of(queue));
+
+    const fixture = TestBed.createComponent(CustomerAdministrationPage);
+    fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(api.changeStatus).toHaveBeenCalledWith('customer-123', { status: 'INACTIVE' });
-    expect(fixture.componentInstance.customer?.status).toBe('INACTIVE');
-    expect(fixture.componentInstance.successMessage).toBe('Cadastro inativado com sucesso.');
+    expect(fixture.nativeElement.textContent).toContain('The server could not complete the request.');
+    fixture.componentInstance.loadQueue();
+    await fixture.whenStable();
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Cadastro inativado com sucesso.');
+
+    expect(fixture.componentInstance.queue?.totalElements).toBe(1);
   });
 
-  it('does not send a duplicate status transition while one is already in progress', () => {
+  it('shows a safe lifecycle conflict and keeps the decision form available', async () => {
+    api.decide.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 409 })));
     const fixture = TestBed.createComponent(CustomerAdministrationPage);
     fixture.detectChanges();
-    fixture.componentInstance.customer = customer;
-    fixture.componentInstance.state = 'updating-status';
+    await fixture.whenStable();
 
-    fixture.componentInstance.changeStatus('INACTIVE');
+    const component = fixture.componentInstance;
+    component.openCustomer(customer.id);
+    await fixture.whenStable();
+    component.beginDecision('approval');
+    component.decisionForm.controls.reason.setValue('Documentos conferidos.');
+    component.submitDecision();
+    await fixture.whenStable();
+    fixture.detectChanges();
 
-    expect(api.changeStatus).not.toHaveBeenCalled();
+    expect(component.errorMessage).toBe('The operation conflicts with the current state. Refresh the data and try again.');
+    expect(component.pendingCommand).toBe('approval');
+    expect(component.submittingDecision).toBe(false);
   });
 });
