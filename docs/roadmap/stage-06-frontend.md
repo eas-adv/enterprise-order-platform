@@ -1,11 +1,11 @@
 # Stage 06 — Angular Frontend
 
-- **Status (reviewed 2026-12-21):** Steps 01–04 and 06–07 are accepted. Step 05 signin is accepted; public Keycloak signup remains blocked by the approved runtime-compatibility gate. Step 08 customer self-service onboarding remains pending backend implementation and frontend integration; existing customer profile/catalog/order experiences are implemented but are not yet lifecycle-integrated. Step 10 administrator review/approval API is implemented and backend-validated; its Angular page remains transitional and must be replaced. Steps 09 and 11 remain pending. Steps 12–13 remain pending.
+- **Status (reviewed 2026-12-21):** Steps 01–04 and 06–07 are accepted. Step 05 signin is accepted; public Keycloak signup remains blocked by the approved runtime-compatibility gate. Step 08 customer self-service onboarding remains pending backend implementation and frontend integration; existing customer profile/catalog/order experiences are implemented but are not yet lifecycle-integrated. Step 10 administrator review/approval API is implemented and backend-validated; the target Angular replacement is published but awaits local automated validation and live ADMINISTRATOR browser acceptance. Steps 09 and 11 remain pending. Steps 12–13 remain pending.
 - **Planning date:** 2026-12-17.
-- **Source baseline:** GitHub `main` at the customer-administration backend validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`. Frontend acceptance evidence remains recorded at the individual validated commits in the execution log.
+- **Source baseline:** GitHub `main` includes the customer-administration backend validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624` and the target Angular administration implementation at `957cebe49b0fedac321585ff7010f2daf671701a`. Frontend acceptance evidence remains recorded at the individual validated commits in the execution log.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
 - **Related decisions:** ADR 0003 (platform baseline), ADR 0007 (OIDC and authorization), ADR 0008 (REST/API contracts), ADR 0011 (host-native workspace topology), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md).
-- **Execution boundary:** Steps 01–04 and 06–07 are accepted. Step 05 signin is accepted, but public signup remains blocked. Step 08 requires backend onboarding endpoints and subsequent live API/browser integration. Step 10's queue/detail/decision/history backend endpoints are implemented and backend-validated; the legacy manual-subject Angular page must be replaced. Catalog/stock maintenance (Step 09), fulfillment (Step 11), integrated verification (Step 12) and handoff (Step 13) remain pending.
+- **Execution boundary:** Steps 01–04 and 06–07 are accepted. Step 05 signin is accepted, but public signup remains blocked. Step 08 requires backend onboarding endpoints and subsequent live API/browser integration. Step 10's queue/detail/decision/history backend endpoints are implemented and backend-validated; the legacy manual-subject Angular page has been replaced in source, but the new UI still needs local validation and live browser evidence. Catalog/stock maintenance (Step 09), fulfillment (Step 11), integrated verification (Step 12) and handoff (Step 13) remain pending.
 
 ## 1. Objective
 
@@ -430,3 +430,16 @@ The user selected Option A: preserve the official Keycloak 26.8.3 image. The off
 6. Continue Steps 09 and 11 as independent staff-workflow vertical slices, then complete Step 12 browser/quality acceptance.
 
 The administrator API implementation does not itself mark ST-06-10 Verified: the target Angular UI, component/API tests and live ADMINISTRATOR browser evidence are still required. ST-06-05 signup and ST-06-08 onboarding also remain unverified.
+
+
+## 2026-12-21 — Step 10 target Angular administration implementation published
+
+- **Status:** implementation published to GitHub `main`; local automated validation and live ADMINISTRATOR browser acceptance are pending. ST-06-10 is not Verified.
+- **Backend dependency:** administrator API validated at `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`; Java 25 Maven `clean verify` passed 199 tests, zero failures/errors/skips, BUILD SUCCESS, exit code 0.
+- **Frontend implementation commit:** `957cebe49b0fedac321585ff7010f2daf671701a`.
+- **Changes:** typed queue/detail/decision/history DTOs; dedicated `AdminCustomersApiClient`; query builder for lifecycle filtering and offset pagination; removal of the transitional manual-subject provisioning/status methods from the frontend customer client; replacement of the old page with queue, status filters, pagination, authorized detail, reason-required approve/reject/suspend/reactivate commands and paginated decision history.
+- **Privacy boundary:** CPF/CNPJ is absent from queue DTOs and appears only in the explicitly authorized detail view. The frontend does not persist customer details or log sensitive payloads.
+- **Automated coverage added:** API client endpoint/parameter tests, queue query-builder tests, lifecycle page tests (loading, privacy, detail/history, valid commands, required reason, successful decision refresh and conflict/error behavior), and idempotent safe API-error normalization.
+- **Validation boundary:** no npm test/build/audit result is claimed for this published increment. Run the synchronized local frontend validation before treating the implementation as technically accepted.
+- **Next action:** validate the exact published source commit locally; then perform the live ADMINISTRATOR browser flow against the running Spring API and verify all four lifecycle transitions and decision history.
+- **CI policy:** no GitHub Actions workflow was triggered.
