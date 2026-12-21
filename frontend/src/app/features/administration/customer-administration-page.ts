@@ -141,7 +141,7 @@ import { mapApiError } from '../../core/http/api-error';
               <h3>{{ commandLabel(pendingCommand) }}</h3>
               <p>Informe a justificativa administrativa. O motivo será registrado no histórico de auditoria.</p>
               <label for="decision-reason">Motivo da decisão</label>
-              <textarea id="decision-reason" formControlName="reason" rows="3" maxlength="500"
+              <textarea id="decision-reason" formControlName="reason" rows="3" maxlength="500" [disabled]="submittingDecision"
                 [attr.aria-invalid]="decisionForm.controls.reason.invalid && decisionForm.controls.reason.touched"></textarea>
               @if (decisionForm.controls.reason.touched && (decisionForm.controls.reason.hasError('required') || reasonIsBlank())) {
                 <small class="field-error">Informe um motivo válido.</small>
@@ -344,6 +344,7 @@ export class CustomerAdministrationPage implements OnInit {
     this.selectedCustomerId = customerId;
     this.customer = null;
     this.history = null;
+    this.historyPage = 0;
     this.pendingCommand = null;
     this.detailLoading = true;
     this.detailError = '';
