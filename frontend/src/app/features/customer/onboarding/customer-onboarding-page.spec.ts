@@ -80,6 +80,11 @@ describe('CustomerOnboardingPage', () => {
     expect(component.form.controls.legalName.hasError('required')).toBe(true);
     expect(api.submitOnboarding).not.toHaveBeenCalled();
 
+    component.form.controls.legalName.setValue('   ');
+    component.submit();
+    expect(component.form.controls.legalName.hasError('required')).toBe(true);
+    expect(api.submitOnboarding).not.toHaveBeenCalled();
+
     component.form.controls.legalName.setValue('Empresa Exemplo Ltda.');
     component.form.controls.tradeName.setValue('Empresa Exemplo');
     component.submit();
