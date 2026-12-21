@@ -8,6 +8,13 @@
 export type CustomerType = 'INDIVIDUAL' | 'LEGAL_ENTITY';
 export type CustomerStatus = 'PENDING_APPROVAL' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED';
 
+export type CustomerOnboardingState = 'NOT_STARTED' | CustomerStatus;
+
+export interface CustomerOnboardingResponse {
+  state: CustomerOnboardingState;
+  customer: CustomerResponse | null;
+}
+
 export interface CustomerProfileRequest {
   type: CustomerType;
   fullName?: string | null;
