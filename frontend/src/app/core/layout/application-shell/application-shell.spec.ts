@@ -13,7 +13,7 @@ describe('ApplicationShell navigation permissions', () => {
     {
       label: 'CUSTOMER',
       roles: ['CUSTOMER'],
-      visible: ['/perfil', '/catalogo', '/estoque', '/pedidos'],
+      visible: ['/cadastro', '/perfil', '/catalogo', '/estoque', '/pedidos'],
     },
     {
       label: 'INVENTORY_OPERATOR',
@@ -74,6 +74,7 @@ describe('ApplicationShell navigation permissions', () => {
       expect(element.querySelector('a[routerLink="/"]')).toBeTruthy();
 
       const protectedPaths = [
+        '/cadastro',
         '/perfil',
         '/catalogo',
         '/estoque',
