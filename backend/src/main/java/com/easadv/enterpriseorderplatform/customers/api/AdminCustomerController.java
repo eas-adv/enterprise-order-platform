@@ -5,6 +5,7 @@ import com.easadv.enterpriseorderplatform.customers.application.CustomerPageRequ
 import com.easadv.enterpriseorderplatform.customers.domain.CustomerStatus;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,7 +32,8 @@ public class AdminCustomerController {
             description = "Administrator only. Defaults to PENDING_APPROVAL. Offset pagination is zero-based, size is 1–100, and the queue omits CPF/CNPJ.")
     @GetMapping
     public CustomerQueuePageResponse list(
-            @Parameter(description = "PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED, or ALL.")
+            @Parameter(description = "PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED, or ALL.",
+                    schema = @Schema(allowableValues = {"PENDING_APPROVAL", "ACTIVE", "REJECTED", "SUSPENDED", "ALL"}))
             @RequestParam(defaultValue = "PENDING_APPROVAL") String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
