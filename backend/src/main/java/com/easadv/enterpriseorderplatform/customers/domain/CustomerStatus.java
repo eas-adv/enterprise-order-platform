@@ -1,2 +1,8 @@
 package com.easadv.enterpriseorderplatform.customers.domain;
-public enum CustomerStatus { ACTIVE, INACTIVE }
+
+public enum CustomerStatus {
+    PENDING_APPROVAL,
+    ACTIVE,
+    REJECTED,
+    SUSPENDED
+}
