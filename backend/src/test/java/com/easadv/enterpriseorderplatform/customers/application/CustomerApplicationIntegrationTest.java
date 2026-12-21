@@ -1,5 +1,7 @@
 package com.easadv.enterpriseorderplatform.customers.application;
+
 import com.easadv.enterpriseorderplatform.customers.domain.CustomerStatus;
+import com.easadv.enterpriseorderplatform.customers.domain.CustomerType;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -8,8 +10,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.security.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -23,167 +25,230 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
-@SpringBootTest @AutoConfigureMockMvc @ActiveProfiles("test") @Testcontainers
-class CustomerApplicationIntegrationTest {
- private static final String ISSUER="http://localhost:8081/realms/enterprise-order-platform";
- @Container static final PostgreSQLContainer POSTGRES=new PostgreSQLContainer("postgres:19.0-alpine3.25")
-  .withDatabaseName("enterprise_order_platform").withUsername("eop_test").withPassword("eop_test_password");
- @DynamicPropertySource static void database(DynamicPropertyRegistry r) {
-  r.add("spring.datasource.url",POSTGRES::getJdbcUrl);r.add("spring.datasource.username",POSTGRES::getUsername);
-  r.add("spring.datasource.password",POSTGRES::getPassword);
- }
- @Autowired CustomerApplicationService service;
- @Autowired MockMvc mockMvc;
- @Autowired JdbcTemplate jdbc;
- private CustomerProfileCommand profile(String cpf) {
-  return new CustomerProfileCommand(com.easadv.enterpriseorderplatform.customers.domain.CustomerType.INDIVIDUAL,
-   "Ana Silva",null,null,cpf,"ana@example.com","+5511999999999");
- }
- private CustomerActor admin() { return new CustomerActor(ISSUER,"admin-subject"); }
- @Test void provisionsCustomerIdentityAndAuditInOneApplicationFlow() {
-  var c=service.provision(profile("529.982.247-25"),"customer-subject-1",admin());
-  assertEquals(CustomerStatus.ACTIVE,c.status());
-  assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM identity.customer_identity_link WHERE customer_id=?",Integer.class,c.id()));
-  assertEquals(1,jdbc.queryForObject("SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",Integer.class,c.id()));
-  assertEquals("CUSTOMER_PROVISIONED",jdbc.queryForObject(
-   "SELECT action FROM audit.audit_record WHERE aggregate_id=?",String.class,c.id()));
-  assertEquals(ISSUER,jdbc.queryForObject(
-   "SELECT actor_issuer FROM audit.audit_record WHERE aggregate_id=?",String.class,c.id()));
-  assertEquals("admin-subject",jdbc.queryForObject(
-   "SELECT actor_subject FROM audit.audit_record WHERE aggregate_id=?",String.class,c.id()));
-  assertTrue(jdbc.queryForObject(
-   "SELECT occurred_at IS NOT NULL FROM audit.audit_record WHERE aggregate_id=?",Boolean.class,c.id()));
-  assertEquals(c.id(),service.getOwnProfile(ISSUER,"customer-subject-1").id());
- }
- @Test void taxIdentifierUniquenessIncludesInactiveCustomers() {
-  var c=service.provision(profile("11144477735"),"customer-subject-2",admin());
-  service.changeStatus(c.id(),CustomerStatus.INACTIVE,admin());
-  assertThrows(DataIntegrityViolationException.class,
-   ()->service.provision(profile("111.444.777-35"),"customer-subject-3",admin()));
- }
- @Test void alphanumericCnpjIsNormalizedAndUniqueInPostgreSql() {
-  var legalEntity=new CustomerProfileCommand(
-   com.easadv.enterpriseorderplatform.customers.domain.CustomerType.LEGAL_ENTITY,
-   null,"Banco do Brasil S.A.",null,"00.000.000/E08G-12","pj@example.com","+551133334444");
-  var customer=service.provision(legalEntity,"customer-cnpj-alpha-1",admin());
-  assertEquals("00000000E08G12",customer.taxIdentifier());
-  var duplicate=new CustomerProfileCommand(
-   com.easadv.enterpriseorderplatform.customers.domain.CustomerType.LEGAL_ENTITY,
-   null,"Banco do Brasil S.A.",null,"00.000.000/e08g-12","pj2@example.com","+551133334455");
-  assertThrows(DataIntegrityViolationException.class,
-   ()->service.provision(duplicate,"customer-cnpj-alpha-2",admin()));
- }
- @Test void inactiveCustomerIsNotExposedByOrderEligibilityContract() {
-  var c=service.provision(profile("39053344705"),"customer-subject-5",admin());
-  service.changeStatus(c.id(),CustomerStatus.INACTIVE,admin());
-  assertThrows(CustomerNotEligibleException.class,()->service.getOrderEligibleCustomer(c.id()));
- }
- @Test void auditRecordsCannotBeUpdatedDeletedOrTruncated() {
-  var c=service.provision(profile("98765432100"),"customer-subject-6",admin());
-  assertThrows(DataAccessException.class,()->jdbc.update(
-   "UPDATE audit.audit_record SET details='tampered' WHERE aggregate_id=?",c.id()));
-  assertThrows(DataAccessException.class,()->jdbc.update(
-   "DELETE FROM audit.audit_record WHERE aggregate_id=?",c.id()));
-  assertThrows(DataAccessException.class,()->jdbc.execute("TRUNCATE TABLE audit.audit_record"));
- }
- @Test void unmappedExternalIdentityFailsClosed() {
-  assertThrows(UnmappedCustomerIdentityException.class,
-   ()->service.getOwnProfile(ISSUER,UUID.randomUUID().toString()));
- }
- @Test void statusChangesAreAudited() {
-  var c=service.provision(profile("45678912364"),"customer-subject-4",admin());
-  service.changeStatus(c.id(),CustomerStatus.INACTIVE,admin());
-  assertEquals(2,jdbc.queryForObject("SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",Integer.class,c.id()));
- }
- @Test void auditFailureRollsBackCustomerProvisioningAndIdentityLink() {
-  int auditBefore=jdbc.queryForObject("SELECT COUNT(*) FROM audit.audit_record",Integer.class);
-  rejectAuditInserts();
-  try {
-   assertThrows(RuntimeException.class,
-    ()->service.provision(profile("96385274128"),"customer-audit-failure",admin()));
-   assertEquals(0,jdbc.queryForObject(
-    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='96385274128'",Integer.class));
-   assertEquals(0,jdbc.queryForObject(
-    "SELECT COUNT(*) FROM identity.customer_identity_link WHERE subject='customer-audit-failure'",Integer.class));
-   assertEquals(auditBefore,jdbc.queryForObject(
-    "SELECT COUNT(*) FROM audit.audit_record",Integer.class));
-  } finally { removeAuditFailure(); }
- }
- @Test void auditFailureRollsBackCustomerProfileAndLifecycleChanges() {
-  var customer=service.provision(profile("74185296355"),"customer-audit-update",admin());
-  rejectAuditInserts();
-  try {
-   var changed=new CustomerProfileCommand(
-    com.easadv.enterpriseorderplatform.customers.domain.CustomerType.INDIVIDUAL,
-    "Changed Name",null,null,"74185296355","changed@example.com","+5511999999998");
-   assertThrows(RuntimeException.class,
-    ()->service.updateOwnProfile(ISSUER,"customer-audit-update",changed));
-   assertEquals("Ana Silva",service.getOwnProfile(ISSUER,"customer-audit-update").commercialName());
-   assertThrows(RuntimeException.class,
-    ()->service.changeStatus(customer.id(),CustomerStatus.INACTIVE,admin()));
-   assertEquals(CustomerStatus.ACTIVE,service.getOwnProfile(ISSUER,"customer-audit-update").status());
-   assertEquals(1,jdbc.queryForObject(
-    "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",Integer.class,customer.id()));
-  } finally { removeAuditFailure(); }
- }
- private void rejectAuditInserts() {
-  jdbc.execute("""
-   CREATE OR REPLACE FUNCTION audit.reject_customer_audit() RETURNS trigger
-   LANGUAGE plpgsql AS $func$
-   BEGIN RAISE EXCEPTION 'simulated customer audit failure'; END;
-   $func$
-   """);
-  jdbc.execute("""
-   CREATE TRIGGER trg_test_reject_customer_audit
-   BEFORE INSERT ON audit.audit_record
-   FOR EACH ROW EXECUTE FUNCTION audit.reject_customer_audit()
-   """);
- }
- private void removeAuditFailure() {
-  jdbc.execute("DROP TRIGGER IF EXISTS trg_test_reject_customer_audit ON audit.audit_record");
-  jdbc.execute("DROP FUNCTION IF EXISTS audit.reject_customer_audit()");
- }
- @Test void customerRoleCannotProvisionAnotherCustomer() throws Exception {
-  String body="""
-   {"identitySubject":"blocked-subject","profile":{"type":"INDIVIDUAL","fullName":"Blocked User",
-    "taxIdentifier":"15935725819","email":"blocked@example.com","phone":"11988887777"}}
-   """;
-  mockMvc.perform(post("/api/customers")
-   .with(jwt().jwt(token->token.claim("iss",ISSUER).subject("customer-actor"))
-    .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
-   .contentType(MediaType.APPLICATION_JSON).content(body))
-   .andExpect(status().isForbidden());
- }
- @Test void invalidTaxIdentifierReturnsProblemDetail() throws Exception {
-  String body="""
-   {"identitySubject":"invalid-subject","profile":{"type":"INDIVIDUAL","fullName":"Invalid User",
-    "taxIdentifier":"52998224724","email":"invalid@example.com","phone":"11988887777"}}
-   """;
-  mockMvc.perform(post("/api/customers")
-   .with(jwt().jwt(token->token.claim("iss",ISSUER).subject("admin-invalid"))
-    .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
-   .contentType(MediaType.APPLICATION_JSON).content(body))
-   .andExpect(status().isBadRequest())
-   .andExpect(jsonPath("$.status").value(400))
-   .andExpect(jsonPath("$.code").value("invalid-customer"))
-   .andExpect(jsonPath("$.detail").value("Tax identifier is invalid for customer type"));
- }
- @Test void administratorCanProvisionAndCustomerCanReadOnlyLinkedProfile() throws Exception {
-  String body="""
-   {"identitySubject":"customer-api-subject","profile":{"type":"INDIVIDUAL","fullName":"API Customer",
-    "taxIdentifier":"15935725819","email":"api@example.com","phone":"11988887777"}}
-   """;
-  mockMvc.perform(post("/api/customers")
-   .with(jwt().jwt(token->token.claim("iss",ISSUER).subject("admin-api-subject"))
-    .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
-   .contentType(MediaType.APPLICATION_JSON).content(body))
-   .andExpect(status().isCreated())
-   .andExpect(jsonPath("$.commercialName").value("API Customer"));
-  mockMvc.perform(get("/api/customers/me")
-   .with(jwt().jwt(token->token.claim("iss",ISSUER).subject("customer-api-subject"))
-    .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
-   .andExpect(status().isOk())
-   .andExpect(jsonPath("$.commercialName").value("API Customer"));
- }
 
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Testcontainers
+class CustomerApplicationIntegrationTest {
+    private static final String ISSUER = "http://localhost:8081/realms/enterprise-order-platform";
+
+    @Container
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:19.0-alpine3.25")
+            .withDatabaseName("enterprise_order_platform")
+            .withUsername("eop_test")
+            .withPassword("eop_test_password");
+
+    @DynamicPropertySource
+    static void database(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    @Autowired
+    CustomerApplicationService service;
+
+    @Autowired
+    MockMvc mockMvc;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    private CustomerProfileCommand profile(String cpf) {
+        return new CustomerProfileCommand(CustomerType.INDIVIDUAL,
+                "Ana Silva", null, null, cpf, "ana@example.com", "+5511999999999");
+    }
+
+    private CustomerActor admin() {
+        return new CustomerActor(ISSUER, "admin-subject");
+    }
+
+    @Test
+    void provisionsCustomerIdentityAndAuditInOneApplicationFlow() {
+        var customer = service.provision(profile("529.982.247-25"), "customer-subject-1", admin());
+        assertEquals(CustomerStatus.ACTIVE, customer.status());
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM identity.customer_identity_link WHERE customer_id=?",
+                Integer.class, customer.id()));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",
+                Integer.class, customer.id()));
+        assertEquals("CUSTOMER_PROVISIONED", jdbc.queryForObject(
+                "SELECT action FROM audit.audit_record WHERE aggregate_id=?", String.class, customer.id()));
+        assertEquals(ISSUER, jdbc.queryForObject(
+                "SELECT actor_issuer FROM audit.audit_record WHERE aggregate_id=?", String.class, customer.id()));
+        assertEquals("admin-subject", jdbc.queryForObject(
+                "SELECT actor_subject FROM audit.audit_record WHERE aggregate_id=?", String.class, customer.id()));
+        assertTrue(jdbc.queryForObject(
+                "SELECT occurred_at IS NOT NULL FROM audit.audit_record WHERE aggregate_id=?",
+                Boolean.class, customer.id()));
+        assertEquals(customer.id(), service.getOwnProfile(ISSUER, "customer-subject-1").id());
+    }
+
+    @Test
+    void taxIdentifierUniquenessIncludesSuspendedCustomers() {
+        var customer = service.provision(profile("11144477735"), "customer-subject-2", admin());
+        service.changeStatus(customer.id(), CustomerStatus.SUSPENDED, admin());
+        assertThrows(DataIntegrityViolationException.class,
+                () -> service.provision(profile("111.444.777-35"), "customer-subject-3", admin()));
+    }
+
+    @Test
+    void alphanumericCnpjIsNormalizedAndUniqueInPostgreSql() {
+        var legalEntity = new CustomerProfileCommand(CustomerType.LEGAL_ENTITY,
+                null, "Banco do Brasil S.A.", null, "00.000.000/E08G-12",
+                "pj@example.com", "+551133334444");
+        var customer = service.provision(legalEntity, "customer-cnpj-alpha-1", admin());
+        assertEquals("00000000E08G12", customer.taxIdentifier());
+
+        var duplicate = new CustomerProfileCommand(CustomerType.LEGAL_ENTITY,
+                null, "Banco do Brasil S.A.", null, "00.000.000/e08g-12",
+                "pj2@example.com", "+551133334455");
+        assertThrows(DataIntegrityViolationException.class,
+                () -> service.provision(duplicate, "customer-cnpj-alpha-2", admin()));
+    }
+
+    @Test
+    void suspendedCustomerIsNotExposedByOrderEligibilityContract() {
+        var customer = service.provision(profile("39053344705"), "customer-subject-5", admin());
+        service.changeStatus(customer.id(), CustomerStatus.SUSPENDED, admin());
+        assertThrows(CustomerNotEligibleException.class,
+                () -> service.getOrderEligibleCustomer(customer.id()));
+    }
+
+    @Test
+    void auditRecordsCannotBeUpdatedDeletedOrTruncated() {
+        var customer = service.provision(profile("98765432100"), "customer-subject-6", admin());
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "UPDATE audit.audit_record SET details='tampered' WHERE aggregate_id=?", customer.id()));
+        assertThrows(DataAccessException.class, () -> jdbc.update(
+                "DELETE FROM audit.audit_record WHERE aggregate_id=?", customer.id()));
+        assertThrows(DataAccessException.class, () -> jdbc.execute("TRUNCATE TABLE audit.audit_record"));
+    }
+
+    @Test
+    void unmappedExternalIdentityFailsClosed() {
+        assertThrows(UnmappedCustomerIdentityException.class,
+                () -> service.getOwnProfile(ISSUER, UUID.randomUUID().toString()));
+    }
+
+    @Test
+    void statusChangesAreAudited() {
+        var customer = service.provision(profile("45678912364"), "customer-subject-4", admin());
+        service.changeStatus(customer.id(), CustomerStatus.SUSPENDED, admin());
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?", Integer.class, customer.id()));
+    }
+
+    @Test
+    void auditFailureRollsBackCustomerProvisioningAndIdentityLink() {
+        int auditBefore = jdbc.queryForObject("SELECT COUNT(*) FROM audit.audit_record", Integer.class);
+        rejectAuditInserts();
+        try {
+            assertThrows(RuntimeException.class,
+                    () -> service.provision(profile("96385274128"), "customer-audit-failure", admin()));
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='96385274128'",
+                    Integer.class));
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM identity.customer_identity_link WHERE subject='customer-audit-failure'",
+                    Integer.class));
+            assertEquals(auditBefore, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM audit.audit_record", Integer.class));
+        } finally {
+            removeAuditFailure();
+        }
+    }
+
+    @Test
+    void auditFailureRollsBackCustomerProfileAndLifecycleChanges() {
+        var customer = service.provision(profile("74185296355"), "customer-audit-update", admin());
+        rejectAuditInserts();
+        try {
+            var changed = new CustomerProfileCommand(CustomerType.INDIVIDUAL,
+                    "Changed Name", null, null, "74185296355",
+                    "changed@example.com", "+5511999999998");
+            assertThrows(RuntimeException.class,
+                    () -> service.updateOwnProfile(ISSUER, "customer-audit-update", changed));
+            assertEquals("Ana Silva",
+                    service.getOwnProfile(ISSUER, "customer-audit-update").commercialName());
+            assertThrows(RuntimeException.class,
+                    () -> service.changeStatus(customer.id(), CustomerStatus.SUSPENDED, admin()));
+            assertEquals(CustomerStatus.ACTIVE,
+                    service.getOwnProfile(ISSUER, "customer-audit-update").status());
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",
+                    Integer.class, customer.id()));
+        } finally {
+            removeAuditFailure();
+        }
+    }
+
+    private void rejectAuditInserts() {
+        jdbc.execute("""
+                CREATE OR REPLACE FUNCTION audit.reject_customer_audit() RETURNS trigger
+                LANGUAGE plpgsql AS $func$
+                BEGIN RAISE EXCEPTION 'simulated customer audit failure'; END;
+                $func$
+                """);
+        jdbc.execute("""
+                CREATE TRIGGER trg_test_reject_customer_audit
+                BEFORE INSERT ON audit.audit_record
+                FOR EACH ROW EXECUTE FUNCTION audit.reject_customer_audit()
+                """);
+    }
+
+    private void removeAuditFailure() {
+        jdbc.execute("DROP TRIGGER IF EXISTS trg_test_reject_customer_audit ON audit.audit_record");
+        jdbc.execute("DROP FUNCTION IF EXISTS audit.reject_customer_audit()");
+    }
+
+    @Test
+    void customerRoleCannotProvisionAnotherCustomer() throws Exception {
+        String body = """
+                {"identitySubject":"blocked-subject","profile":{"type":"INDIVIDUAL","fullName":"Blocked User",
+                 "taxIdentifier":"15935725819","email":"blocked@example.com","phone":"11988887777"}}
+                """;
+        mockMvc.perform(post("/api/customers")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-actor"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void invalidTaxIdentifierReturnsProblemDetail() throws Exception {
+        String body = """
+                {"identitySubject":"invalid-subject","profile":{"type":"INDIVIDUAL","fullName":"Invalid User",
+                 "taxIdentifier":"52998224724","email":"invalid@example.com","phone":"11988887777"}}
+                """;
+        mockMvc.perform(post("/api/customers")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("admin-invalid"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("invalid-customer"))
+                .andExpect(jsonPath("$.detail").value("Tax identifier is invalid for customer type"));
+    }
+
+    @Test
+    void administratorCanProvisionAndCustomerCanReadOnlyLinkedProfile() throws Exception {
+        String body = """
+                {"identitySubject":"customer-api-subject","profile":{"type":"INDIVIDUAL","fullName":"API Customer",
+                 "taxIdentifier":"15935725819","email":"api@example.com","phone":"11988887777"}}
+                """;
+        mockMvc.perform(post("/api/customers")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("admin-api-subject"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.commercialName").value("API Customer"));
+        mockMvc.perform(get("/api/customers/me")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-api-subject"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.commercialName").value("API Customer"));
+    }
 }
