@@ -85,6 +85,18 @@ function safeMessage(status: number): string {
  * Server-provided detail is retained as metadata, never used as the user-facing message.
  */
 export function mapApiError(error: unknown): ApiError {
+  // ApiHttpClient already normalizes HttpErrorResponse; preserve that safe shape
+  // when a feature component applies the mapper at its own boundary.
+  if (
+    isRecord(error) &&
+    typeof error['status'] === 'number' &&
+    typeof error['message'] === 'string' &&
+    typeof error['type'] === 'string' &&
+    typeof error['title'] === 'string'
+  ) {
+    return error as unknown as ApiError;
+  }
+
   const status = error instanceof HttpErrorResponse ? error.status : 0;
   const problem = readProblemDetails(
     error instanceof HttpErrorResponse ? error.error : undefined,
