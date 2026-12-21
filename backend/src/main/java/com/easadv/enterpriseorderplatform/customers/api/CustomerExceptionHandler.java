@@ -16,6 +16,11 @@ public class CustomerExceptionHandler {
   return problem(HttpStatus.BAD_REQUEST, decision ? "invalid-customer-decision" : "invalid-customer-request",
    decision ? "Customer decision reason must contain 1 to 500 characters" : "Customer request contains missing or invalid fields");
  }
+ @ExceptionHandler(CustomerOnboardingAlreadyCompletedException.class)
+ ResponseEntity<ProblemDetail> onboardingCompleted(CustomerOnboardingAlreadyCompletedException e) {
+  return problem(HttpStatus.CONFLICT,"customer-onboarding-already-completed",
+   "Customer onboarding has already been completed; retrieve the current onboarding state");
+ }
  @ExceptionHandler(CustomerLifecycleConflictException.class)
  ResponseEntity<ProblemDetail> lifecycleConflict(CustomerLifecycleConflictException e) {
   return problem(HttpStatus.CONFLICT,"customer-lifecycle-conflict",e.getMessage());
