@@ -1,5 +1,6 @@
 import {
   catalogPageParams,
+  customerQueuePageParams,
   inventoryPageParams,
   orderPageParams,
 } from './page-query';
@@ -30,6 +31,28 @@ describe('page query builders', () => {
     expect(params.get('sortBy')).toBe('updatedAt');
     expect(params.get('direction')).toBe('DESC');
     expect(params.get('status')).toBe('INACTIVE');
+  });
+
+  it('uses administrator customer queue defaults and preserves lifecycle filter/sorting', () => {
+    const defaults = customerQueuePageParams();
+    expect(defaults.get('page')).toBe('0');
+    expect(defaults.get('size')).toBe('20');
+    expect(defaults.get('sortBy')).toBe('createdAt');
+    expect(defaults.get('direction')).toBe('ASC');
+    expect(defaults.has('status')).toBe(false);
+
+    const filtered = customerQueuePageParams({
+      status: 'PENDING_APPROVAL',
+      page: 2,
+      size: 50,
+      sortBy: 'commercialName',
+      direction: 'DESC',
+    });
+    expect(filtered.get('status')).toBe('PENDING_APPROVAL');
+    expect(filtered.get('page')).toBe('2');
+    expect(filtered.get('size')).toBe('50');
+    expect(filtered.get('sortBy')).toBe('commercialName');
+    expect(filtered.get('direction')).toBe('DESC');
   });
 
   it('uses inventory endpoint defaults and does not add a catalog-only status filter', () => {
