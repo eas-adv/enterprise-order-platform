@@ -294,7 +294,6 @@ The stage is complete only when all applicable criteria below are Verified with 
 Stage 6 does not include:
 - Payment processing, freight calculation, tax/fiscal documents, discounts or returns.
 - Partial fulfillment, multiple warehouses, reservation expiry or stock movement history.
-- The customer review queue and decision APIs required by the approved target are not yet implemented; do not claim them as available until delivered.
 - Fulfillment file uploads or proof storage; only the existing optional proof reference is supported.
 - Notification delivery, email/SMS integrations or transactional outbox.
 - Production identity-provider selection, production secret rotation, retention/anonymization implementation or deployment.
@@ -351,7 +350,7 @@ No implementation or acceptance status is implied by publication of this plan.
 - **Evidence:** `~/.local/state/enterprise-order-platform/validation/stage-6-customer-administration-final-20261220-171858.log`; matching `.exit` contains `0`.
 - **Corrections included:** surrounding email whitespace is normalized before Angular email validation; the status-update view now marks the component for change detection after the API result.
 - **Acceptance boundary:** these results establish automated frontend correctness and build integrity for the current increment. They do not establish a successful live customer provisioning or status transition against Spring/Keycloak. No customer tax identifier, password or token is recorded.
-- **Next action:** perform the live ADMINISTRATOR browser flow, provision the test CUSTOMER identity through the existing API-backed form, verify the resulting customer self-service mapping, and test status change without direct database writes. Then continue Steps 08–11.
+- **Historical next action as of 2026-12-20:** perform the live ADMINISTRATOR browser flow using the then-existing manual-subject form. This action belonged to the superseded implementation and must not be resumed. The current target is the review queue and lifecycle-decision workflow described by ADR 0012.
 - **CI policy:** no GitHub Actions workflow was triggered.
 
 ## Approved architecture update — self-service customer onboarding (2026-12-20)
@@ -370,7 +369,7 @@ ADR 0012 has been replaced. The previous administrator-driven Keycloak identity 
 - Preserve the ADMINISTRATOR-only `/administracao/clientes` route, but replace identity provisioning with a paginated customer review queue and customer details.
 - Support approve, reject, suspend and reactivate transitions with actor/time/reason audit.
 - Do not ask administrators to create Keycloak users, copy `sub`, or manage credentials.
-- New list/detail/onboarding/decision API contracts must be finalized and implemented before the target UI is accepted.
+- The list/detail/onboarding/decision API contracts have been published and the corresponding backend endpoints are present in source. The authenticated onboarding endpoints still require local Java 25/Testcontainers validation; the administrator Angular replacement requires local frontend validation and live ADMINISTRATOR browser evidence before ST-06-10 can be accepted.
 
 **Security and technical gates**
 - Keycloak registration must assign only CUSTOMER to self-registered customer identities. The exact restricted Keycloak 26.8.3 extension/flow mechanism must be proven before implementation; no global CUSTOMER default and no EOP backend Users.manage privilege.
