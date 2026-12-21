@@ -306,7 +306,7 @@ class SecurityHttpIntegrationTest {
                         .content(productBody).with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/products/00000000-0000-0000-0000-000000000001/status")
-                        .contentType("application/json").content("{\"status\":\"SUSPENDED\"}")
+                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
                         .with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/customers").contentType("application/json")
