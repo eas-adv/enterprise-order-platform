@@ -264,7 +264,7 @@ class SecurityHttpIntegrationTest {
                         .content(customerBody).with(inventoryOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
-                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
+                        .contentType("application/json").content("{\"status\":\"SUSPENDED\"}")
                         .with(inventoryOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/products").contentType("application/json")
@@ -306,7 +306,7 @@ class SecurityHttpIntegrationTest {
                         .content(productBody).with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/products/00000000-0000-0000-0000-000000000001/status")
-                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
+                        .contentType("application/json").content("{\"status\":\"SUSPENDED\"}")
                         .with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/customers").contentType("application/json")
@@ -316,7 +316,7 @@ class SecurityHttpIntegrationTest {
                         .contentType("application/json").content(orderBody).with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
-                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
+                        .contentType("application/json").content("{\"status\":\"SUSPENDED\"}")
                         .with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
     }
@@ -351,7 +351,7 @@ class SecurityHttpIntegrationTest {
                         .content(customerBody).with(customer))
                 .andExpect(status().isForbidden());
         mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
-                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
+                        .contentType("application/json").content("{\"status\":\"SUSPENDED\"}")
                         .with(customer))
                 .andExpect(status().isForbidden());
     }
@@ -386,7 +386,7 @@ class SecurityHttpIntegrationTest {
                 .subject("administrator-role-matrix"))
                 .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"));
         mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
-                        .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
+                        .contentType("application/json").content("{\"status\":\"SUSPENDED\"}")
                         .with(administrator))
                 .andExpect(status().isNotFound());
         mockMvc.perform(post("/api/inventory/products/00000000-0000-0000-0000-000000000001/opening-balance")
