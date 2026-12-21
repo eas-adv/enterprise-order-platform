@@ -1,10 +1,25 @@
 # Customer Onboarding and Approval API Contract
 
-- **Status:** Approved implementation contract for ADR 0012; backend implementation pending.
+- **Status:** Approved implementation contract for ADR 0012. Administrator review/lifecycle endpoints are implemented and backend-validated; customer self-service onboarding endpoints remain pending.
 - **Date:** 2026-12-21.
 - **Scope:** Authenticated customer onboarding, resumable account-state retrieval, administrator review, lifecycle decisions, and decision audit history.
 - **Authority:** ADR 0012, Domain Model, Business Rules, Security Architecture, API Contracts, and the existing Customers / Identity / Audit module boundaries.
 - **Compatibility:** This contract replaces the transitional administrator-supplied identity-subject provisioning API. It does not add any Keycloak Admin REST integration.
+
+## Implementation status review (2026-12-21)
+
+The administrator portion of this contract is implemented in `AdminCustomerController` and its Customers/Audit application and persistence layers:
+- Queue, detail, approve, reject, suspend, reactivate and decision-history endpoints are present.
+- Controller authorization is ADMINISTRATOR-only; decision reasons are validated and actor/time are derived from the JWT/server.
+- Queue response omits CPF/CNPJ; review detail returns the customer profile.
+- Customer state transitions and structured Audit metadata are transactional. The decision-history query uses the Audit application contract.
+- Backend validation on GitHub `main` commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624` completed with 199 tests, zero failures/errors/skips, BUILD SUCCESS and process exit code 0.
+
+The following customer self-service endpoints are still not implemented and remain a backend dependency for ST-06-08:
+- `GET /api/customers/me/onboarding`
+- `POST /api/customers/me/onboarding`
+
+The legacy `POST /api/customers` manual-subject provisioning and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE APIs remain in source as transitional behavior. They do not replace the approved lifecycle endpoints above.
 
 ## 1. Security and ownership invariants
 
@@ -194,12 +209,12 @@ A generic uniqueness conflict must not confirm whether another person or company
 3. Add a forward-only Flyway migration: widen the status column, migrate INACTIVE to SUSPENDED, preserve ACTIVE rows, and add the four-state check constraint and queue index.
 4. Implement authenticated onboarding state lookup and idempotent profile submission using JWT issuer+subject and the existing Identity linker/lookup contracts.
 5. Keep customer, identity link and onboarding audit in one transaction; enforce uniqueness for principal and tax identifier under concurrent requests.
-6. Implement administrator page/detail/decision use cases and offset-paginated queries with explicit sorting allowlists.
-7. Extend the Audit module with a published query contract for customer decision history; do not cross module boundaries through repositories.
-8. Store decision reason as structured audit data, not by parsing an unstructured details string. Preserve append-only database protections.
-9. Update Spring MVC controllers, DTOs, RFC 9457 handlers, method security and generated OpenAPI.
-10. Add Testcontainers PostgreSQL tests for atomicity, concurrent duplicate onboarding, duplicate tax identifier, all valid/invalid lifecycle transitions, audit rollback, pagination, ownership, and role denial.
-11. Remove or replace the Angular transitional manual-subject provisioning page and its client contracts only after the target backend endpoints exist.
+6. Implement administrator page/detail/decision use cases and offset-paginated queries with explicit sorting allowlists. **Completed and backend-validated** in the current source baseline.
+7. Extend the Audit module with a published query contract for customer decision history; do not cross module boundaries through repositories. **Completed and backend-validated** for lifecycle decisions.
+8. Store decision reason as structured audit data, not by parsing an unstructured details string. Preserve append-only database protections. **Completed and backend-validated** for lifecycle decisions.
+9. Update Spring MVC controllers, DTOs, RFC 9457 handlers, method security and generated OpenAPI. **Administrator endpoints are implemented**; regenerate/reconcile OpenAPI again when the still-pending onboarding endpoints are added.
+10. Add Testcontainers PostgreSQL tests for atomicity, concurrent duplicate onboarding, duplicate tax identifier, all valid/invalid lifecycle transitions, audit rollback, pagination, ownership, and role denial. **Lifecycle, audit rollback, pagination and authorization tests are present; onboarding concurrency and tax-identifier onboarding tests remain pending with the onboarding implementation.**
+11. Remove or replace the Angular transitional manual-subject provisioning page and its client contracts after the administrator endpoints are validated. **Backend prerequisite is now satisfied; the Angular replacement remains pending.**
 12. Preserve the official Keycloak 26.8.3 image and the project's Java 25 baseline. The selected Keycloak FormAction remains a separate implementation gate: do not ship Java 25 bytecode into the official Java 21 runtime, silently compile a new provider for Java 21, assign CUSTOMER as a realm-wide default, or grant backend Users.manage. Resolve and explicitly approve a compatible role-isolation strategy before accepting public signup.
 
 ## 7. Frontend consumption sequence
