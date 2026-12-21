@@ -51,6 +51,8 @@ This mechanism does not grant any staff role and does not require the EOP backen
 
 The documentation/API compatibility is established; runtime proof on the repository's actual Keycloak 26.8.3 container remains an implementation acceptance gate. Tests must prove that a public self-registration receives CUSTOMER, receives no staff role, and that users created through administrative or other non-registration paths do not receive CUSTOMER merely because of this FormAction. The realm's default-role composite must also be inspected to ensure it does not contain CUSTOMER.
 
+**Runtime compatibility gate recorded 2026-12-21:** the user selected Option A — preserve the official `quay.io/keycloak/keycloak:26.8.3` image without a custom runtime image. Keycloak's [Supported Configurations](https://www.keycloak.org/server/supported-configurations) states that the official container image uses OpenJDK 21, while the project baseline requires Java 25 for new Java components. Java 25 class files cannot be loaded by a Java 21 runtime. Therefore, the selected Java `FormAction` cannot be implemented as Java 25 bytecode and loaded by the unchanged official container. The Keycloak documentation also describes realm default roles as applying to users created or imported through the realm; this is not an acceptable substitute because it would also affect non-self-registration users and violate role isolation. No Java 21-targeted provider, custom image, global CUSTOMER default, or backend `Users.manage` privilege is approved. Keep public signup role assignment blocked until a compatible mechanism is researched and explicitly approved. This gate does not block implementation of the PostgreSQL onboarding and administrator APIs.
+
 Do not replace this mechanism with broad realm-management privileges, Direct Access Grants, or a global CUSTOMER default role.
 
 The CUSTOMER role is an authentication/authorization claim, not evidence of commercial approval. Backend use cases must additionally verify a linked EOP account with status ACTIVE.
@@ -120,8 +122,8 @@ No Saga, XA/JTA/2PC coordinator, transactional outbox, broker, provisioning-oper
 
 1. Verify Keycloak 26.8.3 native registration, email verification, duplicate-identifier behavior, browser redirect/callback, and safe error presentation.
 2. Prove a restricted registration-flow mechanism grants only CUSTOMER to newly self-registered users, without granting global default CUSTOMER or EOP backend `Users.manage`.
-3. Finalize the authenticated onboarding API contract for checking current registration state and submitting the customer profile. Do not invent endpoint paths or DTOs before contract review.
-4. Finalize administrator list/detail, approval/rejection, suspension/reactivation APIs and pagination/filter semantics.
+3. Implement the authenticated onboarding API using the approved [Customer Onboarding and Approval API Contract](../../api/customer-onboarding-and-approval-contract.md).
+4. Implement the administrator queue/detail, approval/rejection, suspension/reactivation and decision-history APIs using the same contract.
 5. Align the customer status model and persistence constraints with PENDING_APPROVAL, ACTIVE, REJECTED, and SUSPENDED; preserve existing product ACTIVE/INACTIVE semantics.
 6. Test duplicate submissions, lost responses, PostgreSQL outage, existing identity with no customer, existing linked identity, tax-identifier conflicts, unverified email, rejected/suspended account denial, and concurrent signup requests.
 7. Verify audit, authorization, ownership, privacy, rate limiting, and fail-closed behavior.
@@ -134,4 +136,4 @@ No Saga, XA/JTA/2PC coordinator, transactional outbox, broker, provisioning-oper
 
 **Costs:** Keycloak registration and role assignment require careful realm/extension configuration; the EOP needs an onboarding-state API and administrator review APIs; customer lifecycle changes require implementation and migration; public signup needs abuse controls and explicit pending/rejected UX.
 
-**Implementation status:** this ADR records an accepted target architecture only. The current backend and Angular administrator-subject provisioning flow remain transitional implementation until replaced and validated. No source code, database migration, live Keycloak realm configuration, or frontend behavior is changed by this decision.
+**Implementation status:** this ADR records an accepted target architecture only. The detailed backend API contract is approved in [Customer Onboarding and Approval API Contract](../../api/customer-onboarding-and-approval-contract.md). The current backend and Angular administrator-subject provisioning flow remain transitional implementation until replaced and validated. Public Keycloak signup remains blocked by the explicit official-image/Java-25 compatibility gate above. No source code, database migration, live Keycloak realm configuration, or frontend behavior is changed by this ADR amendment.
