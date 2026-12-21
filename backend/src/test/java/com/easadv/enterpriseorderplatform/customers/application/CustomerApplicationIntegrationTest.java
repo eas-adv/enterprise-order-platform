@@ -178,7 +178,7 @@ class CustomerApplicationIntegrationTest {
     @Test
     void auditHistoryPreservesStructuredMetadataAsJsonb() {
         var customer = service.provision(
-                profile("33344455506"), "customer-structured-audit", admin());
+                profile("33344455508"), "customer-structured-audit", admin());
         auditRecorder.record(new AuditEvent(
                 ISSUER,
                 "admin-decision-subject",
