@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.audit.application;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -12,5 +13,10 @@ public record AuditHistoryEntry(
         String actorIssuer,
         String actorSubject,
         Instant occurredAt,
-        String details) {
+        String details,
+        Map<String, String> metadata) {
+
+    public AuditHistoryEntry {
+        metadata = metadata == null ? Map.of() : Map.copyOf(metadata);
+    }
 }
