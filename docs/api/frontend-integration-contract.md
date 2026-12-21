@@ -3,7 +3,7 @@
 - **Review date:** 2026-12-21.
 - **Source revision:** GitHub `main` customer-administration backend validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`.
 - **Purpose:** source-backed inventory of implemented endpoints plus approved target contracts for the Stage 06 Angular client. This document is not a substitute for generated OpenAPI.
-- **Status:** existing Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from source. The ADR 0012 administrator queue/detail/decision/history endpoints are implemented and backend-validated. Authenticated customer onboarding endpoints are published in source and await the documented local backend validation evidence. Reconcile generated OpenAPI against the implemented onboarding endpoints after validation. The target administrator Angular UI is still pending.
+- **Status:** existing Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from source. The ADR 0012 administrator queue/detail/decision/history endpoints are implemented and backend-validated. Authenticated customer onboarding endpoints are published in source and await the documented local backend validation evidence. Reconcile generated OpenAPI against the implemented onboarding endpoints after validation. The target administrator Angular UI is published and awaits local automated validation and live browser evidence.
 
 ## 1. Global transport and security contract
 
@@ -204,9 +204,9 @@ The OpenAPI document is generated from the implemented Spring MVC API, consisten
 
 The exact target endpoint paths, request/response DTOs, authorization, lifecycle transitions, pagination, error codes, privacy rules, transaction requirements and audit query boundary are specified in the separate [Customer Onboarding and Approval API Contract](customer-onboarding-and-approval-contract.md).
 
-That contract is the implementation baseline for ADR 0012. It replaces the earlier statement that target paths and DTOs were still undecided. The current `POST /api/customers` administrator-supplied `identitySubject` flow and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE flow remain transitional source behavior only; neither satisfies the approved target.
+That contract is the implementation baseline for ADR 0012. It replaces the earlier statement that target paths and DTOs were still undecided. The former `POST /api/customers` administrator-supplied `identitySubject` flow and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE flow have been removed from the HTTP surface; neither satisfies the approved target.
 
-The new onboarding and administrator endpoints do not exist yet. Do not implement Angular clients against them until the backend controllers, DTOs, security rules, migration, tests and generated OpenAPI are published and validated. Public signup also remains gated by the Keycloak role-isolation compatibility decision recorded in ADR 0012.
+The administrator endpoints are implemented and backend-validated. The authenticated onboarding endpoints are published in source and await the recorded local Java 25 validation evidence; Angular integration must use the published API contract. Reconcile generated OpenAPI after backend validation. The public Signup journey remains a mandatory approved requirement; the Keycloak CUSTOMER-only role-isolation compatibility issue is an implementation/acceptance gate, not a change to product scope.
 
 
 ## Approved Home, Signup, Signin and onboarding journey (ADR 0012)
