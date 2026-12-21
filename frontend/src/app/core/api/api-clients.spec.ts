@@ -65,11 +65,13 @@ describe('domain API clients', () => {
     client.get('customer/id').subscribe();
     http.expectOne('http://localhost:8080/api/admin/customers/customer%2Fid').flush({});
 
-    client.decide('customer-1', 'approval', { reason: 'Documentos conferidos.' }).subscribe();
-    const decision = http.expectOne('http://localhost:8080/api/admin/customers/customer-1/approval');
-    expect(decision.request.method).toBe('POST');
-    expect(decision.request.body).toEqual({ reason: 'Documentos conferidos.' });
-    decision.flush({});
+    for (const command of ['approval', 'rejection', 'suspension', 'reactivation'] as const) {
+      client.decide('customer-1', command, { reason: 'Documentos conferidos.' }).subscribe();
+      const decision = http.expectOne(`http://localhost:8080/api/admin/customers/customer-1/${command}`);
+      expect(decision.request.method).toBe('POST');
+      expect(decision.request.body).toEqual({ reason: 'Documentos conferidos.' });
+      decision.flush({});
+    }
 
     client.decisions('customer-1', { page: 1, size: 5 }).subscribe();
     const history = http.expectOne((request) => request.url.endsWith('/api/admin/customers/customer-1/decisions'));
