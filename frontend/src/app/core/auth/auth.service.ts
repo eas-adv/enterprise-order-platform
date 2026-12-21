@@ -63,6 +63,12 @@ export class AuthService {
     this.oidc.authorize();
   }
 
+  signUp(): void {
+    this.oidc.authorize(undefined, {
+      customParams: { prompt: 'create' },
+    });
+  }
+
   signOut(): void {
     this.oidc.logoff().subscribe();
   }
