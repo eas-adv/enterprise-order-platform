@@ -20,14 +20,5 @@ export class CustomersApiClient {
     return this.api.put<CustomerProfileRequest, CustomerResponse>('/api/customers/me', request);
   }
 
-  provision(request: ProvisionCustomerRequest): Observable<CustomerResponse> {
-    return this.api.post<ProvisionCustomerRequest, CustomerResponse>('/api/customers', request);
-  }
 
-  changeStatus(customerId: string, request: ChangeCustomerStatusRequest): Observable<CustomerResponse> {
-    return this.api.patch<ChangeCustomerStatusRequest, CustomerResponse>(
-      `/api/customers/${encodeURIComponent(customerId)}/status`,
-      request,
-    );
-  }
 }
