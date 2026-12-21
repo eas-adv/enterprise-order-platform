@@ -74,9 +74,6 @@ public record Customer(
 
     public Customer changeStatus(CustomerStatus next, Instant now) {
         Objects.requireNonNull(next, "Next customer status is required");
-        if (status == next) {
-            return this;
-        }
         boolean allowed = switch (status) {
             case PENDING_APPROVAL -> next == CustomerStatus.ACTIVE || next == CustomerStatus.REJECTED;
             case ACTIVE -> next == CustomerStatus.SUSPENDED;
@@ -84,7 +81,7 @@ public record Customer(
             case REJECTED -> false;
         };
         if (!allowed) {
-            throw new IllegalStateException("Customer lifecycle transition is not allowed");
+            throw new CustomerLifecycleConflictException();
         }
         return new Customer(id, type, fullName, legalName, tradeName, taxIdentifier, email, phone,
                 next, createdAt, now);
