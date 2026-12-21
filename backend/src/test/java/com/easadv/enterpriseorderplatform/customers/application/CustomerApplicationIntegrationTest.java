@@ -12,6 +12,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -250,5 +251,22 @@ class CustomerApplicationIntegrationTest {
                                 .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.commercialName").value("API Customer"));
+    }
+}
+
+
+    @Test
+    void repeatedLifecycleDecisionReturnsConflictProblemDetail() throws Exception {
+        var customer = service.provision(
+                profile("45678912364"), "customer-repeat-decision", admin());
+
+        mockMvc.perform(patch("/api/customers/" + customer.id() + "/status")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("admin-repeat-decision"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"status\":\"ACTIVE\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.code").value("customer-lifecycle-conflict"));
     }
 }
