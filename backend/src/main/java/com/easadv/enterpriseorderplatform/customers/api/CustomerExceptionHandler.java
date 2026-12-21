@@ -12,7 +12,9 @@ public class CustomerExceptionHandler {
  ResponseEntity<ProblemDetail> invalid(IllegalArgumentException e) { return problem(HttpStatus.BAD_REQUEST,"invalid-customer-request",e.getMessage()); }
  @ExceptionHandler(MethodArgumentNotValidException.class)
  ResponseEntity<ProblemDetail> validation(MethodArgumentNotValidException e) {
-  return problem(HttpStatus.BAD_REQUEST,"invalid-customer-request","Customer request contains missing or invalid fields");
+  boolean decision = e.getParameter().getParameterType().equals(CustomerDecisionRequest.class);
+  return problem(HttpStatus.BAD_REQUEST, decision ? "invalid-customer-decision" : "invalid-customer-request",
+   decision ? "Customer decision reason must contain 1 to 500 characters" : "Customer request contains missing or invalid fields");
  }
  @ExceptionHandler(CustomerLifecycleConflictException.class)
  ResponseEntity<ProblemDetail> lifecycleConflict(CustomerLifecycleConflictException e) {
