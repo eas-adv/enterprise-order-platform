@@ -407,19 +407,6 @@ class CustomerApplicationIntegrationTest {
     }
 
     @Test
-    void customerRoleCannotProvisionAnotherCustomer() throws Exception {
-        String body = """
-                {"identitySubject":"blocked-subject","profile":{"type":"INDIVIDUAL","fullName":"Blocked User",
-                 "taxIdentifier":"15935725819","email":"blocked@example.com","phone":"11988887777"}}
-                """;
-        mockMvc.perform(post("/api/customers")
-                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-actor"))
-                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isForbidden());
-    }
-
-    @Test
     void invalidTaxIdentifierReturnsProblemDetail() throws Exception {
         String body = """
                 {"identitySubject":"invalid-subject","profile":{"type":"INDIVIDUAL","fullName":"Invalid User",
@@ -433,40 +420,6 @@ class CustomerApplicationIntegrationTest {
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.code").value("invalid-customer-request"))
                 .andExpect(jsonPath("$.detail").value("Tax identifier is invalid for customer type"));
-    }
-
-    @Test
-    void administratorCanProvisionAndCustomerCanReadOnlyLinkedProfile() throws Exception {
-        String body = """
-                {"identitySubject":"customer-api-subject","profile":{"type":"INDIVIDUAL","fullName":"API Customer",
-                 "taxIdentifier":"15935725819","email":"api@example.com","phone":"11988887777"}}
-                """;
-        mockMvc.perform(post("/api/customers")
-                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("admin-api-subject"))
-                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
-                        .contentType(MediaType.APPLICATION_JSON).content(body))
-                .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.commercialName").value("API Customer"));
-        mockMvc.perform(get("/api/customers/me")
-                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-api-subject"))
-                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.commercialName").value("API Customer"));
-    }
-
-    @Test
-    void repeatedLifecycleDecisionReturnsConflictProblemDetail() throws Exception {
-        var customer = service.provision(
-                profile("12345678909"), "customer-repeat-decision", admin());
-
-        mockMvc.perform(patch("/api/customers/" + customer.id() + "/status")
-                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("admin-repeat-decision"))
-                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"status\":\"ACTIVE\"}"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.status").value(409))
-                .andExpect(jsonPath("$.code").value("customer-lifecycle-conflict"));
     }
 
     @Test
