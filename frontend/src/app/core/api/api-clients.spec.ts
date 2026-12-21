@@ -32,6 +32,25 @@ describe('domain API clients', () => {
   it('uses customer self-service endpoints with typed payloads', () => {
     const client = TestBed.inject(CustomersApiClient);
 
+    client.getOnboardingState().subscribe();
+    const onboardingState = http.expectOne('http://localhost:8080/api/customers/me/onboarding');
+    expect(onboardingState.request.method).toBe('GET');
+    onboardingState.flush({ state: 'NOT_STARTED', customer: null });
+
+    const onboardingRequest = {
+      type: 'INDIVIDUAL' as const,
+      fullName: 'Ana da Silva',
+      taxIdentifier: '12345678901',
+      email: 'ana@example.test',
+      phone: '+5511999999999',
+    };
+    client.submitOnboarding(onboardingRequest).subscribe();
+    const onboardingSubmit = http.expectOne('http://localhost:8080/api/customers/me/onboarding');
+    expect(onboardingSubmit.request.method).toBe('POST');
+    expect(onboardingSubmit.request.body).toEqual(onboardingRequest);
+    expect(onboardingSubmit.request.body.identitySubject).toBeUndefined();
+    onboardingSubmit.flush({ state: 'PENDING_APPROVAL', customer: {} });
+
     client.getOwnProfile().subscribe();
     const get = http.expectOne('http://localhost:8080/api/customers/me');
     expect(get.request.method).toBe('GET');
