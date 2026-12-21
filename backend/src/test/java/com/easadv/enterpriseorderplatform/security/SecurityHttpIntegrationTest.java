@@ -376,8 +376,8 @@ class SecurityHttpIntegrationTest {
                 .issuer(configuredIssuer)
                 .subject("administrator-role-matrix"))
                 .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"));
-        mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
-                        .contentType("application/json").content("{\"status\":\"SUSPENDED\"}")
+        mockMvc.perform(post("/api/admin/customers/00000000-0000-0000-0000-000000000001/approval")
+                        .contentType("application/json").content("{\"reason\":\"role matrix\"}")
                         .with(administrator))
                 .andExpect(status().isNotFound());
         mockMvc.perform(post("/api/inventory/products/00000000-0000-0000-0000-000000000001/opening-balance")
