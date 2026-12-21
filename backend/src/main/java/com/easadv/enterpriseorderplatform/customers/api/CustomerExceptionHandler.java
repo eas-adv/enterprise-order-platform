@@ -9,7 +9,7 @@ import java.net.URI;
 @RestControllerAdvice(assignableTypes = {CustomerController.class, AdminCustomerController.class})
 public class CustomerExceptionHandler {
  @ExceptionHandler(IllegalArgumentException.class)
- ResponseEntity<ProblemDetail> invalid(IllegalArgumentException e) { return problem(HttpStatus.BAD_REQUEST,"invalid-customer",e.getMessage()); }
+ ResponseEntity<ProblemDetail> invalid(IllegalArgumentException e) { return problem(HttpStatus.BAD_REQUEST,"invalid-customer-request",e.getMessage()); }
  @ExceptionHandler(MethodArgumentNotValidException.class)
  ResponseEntity<ProblemDetail> validation(MethodArgumentNotValidException e) {
   return problem(HttpStatus.BAD_REQUEST,"invalid-customer-request","Customer request contains missing or invalid fields");
