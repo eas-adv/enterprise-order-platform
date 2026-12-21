@@ -71,6 +71,16 @@ public class CustomerApplicationService implements CustomerDirectory {
     }
 
     @Transactional(readOnly = true)
+    public CustomerPage listForAdministration(CustomerStatus status, CustomerPageRequest request) {
+        return customers.findPage(status, request);
+    }
+
+    @Transactional(readOnly = true)
+    public Customer getForAdministration(UUID customerId) {
+        return customers.findById(customerId).orElseThrow(CustomerNotFoundException::new);
+    }
+
+    @Transactional(readOnly = true)
     public Customer getOwnProfile(String issuer, String subject) {
         UUID id = resolveCustomerId(issuer, subject);
         return customers.findById(id).orElseThrow(CustomerNotFoundException::new);
