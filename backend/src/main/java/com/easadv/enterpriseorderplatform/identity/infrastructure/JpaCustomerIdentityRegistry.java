@@ -25,7 +25,7 @@ public class JpaCustomerIdentityRegistry implements CustomerIdentityRegistry, Cu
     public void lockForOnboarding(String issuer, String subject) {
         String lockKey = issuer.length() + ":" + issuer + subject;
         entityManager.createNativeQuery(
-                        "SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))")
+                        "SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))) AS onboarding_lock")
                 .setParameter("lock_key", lockKey)
                 .getSingleResult();
     }
