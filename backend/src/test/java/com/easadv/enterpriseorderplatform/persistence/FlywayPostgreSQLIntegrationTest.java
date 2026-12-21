@@ -15,7 +15,7 @@ class FlywayPostgreSQLIntegrationTest {
   Flyway flyway=Flyway.configure().dataSource(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword())
    .locations("classpath:db/migration").load();
   var result=flyway.migrate();
-  assertEquals(9,result.migrationsExecuted,"All global migrations through customer approval lifecycle V9 must execute");
+  assertEquals(10,result.migrationsExecuted,"All global migrations through structured audit metadata V10 must execute");
   String query="""
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
    ('identity','customers','catalog','inventory','orders','processing','notifications','audit')
@@ -24,6 +24,14 @@ class FlywayPostgreSQLIntegrationTest {
   try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword());
    Statement s=c.createStatement();ResultSet rs=s.executeQuery(query)) {
    rs.next();assertEquals(8,rs.getInt(1),"All eight module schemas must belong to migration user");
+  }
+  try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword());
+   Statement s=c.createStatement();ResultSet rs=s.executeQuery("""
+    SELECT data_type, udt_name FROM information_schema.columns
+    WHERE table_schema='audit' AND table_name='audit_record' AND column_name='metadata'
+    """)) {
+   rs.next();
+   assertEquals("jsonb",rs.getString("udt_name"),"Audit metadata must use PostgreSQL JSONB");
   }
   try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword());
    Statement s=c.createStatement();ResultSet rs=s.executeQuery("""
