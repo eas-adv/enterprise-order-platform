@@ -1,11 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
-import {
-  ChangeCustomerStatusRequest,
-  CustomerProfileRequest,
-  CustomerResponse,
-  ProvisionCustomerRequest,
-} from './api-contracts';
+import { CustomerProfileRequest, CustomerResponse } from './api-contracts';
 import { ApiHttpClient } from '../http/api-http-client';
 
 @Injectable({ providedIn: 'root' })
@@ -19,6 +14,4 @@ export class CustomersApiClient {
   updateOwnProfile(request: CustomerProfileRequest): Observable<CustomerResponse> {
     return this.api.put<CustomerProfileRequest, CustomerResponse>('/api/customers/me', request);
   }
-
-
 }
