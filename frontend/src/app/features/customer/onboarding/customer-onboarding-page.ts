@@ -27,7 +27,7 @@ type ViewState = 'loading' | 'load-error' | 'form' | 'submitting' | 'status';
         <p>{{ errorMessage }}</p>
         <button class="secondary-button" type="button" (click)="loadState()">Tentar novamente</button>
       </section>
-    } @else if (viewState === 'form') {
+    } @else if (viewState === 'form' || viewState === 'submitting') {
       @if (errorMessage) {
         <p class="feedback error" role="alert">{{ errorMessage }}</p>
       }
