@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
 import { routes } from './app.routes';
 import { roleGuard } from './core/auth/role.guard';
+import { customerOnboardingEntryGuard } from './core/auth/customer-onboarding-entry.guard';
 
 describe('Application routes', () => {
   beforeEach(() => {
@@ -60,6 +61,17 @@ describe('Application routes', () => {
       const route = routes.find((item) => item.path === path);
       expect(route?.data?.['roles']).toEqual(roles);
     }
+  });
+
+  it('should require completed customer onboarding before customer features', () => {
+    const customerRoutes = ['perfil', 'catalogo', 'estoque', 'pedidos', 'meus-pedidos'];
+    for (const path of customerRoutes) {
+      const route = routes.find((item) => item.path === path);
+      expect(route?.canActivate).toContain(customerOnboardingEntryGuard);
+    }
+    const onboardingRoute = routes.find((item) => item.path === 'cadastro');
+    expect(onboardingRoute?.canActivate).not.toContain(customerOnboardingEntryGuard);
+    expect(routes.find((item) => item.path === '')?.canActivate).toContain(customerOnboardingEntryGuard);
   });
 
   it('should keep the access-denied route available without a role guard', () => {
