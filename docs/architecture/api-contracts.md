@@ -57,7 +57,7 @@ Enforce roles and resource ownership server-side. Generate OpenAPI from implemen
 
 ## Customer signup, onboarding and approval — target contract (ADR 0012)
 
-The existing `POST /api/customers` administrator-provisioning contract and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE contract are transitional implementation only. The administrator-supplied `identitySubject` is not part of the approved target and must be removed when the new onboarding API is delivered.
+The former `POST /api/customers` administrator-provisioning contract and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE contract have been removed from the HTTP surface. The administrator-supplied `identitySubject` is not part of the approved target and must not be reintroduced. The approved customer self-service onboarding and administrator lifecycle endpoints are specified in the [Customer Onboarding and Approval API Contract](../api/customer-onboarding-and-approval-contract.md).
 
 The detailed, approved implementation contract—including exact routes, request/response schemas, status transitions, authorization, pagination, errors, transaction rules, audit query boundary, migration requirements and acceptance tests—is maintained in [Customer Onboarding and Approval API Contract](../api/customer-onboarding-and-approval-contract.md). That document is authoritative for the new Customers API surface and is aligned with ADR 0012.
 
