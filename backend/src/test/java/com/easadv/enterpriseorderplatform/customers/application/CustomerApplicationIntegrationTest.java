@@ -62,6 +62,9 @@ class CustomerApplicationIntegrationTest {
     AuditRecorder auditRecorder;
 
     @Autowired
+    CustomerStore customerStore;
+
+    @Autowired
     MockMvc mockMvc;
 
     @Autowired
@@ -151,6 +154,117 @@ class CustomerApplicationIntegrationTest {
         service.changeStatus(customer.id(), CustomerStatus.SUSPENDED, admin());
         assertEquals(2, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?", Integer.class, customer.id()));
+    }
+
+    private com.easadv.enterpriseorderplatform.customers.domain.Customer pendingCustomer(String cpf) {
+        var now = Instant.now();
+        var pending = com.easadv.enterpriseorderplatform.customers.domain.Customer.createPending(
+                UUID.randomUUID(), CustomerType.INDIVIDUAL, "Pending Customer", null, null,
+                cpf, "pending-" + cpf + "@example.com", "+5511999999999", now);
+        return customerStore.save(pending);
+    }
+
+    @Test
+    void administrativeDecisionsApplyAllowedLifecycleAndRecordStructuredAudit() {
+        var customer = pendingCustomer("45678912364");
+
+        var approved = service.applyDecision(
+                customer.id(), CustomerDecision.APPROVE, "  Documents verified  ", admin());
+        assertEquals(CustomerStatus.ACTIVE, approved.status());
+
+        var suspended = service.applyDecision(
+                customer.id(), CustomerDecision.SUSPEND, "Risk review opened", admin());
+        assertEquals(CustomerStatus.SUSPENDED, suspended.status());
+
+        var reactivated = service.applyDecision(
+                customer.id(), CustomerDecision.REACTIVATE, "Risk review cleared", admin());
+        assertEquals(CustomerStatus.ACTIVE, reactivated.status());
+
+        var history = service.getDecisionHistory(customer.id(), 0, 10);
+        assertEquals(3, history.totalElements());
+        assertEquals("CUSTOMER_APPROVED", history.entries().get(0).action());
+        assertEquals("PENDING_APPROVAL", history.entries().get(0).from());
+        assertEquals("ACTIVE", history.entries().get(0).to());
+        assertEquals("Documents verified", history.entries().get(0).reason());
+        assertEquals("admin-subject", history.entries().get(0).actorSubject());
+        assertNotNull(history.entries().get(0).occurredAt());
+        assertEquals("CUSTOMER_SUSPENDED", history.entries().get(1).action());
+        assertEquals("CUSTOMER_REACTIVATED", history.entries().get(2).action());
+    }
+
+    @Test
+    void rejectionIsTerminalAndHasItsOwnDecisionAction() {
+        var customer = pendingCustomer("39053344705");
+
+        var rejected = service.applyDecision(
+                customer.id(), CustomerDecision.REJECT, "Required documents were not provided", admin());
+
+        assertEquals(CustomerStatus.REJECTED, rejected.status());
+        assertThrows(com.easadv.enterpriseorderplatform.customers.domain.CustomerLifecycleConflictException.class,
+                () -> service.applyDecision(customer.id(), CustomerDecision.APPROVE,
+                        "Attempt to reverse rejection", admin()));
+        var history = service.getDecisionHistory(customer.id(), 0, 10);
+        assertEquals(1, history.totalElements());
+        assertEquals("CUSTOMER_REJECTED", history.entries().getFirst().action());
+    }
+
+    @Test
+    void administrativeDecisionValidatesReasonAndAuthenticatedActor() {
+        var customer = pendingCustomer("98765432100");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.applyDecision(customer.id(), CustomerDecision.APPROVE, "  ", admin()));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.applyDecision(customer.id(), CustomerDecision.APPROVE, "x".repeat(501), admin()));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.applyDecision(customer.id(), CustomerDecision.APPROVE,
+                        "Valid reason", new CustomerActor("https://untrusted.example", "admin")));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.applyDecision(customer.id(), CustomerDecision.APPROVE,
+                        "Valid reason", new CustomerActor(ISSUER, " ")));
+
+        assertEquals(CustomerStatus.PENDING_APPROVAL,
+                customerStore.findById(customer.id()).orElseThrow().status());
+        assertEquals(0, service.getDecisionHistory(customer.id(), 0, 10).totalElements());
+    }
+
+    @Test
+    void decisionHistoryFiltersOutNonDecisionAuditEventsBeforePagination() {
+        var customer = pendingCustomer("11144477735");
+        auditRecorder.record(new AuditEvent(
+                ISSUER, "admin-subject", "CUSTOMER_PROFILE_UPDATED", "CUSTOMER",
+                customer.id(), Instant.now(), "profile=updated"));
+        service.applyDecision(customer.id(), CustomerDecision.APPROVE, "Documents verified", admin());
+        auditRecorder.record(new AuditEvent(
+                ISSUER, "admin-subject", "CUSTOMER_PROVISIONED", "CUSTOMER",
+                customer.id(), Instant.now(), "legacy event"));
+
+        var firstPage = service.getDecisionHistory(customer.id(), 0, 1);
+        assertEquals(1, firstPage.totalElements());
+        assertEquals(1, firstPage.totalPages());
+        assertEquals(1, firstPage.entries().size());
+        assertEquals("CUSTOMER_APPROVED", firstPage.entries().getFirst().action());
+    }
+
+    @Test
+    void administrativeDecisionAuditFailureRollsBackCustomerStatus() {
+        var customer = pendingCustomer("74185296355");
+        int auditBefore = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",
+                Integer.class, customer.id());
+        rejectAuditInserts();
+        try {
+            assertThrows(RuntimeException.class,
+                    () -> service.applyDecision(customer.id(), CustomerDecision.APPROVE,
+                            "Documents verified", admin()));
+            assertEquals(CustomerStatus.PENDING_APPROVAL,
+                    customerStore.findById(customer.id()).orElseThrow().status());
+            assertEquals(auditBefore, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?",
+                    Integer.class, customer.id()));
+        } finally {
+            removeAuditFailure();
+        }
     }
 
     @Test
