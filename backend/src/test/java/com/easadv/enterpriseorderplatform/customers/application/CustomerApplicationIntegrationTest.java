@@ -2,7 +2,9 @@ package com.easadv.enterpriseorderplatform.customers.application;
 
 import com.easadv.enterpriseorderplatform.customers.domain.CustomerStatus;
 import com.easadv.enterpriseorderplatform.customers.domain.CustomerType;
+import com.easadv.enterpriseorderplatform.audit.application.AuditEvent;
 import com.easadv.enterpriseorderplatform.audit.application.AuditHistoryQuery;
+import com.easadv.enterpriseorderplatform.audit.application.AuditRecorder;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,6 +27,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -53,6 +57,9 @@ class CustomerApplicationIntegrationTest {
 
     @Autowired
     AuditHistoryQuery auditHistory;
+
+    @Autowired
+    AuditRecorder auditRecorder;
 
     @Autowired
     MockMvc mockMvc;
@@ -166,6 +173,33 @@ class CustomerApplicationIntegrationTest {
         assertEquals("admin-subject", firstPage.entries().getFirst().actorSubject());
         assertEquals(0, auditHistory.findByAggregate(
                 "CUSTOMER", UUID.randomUUID(), 0, 10).totalElements());
+    }
+
+    @Test
+    void auditHistoryPreservesStructuredMetadataAsJsonb() {
+        var customer = service.provision(
+                profile("33344455506"), "customer-structured-audit", admin());
+        auditRecorder.record(new AuditEvent(
+                ISSUER,
+                "admin-decision-subject",
+                "CUSTOMER_APPROVED",
+                "CUSTOMER",
+                customer.id(),
+                Instant.now(),
+                "",
+                Map.of("from", "PENDING_APPROVAL", "to", "ACTIVE",
+                        "reason", "Documents reviewed and verified")));
+
+        var history = auditHistory.findByAggregate("CUSTOMER", customer.id(), 0, 10);
+        var decision = history.entries().getLast();
+
+        assertEquals("CUSTOMER_APPROVED", decision.action());
+        assertEquals("PENDING_APPROVAL", decision.metadata().get("from"));
+        assertEquals("ACTIVE", decision.metadata().get("to"));
+        assertEquals("Documents reviewed and verified", decision.metadata().get("reason"));
+        assertEquals("object", jdbc.queryForObject(
+                "SELECT jsonb_typeof(metadata) FROM audit.audit_record WHERE action='CUSTOMER_APPROVED' AND aggregate_id=?",
+                String.class, customer.id()));
     }
 
     @Test
