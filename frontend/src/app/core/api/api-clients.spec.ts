@@ -1,9 +1,9 @@
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import {
+  AdminCustomersApiClient,
   CatalogApiClient,
   CustomersApiClient,
   InventoryApiClient,
@@ -28,7 +28,7 @@ describe('domain API clients', () => {
 
   afterEach(() => http.verify());
 
-  it('uses the customer self-service and administrator endpoints with typed payloads', () => {
+  it('uses customer self-service endpoints with typed payloads', () => {
     const client = TestBed.inject(CustomersApiClient);
 
     client.getOwnProfile().subscribe();
@@ -46,24 +46,35 @@ describe('domain API clients', () => {
     expect(update.request.method).toBe('PUT');
     expect(update.request.body.type).toBe('INDIVIDUAL');
     update.flush({});
+  });
 
-    client.provision({
-      identitySubject: 'keycloak-subject',
-      profile: {
-        type: 'LEGAL_ENTITY',
-        taxIdentifier: '00000000000000',
-        email: 'company@example.test',
-        phone: '1133334444',
-      },
-    }).subscribe();
-    const provision = http.expectOne('http://localhost:8080/api/customers');
-    expect(provision.request.method).toBe('POST');
-    provision.flush({});
+  it('uses administrator queue, detail, lifecycle decision and paginated history contracts', () => {
+    const client = TestBed.inject(AdminCustomersApiClient);
 
-    client.changeStatus('customer/id', { status: 'INACTIVE' }).subscribe();
-    const status = http.expectOne('http://localhost:8080/api/customers/customer%2Fid/status');
-    expect(status.request.method).toBe('PATCH');
-    status.flush({});
+    client.list({ status: 'PENDING_APPROVAL', page: 2, size: 10, sortBy: 'createdAt', direction: 'DESC' }).subscribe();
+    const list = http.expectOne((request) => request.url.endsWith('/api/admin/customers'));
+    expect(list.request.method).toBe('GET');
+    expect(list.request.params.get('status')).toBe('PENDING_APPROVAL');
+    expect(list.request.params.get('page')).toBe('2');
+    expect(list.request.params.get('size')).toBe('10');
+    expect(list.request.params.get('sortBy')).toBe('createdAt');
+    expect(list.request.params.get('direction')).toBe('DESC');
+    list.flush({ content: [], page: 2, size: 10, totalElements: 0, totalPages: 0 });
+
+    client.get('customer/id').subscribe();
+    http.expectOne('http://localhost:8080/api/admin/customers/customer%2Fid').flush({});
+
+    client.decide('customer-1', 'approval', { reason: 'Documentos conferidos.' }).subscribe();
+    const decision = http.expectOne('http://localhost:8080/api/admin/customers/customer-1/approval');
+    expect(decision.request.method).toBe('POST');
+    expect(decision.request.body).toEqual({ reason: 'Documentos conferidos.' });
+    decision.flush({});
+
+    client.decisions('customer-1', { page: 1, size: 5 }).subscribe();
+    const history = http.expectOne((request) => request.url.endsWith('/api/admin/customers/customer-1/decisions'));
+    expect(history.request.params.get('page')).toBe('1');
+    expect(history.request.params.get('size')).toBe('5');
+    history.flush({ content: [], page: 1, size: 5, totalElements: 0, totalPages: 0 });
   });
 
   it('uses catalog query contracts and product CRUD endpoints', () => {
