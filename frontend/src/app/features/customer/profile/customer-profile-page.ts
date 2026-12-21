@@ -41,8 +41,8 @@ type ViewState = 'loading' | 'ready' | 'saving' | 'load-error';
             <h2 id="profile-section-title">Dados cadastrais</h2>
             <p>As informações são atualizadas diretamente no cadastro da plataforma.</p>
           </div>
-          <span class="status" [class.inactive]="profile?.status === 'INACTIVE'">
-            {{ profile?.status === 'ACTIVE' ? 'Cadastro ativo' : 'Cadastro inativo' }}
+          <span class="status" [class.inactive]="profile?.status !== 'ACTIVE'">
+            {{ profile ? statusLabel(profile.status) : 'Cadastro' }}
           </span>
         </div>
 
@@ -282,6 +282,15 @@ export class CustomerProfilePage implements OnInit {
         this.state = 'ready';
       },
     });
+  }
+
+  statusLabel(status: CustomerResponse['status']): string {
+    switch (status) {
+      case 'PENDING_APPROVAL': return 'Aguardando aprovação';
+      case 'ACTIVE': return 'Cadastro ativo';
+      case 'REJECTED': return 'Cadastro rejeitado';
+      case 'SUSPENDED': return 'Cadastro suspenso';
+    }
   }
 
   private applyTypeValidators(type: CustomerProfileRequest['type']): void {
