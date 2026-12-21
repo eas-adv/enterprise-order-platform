@@ -1,6 +1,6 @@
 # Stage 06 — Angular Frontend
 
-- **Status (reviewed 2026-12-21):** Steps 01–04 and 06–07 are accepted. Step 05 signin is accepted; public Keycloak signup remains blocked by the approved runtime-compatibility gate. Step 08 authenticated customer self-service onboarding endpoints are published on `main` and await backend validation; Angular onboarding integration and live API/browser acceptance remain pending. Public Keycloak signup remains blocked by the approved role-isolation compatibility gate; existing customer profile/catalog/order experiences are not yet lifecycle-integrated. Step 10 administrator review/approval API is implemented and backend-validated; the target Angular replacement is published but awaits local automated validation and live ADMINISTRATOR browser acceptance. Steps 09 and 11 remain pending. Steps 12–13 remain pending.
+- **Status (reviewed 2026-12-21):** Steps 01–04 and 06–07 are accepted. Step 05 signin is accepted; public Keycloak signup remains blocked by the approved runtime-compatibility gate. Step 08 authenticated customer self-service onboarding endpoints are published on `main` and await backend validation; Angular onboarding integration and live API/browser acceptance remain pending. Public Signup remains required; its secure role-isolation implementation/acceptance is pending; existing customer profile/catalog/order experiences are not yet lifecycle-integrated. Step 10 administrator review/approval API is implemented and backend-validated; the target Angular replacement is published but awaits local automated validation and live ADMINISTRATOR browser acceptance. Steps 09 and 11 remain pending. Steps 12–13 remain pending.
 - **Planning date:** 2026-12-17.
 - **Source baseline:** GitHub `main` includes the customer-administration backend validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624` and the target Angular administration implementation at `957cebe49b0fedac321585ff7010f2daf671701a`. Frontend acceptance evidence remains recorded at the individual validated commits in the execution log.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
@@ -385,7 +385,7 @@ See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md), [API
 
 ## 2026-12-21 — Customer onboarding and approval contract consolidation
 
-- **Status:** ADR 0012 remains the approved target. The administrator review/approval API is now implemented and backend-validated; authenticated customer onboarding endpoints remain unimplemented. Angular must consume only published, validated backend endpoints.
+- **Status:** ADR 0012 remains the approved target. The administrator review/approval API is implemented and backend-validated; authenticated customer onboarding endpoints are published in source and await local Java 25 validation. Angular must consume only published, validated backend endpoints.
 - **Source revision:** GitHub `main`, customer-administration validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`.
 - **Canonical contract:** [Customer Onboarding and Approval API Contract](../api/customer-onboarding-and-approval-contract.md), aligned with ADR 0012.
 
@@ -406,7 +406,7 @@ The current backend has advanced beyond the original contract-publication audit:
 - `POST /api/customers/me/onboarding` for profile-only submission; backend derives issuer/subject from JWT and creates PENDING_APPROVAL customer + Identity link + audit in one transaction, resolving identical retries without duplicates.
 - Generated OpenAPI reconciliation for these two onboarding endpoints after implementation.
 
-The old `POST /api/customers` manual-subject provisioning and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE operations remain in source as transitional APIs. They are not the approved customer lifecycle and must not be used by the target Angular administrator experience.
+The old `POST /api/customers` manual-subject provisioning and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE operations have been removed from the HTTP surface. Do not reintroduce them.
 
 ### Approved target lifecycle and persistence
 
@@ -418,13 +418,13 @@ The old `POST /api/customers` manual-subject provisioning and `PATCH /api/custom
 
 ### Keycloak runtime compatibility gate
 
-The user selected Option A: preserve the official Keycloak 26.8.3 image. The official container uses OpenJDK 21, while the project requires Java 25 for new Java components. A Java 25 FormAction provider cannot be loaded by the unchanged Java 21 container runtime. Realm-wide default CUSTOMER roles would violate the requirement that non-self-registration users must not receive CUSTOMER. Do not create a custom image, compile a provider for Java 21, assign CUSTOMER globally, or grant backend Users.manage without a separately approved decision. Public signup role assignment remains blocked; PostgreSQL onboarding and administrator API work can proceed independently.
+The user selected Option A: preserve the official Keycloak 26.8.3 image. The official container uses OpenJDK 21, while the project requires Java 25 for new Java components. A Java 25 FormAction provider cannot be loaded by the unchanged Java 21 container runtime. Realm-wide default CUSTOMER roles would violate the requirement that non-self-registration users must not receive CUSTOMER. Do not create a custom image, compile a provider for Java 21, assign CUSTOMER globally, or grant backend Users.manage without a separately approved decision. This remains a secure role-assignment implementation gate only; public Signup is still mandatory under ADR 0012 and must not be removed or indefinitely deferred.
 
 ### Implementation order
 
-1. Implement and validate the backend customer onboarding state/submission endpoints and their transaction/idempotency tests.
+1. Run and accept the published backend customer onboarding state/submission endpoints and their transaction/idempotency tests using the synchronized local Java 25 validation workflow.
 2. Regenerate and reconcile OpenAPI for the onboarding endpoints; update the source-backed frontend integration inventory.
-3. Replace the transitional manual-subject Angular page/client with the administrator review queue, details, decisions and history using the already validated API.
+3. Validate the published replacement administrator Angular page/client (review queue, details, decisions and history) using the synchronized local frontend workflow and live browser evidence.
 4. Implement Angular onboarding states and profile form after the backend endpoints are validated.
 5. Continue the already-approved public Signup implementation by resolving the Keycloak role-isolation compatibility gate; do not treat the gate as a change to the product decision.
 6. Continue Steps 09 and 11 as independent staff-workflow vertical slices, then complete Step 12 browser/quality acceptance.
