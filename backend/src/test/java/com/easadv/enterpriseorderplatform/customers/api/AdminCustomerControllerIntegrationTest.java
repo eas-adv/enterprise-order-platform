@@ -23,6 +23,8 @@ import java.util.UUID;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import org.springframework.http.MediaType;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -134,6 +136,122 @@ class AdminCustomerControllerIntegrationTest {
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/admin/customers/{customerId}", UUID.randomUUID()).with(customer))
+                .andExpect(status().isForbidden());
+    }
+
+
+    @Test
+    void administratorCanApplyLifecycleDecisionsAndReadChronologicalHistory() throws Exception {
+        Customer pending = saveCustomer("Decision Lifecycle", CustomerStatus.PENDING_APPROVAL);
+        Customer rejected = saveCustomer("Decision Rejected", CustomerStatus.PENDING_APPROVAL);
+        var administrator = administrator();
+
+        mockMvc.perform(post("/api/admin/customers/{customerId}/approval", pending.id())
+                        .with(administrator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Application documents verified\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        mockMvc.perform(post("/api/admin/customers/{customerId}/suspension", pending.id())
+                        .with(administrator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Compliance review required\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("SUSPENDED"));
+
+        mockMvc.perform(post("/api/admin/customers/{customerId}/reactivation", pending.id())
+                        .with(administrator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Compliance review completed\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        mockMvc.perform(post("/api/admin/customers/{customerId}/rejection", rejected.id())
+                        .with(administrator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Required documents were not provided\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("REJECTED"));
+
+        mockMvc.perform(get("/api/admin/customers/{customerId}/decisions", pending.id())
+                        .param("page", "0")
+                        .param("size", "10")
+                        .with(administrator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.size").value(10))
+                .andExpect(jsonPath("$.totalElements").value(3))
+                .andExpect(jsonPath("$.content[0].action").value("CUSTOMER_APPROVED"))
+                .andExpect(jsonPath("$.content[0].actorSubject").value("admin-customer-review"))
+                .andExpect(jsonPath("$.content[0].reason").value("Application documents verified"))
+                .andExpect(jsonPath("$.content[0].actorIssuer").doesNotExist())
+                .andExpect(jsonPath("$.content[0].from").doesNotExist())
+                .andExpect(jsonPath("$.content[1].action").value("CUSTOMER_SUSPENDED"))
+                .andExpect(jsonPath("$.content[2].action").value("CUSTOMER_REACTIVATED"));
+
+        mockMvc.perform(get("/api/admin/customers/{customerId}/decisions", rejected.id())
+                        .with(administrator))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.content[0].action").value("CUSTOMER_REJECTED"));
+    }
+
+    @Test
+    void decisionEndpointsValidateReasonAndLifecycleConflicts() throws Exception {
+        Customer pending = saveCustomer("Decision Validation", CustomerStatus.PENDING_APPROVAL);
+        var administrator = administrator();
+
+        mockMvc.perform(post("/api/admin/customers/{customerId}/approval", pending.id())
+                        .with(administrator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"   \"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid-customer-decision"));
+
+        mockMvc.perform(post("/api/admin/customers/{customerId}/approval", pending.id())
+                        .with(administrator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"" + "x".repeat(501) + "\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid-customer-decision"));
+
+        mockMvc.perform(post("/api/admin/customers/{customerId}/approval", UUID.randomUUID())
+                        .with(administrator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Valid reason\"}"))
+                .andExpect(status().isNotFound());
+
+        mockMvc.perform(post("/api/admin/customers/{customerId}/suspension", pending.id())
+                        .with(administrator)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Cannot suspend pending customer\"}"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("customer-lifecycle-conflict"));
+    }
+
+    @Test
+    void decisionAndHistoryEndpointsRequireAdministratorRoleAndAuthentication() throws Exception {
+        UUID customerId = UUID.randomUUID();
+        mockMvc.perform(post("/api/admin/customers/{customerId}/approval", customerId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Unauthorized\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/admin/customers/{customerId}/decisions", customerId))
+                .andExpect(status().isUnauthorized());
+
+        var customer = jwt().jwt(token -> token
+                        .issuer(configuredIssuer)
+                        .subject("customer-decision-denial"))
+                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"));
+
+        mockMvc.perform(post("/api/admin/customers/{customerId}/approval", customerId)
+                        .with(customer)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"reason\":\"Forbidden\"}"))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(get("/api/admin/customers/{customerId}/decisions", customerId)
+                        .with(customer))
                 .andExpect(status().isForbidden());
     }
 
