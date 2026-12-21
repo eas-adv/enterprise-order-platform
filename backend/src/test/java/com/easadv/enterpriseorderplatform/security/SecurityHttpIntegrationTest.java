@@ -382,7 +382,8 @@ class SecurityHttpIntegrationTest {
 
     @Test
     void administratorMayReachAdministrativeAndInventoryOperations() throws Exception {
-        var administrator = jwt().jwt(token -> token.issuer("https://issuer.example/realm")
+        var administrator = jwt().jwt(token -> token
+                .issuer("http://localhost:8081/realms/enterprise-order-platform")
                 .subject("administrator-role-matrix"))
                 .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"));
         mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
