@@ -1,6 +1,6 @@
 # ADR 0012 — Self-Service Identity Registration and Customer Account Approval
 
-- **Status:** Accepted — target architecture; implementation pending.
+- **Status:** Accepted — authenticated PostgreSQL onboarding endpoints published on `main` and awaiting local backend validation; public Keycloak signup remains blocked by the approved runtime-compatibility gate.
 - **Date:** 2026-12-20.
 - **Scope:** Customer identity onboarding, business-account creation, and administrative approval.
 - **Supersedes:** The previous ADR 0012 customer identity provisioning/reconciliation design. That design is withdrawn and is not an implementation target.
