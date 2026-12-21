@@ -239,3 +239,20 @@ The contract is not implementation evidence. Acceptance requires:
 - Proof that administrator decisions and reasons are append-only and transactionally atomic.
 - Positive and negative authorization tests for every new route.
 - Angular component/API tests and live browser checks after backend contracts are available.
+
+
+## End-to-end product journey authority (ADR 0012)
+
+This API contract describes the PostgreSQL/API portion of a larger mandatory user journey; it does not replace or narrow the product flow. The complete flow is:
+
+1. The unauthenticated Angular Home presents **Signup** and **Signin**.
+2. Signup redirects to Keycloak's native self-registration flow. Keycloak enforces configured identity uniqueness and credential/email-verification policy. If the identifier already exists, Keycloak gives safe feedback and directs the person to Signin/account recovery. EOP must not expose an account-existence lookup endpoint.
+3. After successful registration and verification, the user authenticates through OIDC Authorization Code + PKCE and returns to Angular.
+4. Angular collects the complementary EOP commercial profile (individual/legal entity and the applicable CPF/CNPJ, contact and business fields). Signin by an identity with no linked EOP customer resumes this step.
+5. The backend validates the bearer token and derives `(iss, sub)`; the browser cannot submit a trusted subject, issuer, role, or owner identifier.
+6. GET /api/customers/me/onboarding returns `NOT_STARTED` when no customer link exists. POST /api/customers/me/onboarding creates the commercial profile, Identity-owned principal link and audit fact in one PostgreSQL transaction, with initial `PENDING_APPROVAL`.
+7. The administrator reviews the commercial account through the separate ADMINISTRATOR-only lifecycle APIs. No administrator creates Keycloak identities, handles credentials, or supplies a subject.
+
+Keycloak identity creation precedes PostgreSQL account creation by design. There is no distributed transaction, Saga, compensation or automatic orphan cleanup. An identity without an EOP customer is a valid `NOT_STARTED` state, and the user can sign in later to resume. The role-isolation mechanism must assign only `CUSTOMER` to self-registered users; the unresolved Keycloak 26.8.3 runtime compatibility is a technical implementation/acceptance gate, not a change to this approved journey. Do not ship a global CUSTOMER default, user-selected role, broad `Users.manage` permission, or manual administrator provisioning as a workaround.
+
+The ADR 0012 decision and this end-to-end journey are authoritative when interpreting individual API sections or historical implementation notes. Historical status entries describe the state at their recorded date and must not be treated as a newer product decision.
