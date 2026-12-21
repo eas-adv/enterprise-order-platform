@@ -1,5 +1,6 @@
 package com.easadv.enterpriseorderplatform.audit.application;
 
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -18,6 +19,16 @@ public interface AuditHistoryQuery {
     AuditHistoryPage findByAggregate(
             String aggregateType,
             UUID aggregateId,
+            int page,
+            int size);
+
+    /**
+     * Returns one page of an aggregate's history restricted to the supplied action names.
+     */
+    AuditHistoryPage findByAggregateAndActions(
+            String aggregateType,
+            UUID aggregateId,
+            Set<String> actions,
             int page,
             int size);
 }
