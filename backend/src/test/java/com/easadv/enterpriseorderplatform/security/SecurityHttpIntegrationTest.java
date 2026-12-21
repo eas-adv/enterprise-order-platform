@@ -463,6 +463,11 @@ class SecurityHttpIntegrationTest {
                 "/api/customers/{customerId}/status",
                 "/api/admin/customers",
                 "/api/admin/customers/{customerId}",
+                "/api/admin/customers/{customerId}/approval",
+                "/api/admin/customers/{customerId}/rejection",
+                "/api/admin/customers/{customerId}/suspension",
+                "/api/admin/customers/{customerId}/reactivation",
+                "/api/admin/customers/{customerId}/decisions",
                 "/api/products",
                 "/api/products/{productId}",
                 "/api/products/{productId}/status",
@@ -483,7 +488,7 @@ class SecurityHttpIntegrationTest {
                         false).collect(Collectors.toSet())
                 : Set.of();
 
-        assertEquals(expectedPaths, actualPaths, "OpenAPI paths must match the reviewed 17-route inventory");
+        assertEquals(expectedPaths, actualPaths, "OpenAPI paths must match the reviewed 22-route inventory");
 
         Set<String> httpMethods = Set.of("get", "post", "put", "patch", "delete", "options", "head", "trace");
         int operationCount = 0;
@@ -496,7 +501,7 @@ class SecurityHttpIntegrationTest {
                 }
             }
         }
-        assertEquals(22, operationCount, "OpenAPI must expose all 22 reviewed business operations");
+        assertEquals(27, operationCount, "OpenAPI must expose all 27 reviewed business operations");
         assertEquals("bearer", root.path("components").path("securitySchemes")
                 .path("bearerAuth").path("scheme").asText());
 
