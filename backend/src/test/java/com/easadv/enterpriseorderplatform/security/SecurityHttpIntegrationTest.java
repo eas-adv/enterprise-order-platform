@@ -239,11 +239,6 @@ class SecurityHttpIntegrationTest {
         String productBody = """
                 {"sku":"role-matrix-product","description":"Role matrix product","price":"1.00"}
                 """;
-        String customerBody = """
-                {"identitySubject":"role-matrix-customer","profile":{"type":"INDIVIDUAL",
-                "fullName":"Role Matrix Customer","taxIdentifier":"52998224725",
-                "email":"role-matrix@example.com","phone":"11999999999"}}
-                """;
         String orderBody = """
                 {"fulfillmentMethod":"CUSTOMER_COLLECTION","lines":[
                 {"productId":"00000000-0000-0000-0000-000000000001","quantity":1}]}
@@ -264,11 +259,11 @@ class SecurityHttpIntegrationTest {
                         .contentType("application/json").content("{\"reason\":\"DUPLICATE_ORDER\"}")
                         .with(inventoryOperator))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/customers").contentType("application/json")
-                        .content(customerBody).with(inventoryOperator))
+        mockMvc.perform(post("/api/customers/me/onboarding").contentType("application/json")
+                        .content("{}").with(inventoryOperator))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
-                        .contentType("application/json").content("{\"status\":\"SUSPENDED\"}")
+        mockMvc.perform(post("/api/admin/customers/00000000-0000-0000-0000-000000000001/suspension")
+                        .contentType("application/json").content("{\"reason\":\"role matrix\"}")
                         .with(inventoryOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/products").contentType("application/json")
@@ -286,11 +281,6 @@ class SecurityHttpIntegrationTest {
                 .authorities(new SimpleGrantedAuthority("ROLE_FULFILLMENT_OPERATOR"));
         String productBody = """
                 {"sku":"fulfillment-role-product","description":"Fulfillment role product","price":"1.00"}
-                """;
-        String customerBody = """
-                {"identitySubject":"fulfillment-role-customer","profile":{"type":"INDIVIDUAL",
-                "fullName":"Fulfillment Role Customer","taxIdentifier":"52998224725",
-                "email":"fulfillment-role@example.com","phone":"11999999999"}}
                 """;
         String orderBody = """
                 {"fulfillmentMethod":"CUSTOMER_COLLECTION","lines":[
@@ -313,14 +303,14 @@ class SecurityHttpIntegrationTest {
                         .contentType("application/json").content("{\"status\":\"INACTIVE\"}")
                         .with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/customers").contentType("application/json")
-                        .content(customerBody).with(fulfillmentOperator))
+        mockMvc.perform(post("/api/customers/me/onboarding").contentType("application/json")
+                        .content("{}").with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/orders").header("Idempotency-Key", "fulfillment-role-matrix")
                         .contentType("application/json").content(orderBody).with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
-                        .contentType("application/json").content("{\"status\":\"SUSPENDED\"}")
+        mockMvc.perform(post("/api/admin/customers/00000000-0000-0000-0000-000000000001/suspension")
+                        .contentType("application/json").content("{\"reason\":\"role matrix\"}")
                         .with(fulfillmentOperator))
                 .andExpect(status().isForbidden());
     }
@@ -332,11 +322,6 @@ class SecurityHttpIntegrationTest {
                 .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"));
         String productBody = """
                 {"sku":"customer-role-product","description":"Customer role product","price":"1.00"}
-                """;
-        String customerBody = """
-                {"identitySubject":"blocked-role-customer","profile":{"type":"INDIVIDUAL",
-                "fullName":"Blocked Role Customer","taxIdentifier":"52998224725",
-                "email":"blocked-role@example.com","phone":"11999999999"}}
                 """;
 
         mockMvc.perform(post("/api/inventory/products/00000000-0000-0000-0000-000000000001/opening-balance")
@@ -351,11 +336,12 @@ class SecurityHttpIntegrationTest {
         mockMvc.perform(post("/api/products").contentType("application/json")
                         .content(productBody).with(customer))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(post("/api/customers").contentType("application/json")
-                        .content(customerBody).with(customer))
+        mockMvc.perform(post("/api/admin/customers/00000000-0000-0000-0000-000000000001/approval")
+                        .contentType("application/json")
+                        .content("{\"reason\":\"role matrix\"}").with(customer))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(patch("/api/customers/00000000-0000-0000-0000-000000000001/status")
-                        .contentType("application/json").content("{\"status\":\"SUSPENDED\"}")
+        mockMvc.perform(post("/api/admin/customers/00000000-0000-0000-0000-000000000001/suspension")
+                        .contentType("application/json").content("{\"reason\":\"role matrix\"}")
                         .with(customer))
                 .andExpect(status().isForbidden());
     }
@@ -458,9 +444,8 @@ class SecurityHttpIntegrationTest {
         JsonNode paths = root.path("paths");
 
         Set<String> expectedPaths = Set.of(
-                "/api/customers",
                 "/api/customers/me",
-                "/api/customers/{customerId}/status",
+                "/api/customers/me/onboarding",
                 "/api/admin/customers",
                 "/api/admin/customers/{customerId}",
                 "/api/admin/customers/{customerId}/approval",
@@ -488,7 +473,7 @@ class SecurityHttpIntegrationTest {
                         false).collect(Collectors.toSet())
                 : Set.of();
 
-        assertEquals(expectedPaths, actualPaths, "OpenAPI paths must match the reviewed 22-route inventory");
+        assertEquals(expectedPaths, actualPaths, "OpenAPI paths must match the reviewed 22-path inventory");
 
         Set<String> httpMethods = Set.of("get", "post", "put", "patch", "delete", "options", "head", "trace");
         int operationCount = 0;
