@@ -2,6 +2,7 @@ package com.easadv.enterpriseorderplatform.customers.application;
 
 import com.easadv.enterpriseorderplatform.customers.domain.CustomerStatus;
 import com.easadv.enterpriseorderplatform.customers.domain.CustomerType;
+import com.easadv.enterpriseorderplatform.audit.application.AuditHistoryQuery;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -49,6 +50,9 @@ class CustomerApplicationIntegrationTest {
 
     @Autowired
     CustomerApplicationService service;
+
+    @Autowired
+    AuditHistoryQuery auditHistory;
 
     @Autowired
     MockMvc mockMvc;
@@ -140,6 +144,34 @@ class CustomerApplicationIntegrationTest {
         service.changeStatus(customer.id(), CustomerStatus.SUSPENDED, admin());
         assertEquals(2, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=?", Integer.class, customer.id()));
+    }
+
+    @Test
+    void auditHistoryQueryIsAggregateScopedChronologicalAndPaged() {
+        var customer = service.provision(
+                profile("22233344405"), "customer-audit-history", admin());
+        service.changeStatus(customer.id(), CustomerStatus.SUSPENDED, admin());
+
+        var firstPage = auditHistory.findByAggregate("CUSTOMER", customer.id(), 0, 1);
+        var secondPage = auditHistory.findByAggregate("CUSTOMER", customer.id(), 1, 1);
+
+        assertEquals(2, firstPage.totalElements());
+        assertEquals(2, firstPage.totalPages());
+        assertEquals(1, firstPage.entries().size());
+        assertEquals(1, secondPage.entries().size());
+        assertEquals("CUSTOMER_PROVISIONED", firstPage.entries().getFirst().action());
+        assertEquals("CUSTOMER_STATUS_CHANGED", secondPage.entries().getFirst().action());
+        assertTrue(firstPage.entries().getFirst().occurredAt()
+                .compareTo(secondPage.entries().getFirst().occurredAt()) <= 0);
+        assertEquals("admin-subject", firstPage.entries().getFirst().actorSubject());
+        assertEquals(0, auditHistory.findByAggregate(
+                "CUSTOMER", UUID.randomUUID(), 0, 10).totalElements());
+    }
+
+    @Test
+    void auditHistoryQueryRejectsInvalidPageSize() {
+        assertThrows(IllegalArgumentException.class,
+                () -> auditHistory.findByAggregate("CUSTOMER", UUID.randomUUID(), 0, 101));
     }
 
     @Test
