@@ -260,7 +260,7 @@ class SecurityHttpIntegrationTest {
                         .with(inventoryOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/customers/me/onboarding").contentType("application/json")
-                        .content("{}").with(inventoryOperator))
+                        .content("{\"type\":\"INDIVIDUAL\",\"taxIdentifier\":\"33333333333\",\"email\":\"inventory-role@example.com\",\"phone\":\"11999999999\"}").with(inventoryOperator))
                 .andExpect(status().isForbidden());
         mockMvc.perform(post("/api/admin/customers/00000000-0000-0000-0000-000000000001/suspension")
                         .contentType("application/json").content("{\"reason\":\"role matrix\"}")
