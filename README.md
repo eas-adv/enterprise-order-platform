@@ -41,7 +41,7 @@ Redis, RabbitMQ, Kubernetes, payment integration, and production cloud deploymen
 
 The backend is a single deployable modular monolith. Modules collaborate through synchronous in-process application contracts and share one Spring transaction manager. PostgreSQL is the transactional system of record, with one schema per module. The frontend is planned as a separate Angular application organized by business feature. Backend and frontend run natively on the developer workstation; Compose is reserved for local infrastructure dependencies.
 
-See [Architecture overview](docs/architecture/overview.md), [technology baseline](docs/architecture/technology-baseline.md), [ADRs](docs/adr/), and [implementation plan](docs/roadmap/implementation-plan.md).
+See [Architecture overview](docs/architecture/overview.md), [technology baseline](docs/architecture/technology-baseline.md), [ADR 0012 — approved self-service registration and account approval](docs/architecture/adr/0012-customer-identity-provisioning.md), [decision governance and AI continuity policy](docs/architecture/decision-governance-and-ai-continuity.md), [ADRs](docs/adr/), and [implementation plan](docs/roadmap/implementation-plan.md).
 
 ## Current repository layout
 
