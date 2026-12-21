@@ -36,6 +36,26 @@ export interface InventoryPageQuery extends PageWindow {
   direction?: ProductSortDirection;
 }
 
+export type CustomerQueueSortField = 'createdAt' | 'commercialName' | 'status';
+
+export interface CustomerQueuePageQuery extends PageWindow {
+  status?: 'PENDING_APPROVAL' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED' | 'ALL';
+  sortBy?: CustomerQueueSortField;
+  direction?: 'ASC' | 'DESC';
+}
+
+export function customerQueuePageParams(query: CustomerQueuePageQuery = {}): HttpParams {
+  let params = appendPageWindow(new HttpParams(), query)
+    .set('sortBy', query.sortBy ?? 'createdAt')
+    .set('direction', query.direction ?? 'ASC');
+
+  if (query.status !== undefined) {
+    params = params.set('status', query.status);
+  }
+
+  return params;
+}
+
 export type OrderSortField = 'createdAt' | 'total' | 'status';
 export type OrderSortDirection = 'asc' | 'desc';
 
