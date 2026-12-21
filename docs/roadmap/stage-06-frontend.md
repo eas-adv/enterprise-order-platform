@@ -426,7 +426,7 @@ The user selected Option A: preserve the official Keycloak 26.8.3 image. The off
 2. Regenerate and reconcile OpenAPI for the onboarding endpoints; update the source-backed frontend integration inventory.
 3. Replace the transitional manual-subject Angular page/client with the administrator review queue, details, decisions and history using the already validated API.
 4. Implement Angular onboarding states and profile form after the backend endpoints are validated.
-5. Resume public signup only after the Keycloak role-isolation compatibility gate is resolved.
+5. Continue the already-approved public Signup implementation by resolving the Keycloak role-isolation compatibility gate; do not treat the gate as a change to the product decision.
 6. Continue Steps 09 and 11 as independent staff-workflow vertical slices, then complete Step 12 browser/quality acceptance.
 
 The administrator API implementation does not itself mark ST-06-10 Verified: the target Angular UI, component/API tests and live ADMINISTRATOR browser evidence are still required. ST-06-05 signup and ST-06-08 onboarding also remain unverified.
@@ -443,3 +443,10 @@ The administrator API implementation does not itself mark ST-06-10 Verified: the
 - **Validation boundary:** no npm test/build/audit result is claimed for this published increment. Run the synchronized local frontend validation before treating the implementation as technically accepted.
 - **Next action:** validate the exact published source commit locally; then perform the live ADMINISTRATOR browser flow against the running Spring API and verify all four lifecycle transitions and decision history.
 - **CI policy:** no GitHub Actions workflow was triggered.
+
+
+## Decision-continuity rule for Stage 06 (2026-12-21)
+
+The approved ADR 0012 journey is a product requirement and remains the target for all Stage 06 planning and implementation: public Home with Signup/Signin; Keycloak native self-registration and duplicate-identifier handling; OIDC authentication; complementary commercial-profile completion in Angular; backend-derived `(iss, sub)`; atomic PostgreSQL customer + identity link + audit creation in `PENDING_APPROVAL`; resumable `NOT_STARTED` after later Signin; and administrator review of the commercial account. The current Keycloak role-assignment compatibility issue is an implementation gate only. It must not be described as a decision to block, remove, defer indefinitely, or replace Signup. Historical dated entries remain historical status evidence, not authority to change scope.
+
+No administrator-supplied subject, backend Keycloak user provisioning, distributed transaction/Saga, compensation, or automatic deletion of identities is part of the approved journey. Only PostgreSQL writes within the account-creation boundary are atomic. Any proposed change to these invariants requires an explicit user decision and a superseding ADR.
