@@ -1,7 +1,12 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { CustomerOnboardingResponse, CustomerOnboardingState, CustomerProfileRequest, CustomersApiClient } from '../../../core/api';
+import {
+  CustomerOnboardingResponse,
+  CustomerOnboardingState,
+  CustomerProfileRequest,
+  CustomersApiClient,
+} from '../../../core/api';
 import { mapApiError } from '../../../core/http/api-error';
 
 type ViewState = 'loading' | 'load-error' | 'form' | 'submitting' | 'status';
@@ -236,6 +241,18 @@ export class CustomerOnboardingPage implements OnInit {
 
   submit(): void {
     if (this.viewState === 'submitting') return;
+
+    for (const control of [
+      this.form.controls.fullName,
+      this.form.controls.legalName,
+      this.form.controls.tradeName,
+      this.form.controls.taxIdentifier,
+      this.form.controls.email,
+      this.form.controls.phone,
+    ]) {
+      control.setValue(control.value.trim(), { emitEvent: false });
+    }
+
     this.form.markAllAsTouched();
     const value = this.form.getRawValue();
     const request: CustomerProfileRequest = {
@@ -247,7 +264,7 @@ export class CustomerOnboardingPage implements OnInit {
       email: value.email.trim(),
       phone: value.phone.trim(),
     };
-    if (this.form.invalid || !request.taxIdentifier || !request.email || !request.phone) return;
+    if (this.form.invalid) return;
 
     this.viewState = 'submitting';
     this.errorMessage = '';
