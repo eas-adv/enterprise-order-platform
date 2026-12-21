@@ -17,6 +17,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DataAccessException;
@@ -30,6 +31,11 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import static org.junit.jupiter.api.Assertions.*;
 
 @SpringBootTest
@@ -462,4 +468,179 @@ class CustomerApplicationIntegrationTest {
                 .andExpect(jsonPath("$.status").value(409))
                 .andExpect(jsonPath("$.code").value("customer-lifecycle-conflict"));
     }
+
+    @Test
+    void unlinkedCustomerCanReadNotStartedOnboardingState() throws Exception {
+        mockMvc.perform(get("/api/customers/me/onboarding")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("onboarding-not-started"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("NOT_STARTED"))
+                .andExpect(jsonPath("$.customer").value(org.hamcrest.Matchers.nullValue()));
+    }
+
+    @Test
+    void customerCanSubmitOnboardingAndCreatesPendingCustomerIdentityAndAuditAtomically() throws Exception {
+        String body = """
+                {"type":"INDIVIDUAL","fullName":" Ana Silva ","taxIdentifier":"529.982.247-25",
+                 "email":"ANA@example.com","phone":" +5511999999999 "}
+                """;
+        mockMvc.perform(post("/api/customers/me/onboarding")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("onboarding-new-customer"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isCreated())
+                .andExpect(header().string("Location", "/api/customers/me/onboarding"))
+                .andExpect(jsonPath("$.state").value("PENDING_APPROVAL"))
+                .andExpect(jsonPath("$.customer.commercialName").value("Ana Silva"))
+                .andExpect(jsonPath("$.customer.taxIdentifier").value("52998224725"));
+
+        UUID customerId = jdbc.queryForObject(
+                "SELECT customer_id FROM identity.customer_identity_link WHERE issuer=? AND subject=?",
+                UUID.class, ISSUER, "onboarding-new-customer");
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM customers.customer_profile WHERE id=? AND status='PENDING_APPROVAL'",
+                Integer.class, customerId));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=? AND action='CUSTOMER_ONBOARDING_SUBMITTED'",
+                Integer.class, customerId));
+        assertEquals("onboarding-new-customer", jdbc.queryForObject(
+                "SELECT actor_subject FROM audit.audit_record WHERE aggregate_id=?",
+                String.class, customerId));
+    }
+
+    @Test
+    void identicalOnboardingRetryReturnsExistingCustomerWithoutDuplicateRecords() throws Exception {
+        String body = """
+                {"type":"INDIVIDUAL","fullName":"Retry Customer","taxIdentifier":"111.444.777-35",
+                 "email":"retry@example.com","phone":"+5511999999999"}
+                """;
+        var request = post("/api/customers/me/onboarding")
+                .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("onboarding-retry"))
+                        .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+                .contentType(MediaType.APPLICATION_JSON).content(body);
+
+        String first = mockMvc.perform(request)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String second = mockMvc.perform(post("/api/customers/me/onboarding")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("onboarding-retry"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertEquals(com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+                .readTree(first).get("customer").get("id").asText(),
+                com.fasterxml.jackson.databind.json.JsonMapper.builder().build()
+                        .readTree(second).get("customer").get("id").asText());
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM identity.customer_identity_link WHERE issuer=? AND subject=?",
+                Integer.class, ISSUER, "onboarding-retry"));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM audit.audit_record WHERE action='CUSTOMER_ONBOARDING_SUBMITTED' AND actor_subject=?",
+                Integer.class, "onboarding-retry"));
+    }
+
+    @Test
+    void changedOnboardingPayloadConflictsWithoutOverwritingExistingApplication() {
+        service.submitOnboarding(ISSUER, "onboarding-changed", profile("22233344405"));
+        var changed = new CustomerProfileCommand(CustomerType.INDIVIDUAL,
+                "Different Name", null, null, "22233344405",
+                "different@example.com", "+5511999999999");
+
+        assertThrows(CustomerOnboardingAlreadyCompletedException.class,
+                () -> service.submitOnboarding(ISSUER, "onboarding-changed", changed));
+        assertEquals("Ana Silva", service.getOwnProfile(ISSUER, "onboarding-changed").commercialName());
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='22233344405'",
+                Integer.class));
+    }
+
+    @Test
+    void onboardingRequiresCustomerRole() throws Exception {
+        mockMvc.perform(get("/api/customers/me/onboarding")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("onboarding-admin"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"))))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(post("/api/customers/me/onboarding")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("onboarding-admin"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"type":"INDIVIDUAL","fullName":"Blocked","taxIdentifier":"15935725819",
+                                 "email":"blocked-onboarding@example.com","phone":"+5511999999999"}
+                                """))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void onboardingAuditFailureRollsBackCustomerAndIdentityLink() {
+        int auditBefore = jdbc.queryForObject("SELECT COUNT(*) FROM audit.audit_record", Integer.class);
+        rejectAuditInserts();
+        try {
+            assertThrows(RuntimeException.class,
+                    () -> service.submitOnboarding(ISSUER, "onboarding-audit-failure",
+                            profile("96385274128")));
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='96385274128'",
+                    Integer.class));
+            assertEquals(0, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM identity.customer_identity_link WHERE issuer=? AND subject=?",
+                    Integer.class, ISSUER, "onboarding-audit-failure"));
+            assertEquals(auditBefore, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM audit.audit_record", Integer.class));
+        } finally {
+            removeAuditFailure();
+        }
+    }
+
+    @Test
+    void concurrentIdenticalOnboardingSubmissionsCreateExactlyOneCustomer() throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            var command = profile("74185296355");
+            java.util.concurrent.Callable<CustomerOnboardingSubmission> submit = () -> {
+                ready.countDown();
+                if (!start.await(10, TimeUnit.SECONDS)) {
+                    throw new IllegalStateException("Concurrent onboarding test did not start");
+                }
+                return service.submitOnboarding(ISSUER, "onboarding-concurrent", command);
+            };
+            Future<CustomerOnboardingSubmission> first = executor.submit(submit);
+            Future<CustomerOnboardingSubmission> second = executor.submit(submit);
+            assertTrue(ready.await(10, TimeUnit.SECONDS));
+            start.countDown();
+
+            CustomerOnboardingSubmission firstResult = first.get(30, TimeUnit.SECONDS);
+            CustomerOnboardingSubmission secondResult = second.get(30, TimeUnit.SECONDS);
+
+            assertEquals(firstResult.customer().id(), secondResult.customer().id());
+            assertEquals(1, (firstResult.created() ? 1 : 0) + (secondResult.created() ? 1 : 0));
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='74185296355'",
+                    Integer.class));
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM identity.customer_identity_link WHERE issuer=? AND subject=?",
+                    Integer.class, ISSUER, "onboarding-concurrent"));
+            assertEquals(1, jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM audit.audit_record WHERE action='CUSTOMER_ONBOARDING_SUBMITTED' AND actor_subject=?",
+                    Integer.class, "onboarding-concurrent"));
+        } finally {
+            executor.shutdownNow();
+        }
+    }
+
+    @Test
+    void differentPrincipalsCannotRegisterTheSameTaxIdentifier() {
+        service.submitOnboarding(ISSUER, "onboarding-tax-owner", profile("12345678909"));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> service.submitOnboarding(ISSUER, "onboarding-tax-duplicate", profile("12345678909")));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier='12345678909'",
+                Integer.class));
+    }
+
 }
