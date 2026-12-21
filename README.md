@@ -2,7 +2,7 @@
 
 A portfolio-grade order-management MVP built with Java, Spring Boot, Angular, and PostgreSQL. The project prioritizes business correctness, explicit module boundaries, transactional integrity, security fundamentals, automated verification, and reproducible local development. It is not represented as production-ready.
 
-> **Project status (2026-12-20):** Backend MVP Stage 05 is formally closed. The Angular 22 application, browser OIDC signin, role-aware navigation and shared API integration are implemented; customer/staff workflows and live browser/API acceptance remain in progress. The approved customer onboarding target is self-service Keycloak identity registration followed by resumable EOP account creation and administrator approval (ADR 0012); the legacy manual-subject page/API have been replaced/removed in source; the approved public self-service journey and its live browser acceptance remain in progress.
+> **Project status (2026-12-20):** Backend MVP Stage 05 is formally closed. The Angular 22 application, browser OIDC signin, role-aware navigation and shared API integration are implemented; customer/staff workflows and live browser/API acceptance remain in progress. The approved customer journey is a public Angular Home with Signup and Signin, Keycloak native self-registration/authentication, complementary EOP commercial-profile completion, resumable PostgreSQL account creation and administrator approval (ADR 0012). The legacy manual-subject page/API have been replaced/removed in source; the complete public self-service journey and its live browser acceptance remain in progress.
 
 ## Product vision
 
