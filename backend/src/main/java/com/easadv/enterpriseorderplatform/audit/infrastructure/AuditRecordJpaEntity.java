@@ -1,22 +1,56 @@
 package com.easadv.enterpriseorderplatform.audit.infrastructure;
+
 import com.easadv.enterpriseorderplatform.audit.application.AuditEvent;
+import com.easadv.enterpriseorderplatform.audit.application.AuditHistoryEntry;
 import jakarta.persistence.*;
 import java.time.Instant;
 import java.util.UUID;
-@Entity @Table(name="audit_record",schema="audit")
+
+@Entity
+@Table(name = "audit_record", schema = "audit")
 public class AuditRecordJpaEntity {
- @Id private UUID id;
- @Column(name="actor_issuer",nullable=false,length=512) private String actorIssuer;
- @Column(name="actor_subject",nullable=false,length=255) private String actorSubject;
- @Column(nullable=false,length=80) private String action;
- @Column(name="aggregate_type",nullable=false,length=80) private String aggregateType;
- @Column(name="aggregate_id",nullable=false) private UUID aggregateId;
- @Column(name="occurred_at",nullable=false) private Instant occurredAt;
- @Column(nullable=false,length=1000) private String details;
- protected AuditRecordJpaEntity() {}
- static AuditRecordJpaEntity from(AuditEvent e) {
-  var x=new AuditRecordJpaEntity(); x.id=UUID.randomUUID(); x.actorIssuer=e.actorIssuer();
-  x.actorSubject=e.actorSubject(); x.action=e.action(); x.aggregateType=e.aggregateType();
-  x.aggregateId=e.aggregateId(); x.occurredAt=e.occurredAt(); x.details=e.details(); return x;
- }
+    @Id
+    private UUID id;
+
+    @Column(name = "actor_issuer", nullable = false, length = 512)
+    private String actorIssuer;
+
+    @Column(name = "actor_subject", nullable = false, length = 255)
+    private String actorSubject;
+
+    @Column(nullable = false, length = 80)
+    private String action;
+
+    @Column(name = "aggregate_type", nullable = false, length = 80)
+    private String aggregateType;
+
+    @Column(name = "aggregate_id", nullable = false)
+    private UUID aggregateId;
+
+    @Column(name = "occurred_at", nullable = false)
+    private Instant occurredAt;
+
+    @Column(nullable = false, length = 1000)
+    private String details;
+
+    protected AuditRecordJpaEntity() {
+    }
+
+    static AuditRecordJpaEntity from(AuditEvent event) {
+        var entity = new AuditRecordJpaEntity();
+        entity.id = UUID.randomUUID();
+        entity.actorIssuer = event.actorIssuer();
+        entity.actorSubject = event.actorSubject();
+        entity.action = event.action();
+        entity.aggregateType = event.aggregateType();
+        entity.aggregateId = event.aggregateId();
+        entity.occurredAt = event.occurredAt();
+        entity.details = event.details();
+        return entity;
+    }
+
+    AuditHistoryEntry toHistoryEntry() {
+        return new AuditHistoryEntry(
+                id, action, actorIssuer, actorSubject, occurredAt, details);
+    }
 }
