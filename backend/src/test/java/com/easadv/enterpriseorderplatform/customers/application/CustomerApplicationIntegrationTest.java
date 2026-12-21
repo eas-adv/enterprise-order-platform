@@ -256,7 +256,7 @@ class CustomerApplicationIntegrationTest {
     @Test
     void repeatedLifecycleDecisionReturnsConflictProblemDetail() throws Exception {
         var customer = service.provision(
-                profile("45678912364"), "customer-repeat-decision", admin());
+                profile("12345678909"), "customer-repeat-decision", admin());
 
         mockMvc.perform(patch("/api/customers/" + customer.id() + "/status")
                         .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("admin-repeat-decision"))
