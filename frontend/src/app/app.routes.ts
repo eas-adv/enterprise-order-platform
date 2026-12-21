@@ -1,6 +1,7 @@
 import { Routes } from '@angular/router';
 import { APPLICATION_ROLES } from './core/auth/auth.service';
 import { roleGuard } from './core/auth/role.guard';
+import { customerOnboardingEntryGuard } from './core/auth/customer-onboarding-entry.guard';
 
 const placeholder = () =>
   import('./shared/feature-placeholder-page').then((module) => module.FeaturePlaceholderPage);
@@ -9,12 +10,27 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
+    canActivate: [customerOnboardingEntryGuard],
     loadComponent: placeholder,
     data: {
       pageTitle: 'Visão geral',
       pageDescription: 'Ponto de entrada da plataforma de gestão de pedidos e operações.',
     },
     title: 'Início | Enterprise Order Platform',
+  },
+  {
+    path: 'cadastro',
+    canActivate: [roleGuard],
+    loadComponent: () =>
+      import('./features/customer/onboarding/customer-onboarding-page').then(
+        (module) => module.CustomerOnboardingPage,
+      ),
+    data: {
+      roles: ['CUSTOMER'],
+      pageTitle: 'Cadastro de cliente',
+      pageDescription: 'Solicitação e acompanhamento do cadastro vinculado à sua conta autenticada.',
+    },
+    title: 'Cadastro de cliente | Enterprise Order Platform',
   },
   {
     path: 'perfil',
