@@ -66,11 +66,8 @@ describe('extractRealmRoles', () => {
   });
 });
 
-
 describe('AuthService', () => {
-  it('should delegate signOut to the OIDC library', () => {
-    const logoff = vi.fn(() => of({ isAuthenticated: false }));
-
+  function configureAuth(authorize = vi.fn(), logoff = vi.fn(() => of({ isAuthenticated: false }))) {
     TestBed.configureTestingModule({
       providers: [
         AuthService,
@@ -83,16 +80,32 @@ describe('AuthService', () => {
             }),
             userData$: of({ userData: null, allUserData: [] }),
             logoff,
-            authorize: vi.fn(),
+            authorize,
             getAccessToken: vi.fn(() => of('')),
           },
         },
       ],
     });
+    return { authorize, logoff };
+  }
 
-    const auth = TestBed.inject(AuthService);
-    auth.signOut();
+  it('starts normal OIDC authentication for signin', () => {
+    const { authorize } = configureAuth();
+    TestBed.inject(AuthService).signIn();
+    expect(authorize).toHaveBeenCalledWith();
+  });
 
+  it('requests the Keycloak native registration screen with prompt=create', () => {
+    const { authorize } = configureAuth();
+    TestBed.inject(AuthService).signUp();
+    expect(authorize).toHaveBeenCalledWith(undefined, {
+      customParams: { prompt: 'create' },
+    });
+  });
+
+  it('delegates signOut to the OIDC library', () => {
+    const { logoff } = configureAuth();
+    TestBed.inject(AuthService).signOut();
     expect(logoff).toHaveBeenCalledOnce();
   });
 });
