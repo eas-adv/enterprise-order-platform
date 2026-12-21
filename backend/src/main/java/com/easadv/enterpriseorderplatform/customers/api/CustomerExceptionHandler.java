@@ -6,7 +6,7 @@ import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import java.net.URI;
-@RestControllerAdvice(assignableTypes = CustomerController.class)
+@RestControllerAdvice(assignableTypes = {CustomerController.class, AdminCustomerController.class})
 public class CustomerExceptionHandler {
  @ExceptionHandler(IllegalArgumentException.class)
  ResponseEntity<ProblemDetail> invalid(IllegalArgumentException e) { return problem(HttpStatus.BAD_REQUEST,"invalid-customer",e.getMessage()); }
