@@ -55,12 +55,14 @@ class CustomerTest {
         var suspended = active.changeStatus(CustomerStatus.SUSPENDED, NOW.plusSeconds(2));
         var reactivated = suspended.changeStatus(CustomerStatus.ACTIVE, NOW.plusSeconds(3));
         assertEquals(CustomerStatus.ACTIVE, reactivated.status());
-        assertThrows(IllegalStateException.class,
+        assertThrows(CustomerLifecycleConflictException.class,
                 () -> pending.changeStatus(CustomerStatus.SUSPENDED, NOW.plusSeconds(4)));
-        assertThrows(IllegalStateException.class,
-                () -> active.changeStatus(CustomerStatus.REJECTED, NOW.plusSeconds(5)));
-        assertThrows(IllegalStateException.class,
-                () -> reactivated.changeStatus(CustomerStatus.PENDING_APPROVAL, NOW.plusSeconds(6)));
+        assertThrows(CustomerLifecycleConflictException.class,
+                () -> active.changeStatus(CustomerStatus.ACTIVE, NOW.plusSeconds(5)));
+        assertThrows(CustomerLifecycleConflictException.class,
+                () -> active.changeStatus(CustomerStatus.REJECTED, NOW.plusSeconds(6)));
+        assertThrows(CustomerLifecycleConflictException.class,
+                () -> reactivated.changeStatus(CustomerStatus.PENDING_APPROVAL, NOW.plusSeconds(7)));
     }
 
     @Test
