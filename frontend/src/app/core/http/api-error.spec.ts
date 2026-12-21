@@ -80,6 +80,17 @@ describe('mapApiError', () => {
     expect(result.message).not.toContain('SQL');
   });
 
+  it('preserves an already normalized safe API error', () => {
+    const normalized = {
+      status: 409,
+      type: 'about:blank',
+      title: 'Conflict',
+      code: 'customer-lifecycle-conflict',
+      message: 'The operation conflicts with the current state.',
+    };
+    expect(mapApiError(normalized)).toBe(normalized);
+  });
+
   it('handles non-HTTP and network errors safely', () => {
     const applicationError = mapApiError(new Error('unexpected'));
 
