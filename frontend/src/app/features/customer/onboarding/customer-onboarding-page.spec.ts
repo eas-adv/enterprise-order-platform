@@ -123,13 +123,19 @@ describe('CustomerOnboardingPage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    fixture.componentInstance.submit();
+    const component = fixture.componentInstance;
+    component.form.controls.fullName.setValue('Ana da Silva');
+    component.form.controls.taxIdentifier.setValue('12345678901');
+    component.form.controls.email.setValue('ana@example.test');
+    component.form.controls.phone.setValue('+5511999999999');
+    component.submit();
     await fixture.whenStable();
     fixture.detectChanges();
 
+    expect(api.submitOnboarding).toHaveBeenCalledOnce();
     expect(fixture.nativeElement.querySelector('form')).toBeTruthy();
     expect(fixture.nativeElement.textContent).toContain(
-      'The operation conflicts with the current state.',
+      'The operation conflicts with the current state. Refresh the data and try again.',
     );
   });
 
