@@ -207,3 +207,19 @@ The exact target endpoint paths, request/response DTOs, authorization, lifecycle
 That contract is the implementation baseline for ADR 0012. It replaces the earlier statement that target paths and DTOs were still undecided. The current `POST /api/customers` administrator-supplied `identitySubject` flow and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE flow remain transitional source behavior only; neither satisfies the approved target.
 
 The new onboarding and administrator endpoints do not exist yet. Do not implement Angular clients against them until the backend controllers, DTOs, security rules, migration, tests and generated OpenAPI are published and validated. Public signup also remains gated by the Keycloak role-isolation compatibility decision recorded in ADR 0012.
+
+
+## Approved Home, Signup, Signin and onboarding journey (ADR 0012)
+
+This inventory is subordinate to the end-to-end product decision in [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md). The required browser experience is not just an authenticated API form: public Angular Home → Signup or Signin → Keycloak native registration/authentication → OIDC Authorization Code + PKCE callback → complementary EOP commercial-profile completion → PostgreSQL customer account in `PENDING_APPROVAL` → administrator review.
+
+- The public Home must expose both Signup and Signin without requiring an authenticated session.
+- Signup invokes Keycloak's native registration flow. Keycloak checks configured username/email uniqueness. Existing-identifier feedback must be safe and route the person to Keycloak Signin/account recovery; never add a public EOP existence-check endpoint.
+- After successful registration and verification, OIDC authentication returns the user to Angular. The same callback/signin path resumes onboarding for an existing Keycloak identity with no EOP customer.
+- The authenticated onboarding-state API returns `NOT_STARTED` for an unmapped `(iss, sub)`. The profile form submits only commercial profile data; backend derives the principal from the validated bearer token and atomically writes customer + identity link + audit in PostgreSQL.
+- The initial commercial account state is `PENDING_APPROVAL`. Pending/rejected/suspended accounts do not gain commercial access. Only a linked `ACTIVE` account can use customer commercial capabilities.
+- The ADMINISTRATOR-only customer area reviews and decides commercial-account lifecycle. It never creates Keycloak users, collects passwords, or accepts a manually copied subject.
+- Role assignment for self-registration must be least-privilege: exactly `CUSTOMER`, never staff roles or a global default. The current Keycloak runtime/provider compatibility issue is a technical delivery gate, not grounds to omit the public Signup journey or revert to administrator provisioning.
+- No distributed Keycloak/PostgreSQL transaction, Saga, compensation or identity cleanup job exists in this design. Unlinked identities are resumable, valid `NOT_STARTED` onboarding states.
+
+When historical entries in this inventory say signup is blocked or onboarding is pending, read them as dated implementation status only. They do not override the accepted target above. Update the inventory as implementation evolves without changing the approved product journey absent an explicit new user decision and ADR supersession.
