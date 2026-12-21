@@ -409,12 +409,12 @@ class CustomerApplicationIntegrationTest {
     @Test
     void invalidTaxIdentifierReturnsProblemDetail() throws Exception {
         String body = """
-                {"identitySubject":"invalid-subject","profile":{"type":"INDIVIDUAL","fullName":"Invalid User",
-                 "taxIdentifier":"52998224724","email":"invalid@example.com","phone":"11988887777"}}
+                {"type":"INDIVIDUAL","fullName":"Invalid User","taxIdentifier":"52998224724",
+                 "email":"invalid@example.com","phone":"11988887777"}
                 """;
-        mockMvc.perform(post("/api/customers")
-                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("admin-invalid"))
-                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR")))
+        mockMvc.perform(post("/api/customers/me/onboarding")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("invalid-onboarding"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
