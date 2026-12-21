@@ -6,6 +6,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.Set;
 import java.util.UUID;
 
 @Component
@@ -24,6 +25,30 @@ public class JpaAuditHistoryQuery implements AuditHistoryQuery {
             UUID aggregateId,
             int page,
             int size) {
+        validate(aggregateType, aggregateId, page, size);
+        var result = repository.findByAggregateTypeAndAggregateIdOrderByOccurredAtAscIdAsc(
+                aggregateType, aggregateId, PageRequest.of(page, size));
+        return toHistoryPage(result);
+    }
+
+    @Override
+    public AuditHistoryPage findByAggregateAndActions(
+            String aggregateType,
+            UUID aggregateId,
+            Set<String> actions,
+            int page,
+            int size) {
+        validate(aggregateType, aggregateId, page, size);
+        if (actions == null || actions.isEmpty()
+                || actions.stream().anyMatch(action -> action == null || action.isBlank())) {
+            throw new IllegalArgumentException("At least one non-blank audit action is required");
+        }
+        var result = repository.findByAggregateTypeAndAggregateIdAndActionInOrderByOccurredAtAscIdAsc(
+                aggregateType, aggregateId, actions, PageRequest.of(page, size));
+        return toHistoryPage(result);
+    }
+
+    private void validate(String aggregateType, UUID aggregateId, int page, int size) {
         if (aggregateType == null || aggregateType.isBlank() || aggregateType.length() > 80) {
             throw new IllegalArgumentException("Aggregate type must contain between 1 and 80 characters");
         }
@@ -36,10 +61,10 @@ public class JpaAuditHistoryQuery implements AuditHistoryQuery {
         if (size < 1 || size > 100) {
             throw new IllegalArgumentException("Page size must be between 1 and 100");
         }
+    }
 
-        var result = repository.findByAggregateTypeAndAggregateIdOrderByOccurredAtAscIdAsc(
-                aggregateType, aggregateId, PageRequest.of(page, size));
-
+    private AuditHistoryPage toHistoryPage(
+            org.springframework.data.domain.Page<AuditRecordJpaEntity> result) {
         return new AuditHistoryPage(
                 result.getContent().stream()
                         .map(AuditRecordJpaEntity::toHistoryEntry)
