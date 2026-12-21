@@ -1,6 +1,6 @@
 # Customer Onboarding and Approval API Contract
 
-- **Status:** Approved implementation contract for ADR 0012. Administrator review/lifecycle endpoints are implemented and backend-validated; customer self-service onboarding endpoints remain pending.
+- **Status:** Approved implementation contract for ADR 0012. Administrator review/lifecycle endpoints are implemented and backend-validated. Customer self-service onboarding endpoints are now published on `main` and await local backend validation.
 - **Date:** 2026-12-21.
 - **Scope:** Authenticated customer onboarding, resumable account-state retrieval, administrator review, lifecycle decisions, and decision audit history.
 - **Authority:** ADR 0012, Domain Model, Business Rules, Security Architecture, API Contracts, and the existing Customers / Identity / Audit module boundaries.
@@ -15,11 +15,9 @@ The administrator portion of this contract is implemented in `AdminCustomerContr
 - Customer state transitions and structured Audit metadata are transactional. The decision-history query uses the Audit application contract.
 - Backend validation on GitHub `main` commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624` completed with 199 tests, zero failures/errors/skips, BUILD SUCCESS and process exit code 0.
 
-The following customer self-service endpoints are still not implemented and remain a backend dependency for ST-06-08:
-- `GET /api/customers/me/onboarding`
-- `POST /api/customers/me/onboarding`
+The customer self-service endpoints below are implemented in source on GitHub `main` commit `27122093baebb05df42cba12424a8ef5afd999be` and await the user's local Java 25 `./mvnw -B clean verify` evidence. The implementation includes a PostgreSQL transaction-scoped advisory lock per `(iss, sub)`, normalized retry comparison, pending-state creation, identity linking, and onboarding audit recording. Testcontainers coverage has been added for first submission, `NOT_STARTED`, idempotent retry, changed-payload conflict, role denial, audit rollback, duplicate tax identifiers and concurrent submissions; these tests are not yet validated by a local run.
 
-The legacy `POST /api/customers` manual-subject provisioning and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE APIs remain in source as transitional behavior. They do not replace the approved lifecycle endpoints above.
+The legacy `POST /api/customers` manual-subject provisioning and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE controller routes and request DTOs have been removed. Internal transitional application helpers remain for existing test-fixture setup and are not exposed as HTTP endpoints.
 
 ## 1. Security and ownership invariants
 
