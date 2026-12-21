@@ -425,7 +425,7 @@ class CustomerApplicationIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.code").value("invalid-customer"))
+                .andExpect(jsonPath("$.code").value("invalid-customer-request"))
                 .andExpect(jsonPath("$.detail").value("Tax identifier is invalid for customer type"));
     }
 
