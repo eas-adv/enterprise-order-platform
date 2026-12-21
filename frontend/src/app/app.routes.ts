@@ -104,7 +104,7 @@ export const routes: Routes = [
     data: {
       roles: ['ADMINISTRATOR'],
       pageTitle: 'Administração de clientes',
-      pageDescription: 'Área administrativa para provisionamento e alteração de status de clientes.',
+      pageDescription: 'Área administrativa para revisão de cadastros, decisões de ciclo de vida e histórico de auditoria.',
     },
     title: 'Administração de clientes | Enterprise Order Platform',
   },
