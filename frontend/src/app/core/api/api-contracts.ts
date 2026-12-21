@@ -6,7 +6,7 @@
  */
 
 export type CustomerType = 'INDIVIDUAL' | 'LEGAL_ENTITY';
-export type CustomerStatus = 'ACTIVE' | 'INACTIVE';
+export type CustomerStatus = 'PENDING_APPROVAL' | 'ACTIVE' | 'REJECTED' | 'SUSPENDED';
 
 export interface CustomerProfileRequest {
   type: CustomerType;
@@ -18,13 +18,43 @@ export interface CustomerProfileRequest {
   phone: string;
 }
 
-export interface ProvisionCustomerRequest {
-  identitySubject: string;
-  profile: CustomerProfileRequest;
+export type CustomerQueueStatus = CustomerStatus | 'ALL';
+export type CustomerDecisionCommand = 'approval' | 'rejection' | 'suspension' | 'reactivation';
+
+export interface CustomerQueueItemResponse {
+  id: string;
+  type: CustomerType;
+  commercialName: string;
+  email: string;
+  status: CustomerStatus;
+  createdAt: string;
 }
 
-export interface ChangeCustomerStatusRequest {
-  status: CustomerStatus;
+export interface CustomerQueuePageResponse {
+  content: CustomerQueueItemResponse[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+}
+
+export interface CustomerDecisionRequest {
+  reason: string;
+}
+
+export interface CustomerDecisionHistoryItem {
+  action: 'CUSTOMER_APPROVED' | 'CUSTOMER_REJECTED' | 'CUSTOMER_SUSPENDED' | 'CUSTOMER_REACTIVATED';
+  actorSubject: string;
+  occurredAt: string;
+  reason: string;
+}
+
+export interface CustomerDecisionHistoryPageResponse {
+  content: CustomerDecisionHistoryItem[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
 }
 
 export interface CustomerResponse extends CustomerProfileRequest {
