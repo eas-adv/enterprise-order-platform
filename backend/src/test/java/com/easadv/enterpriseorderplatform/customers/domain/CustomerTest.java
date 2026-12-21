@@ -70,7 +70,7 @@ class CustomerTest {
         var pending = Customer.createPending(UUID.randomUUID(), CustomerType.INDIVIDUAL,
                 "Ana Silva", null, null, "52998224725", "a@example.com", "11999999999", NOW);
         var rejected = pending.changeStatus(CustomerStatus.REJECTED, NOW.plusSeconds(1));
-        assertThrows(IllegalStateException.class,
+        assertThrows(CustomerLifecycleConflictException.class,
                 () -> rejected.changeStatus(CustomerStatus.ACTIVE, NOW.plusSeconds(2)));
     }
 }
