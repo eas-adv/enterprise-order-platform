@@ -1,11 +1,11 @@
 # Stage 06 — Angular Frontend
 
-- **Status:** Steps 01–04 and 06–07 are accepted. Step 05 signin is accepted; the newly approved public Keycloak signup path remains to be implemented and verified. Step 08 customer onboarding remains in progress. Step 10's existing administrator manual-subject provisioning UI is transitional; the target customer review/approval workflow is pending. Steps 09 and 11 remain pending.
+- **Status (reviewed 2026-12-21):** Steps 01–04 and 06–07 are accepted. Step 05 signin is accepted; public Keycloak signup remains blocked by the approved runtime-compatibility gate. Step 08 customer self-service onboarding remains pending backend implementation and frontend integration; existing customer profile/catalog/order experiences are implemented but are not yet lifecycle-integrated. Step 10 administrator review/approval API is implemented and backend-validated; its Angular page remains transitional and must be replaced. Steps 09 and 11 remain pending. Steps 12–13 remain pending.
 - **Planning date:** 2026-12-17.
-- **Source baseline:** GitHub `main` at frontend validation commit `61fbe28b1a9e569b7aa98685b0b7f2124df8cbd1`. The dated execution log records the accepted Step 07 implementation and its local validation evidence.
+- **Source baseline:** GitHub `main` at the customer-administration backend validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`. Frontend acceptance evidence remains recorded at the individual validated commits in the execution log.
 - **Parent roadmap:** [Implementation Plan](implementation-plan.md), eight-stage construction roadmap.
 - **Related decisions:** ADR 0003 (platform baseline), ADR 0007 (OIDC and authorization), ADR 0008 (REST/API contracts), ADR 0011 (host-native workspace topology), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md).
-- **Execution boundary:** Steps 01–04 and 06–07 are accepted; Step 05 signin is accepted but signup is a new pending extension. Step 08's customer workflows require the approved resumable signup/onboarding flow and live API/browser evidence. The current Step 10 manual-subject page is legacy transitional implementation; it must be replaced by administrator customer review and approval. Staff workflows in Steps 09–11, consolidated verification and handoff remain pending.
+- **Execution boundary:** Steps 01–04 and 06–07 are accepted. Step 05 signin is accepted, but public signup remains blocked. Step 08 requires backend onboarding endpoints and subsequent live API/browser integration. Step 10's queue/detail/decision/history backend endpoints are implemented and backend-validated; the legacy manual-subject Angular page must be replaced. Catalog/stock maintenance (Step 09), fulfillment (Step 11), integrated verification (Step 12) and handoff (Step 13) remain pending.
 
 ## 1. Objective
 
@@ -72,7 +72,7 @@ Important API limitations:
 | Source requirements | Stage 06 coverage | Boundary / treatment |
 |---|---|---|
 | Business Requirements: customer profile, catalog, stock availability, order placement/tracking, inventory operations, fulfillment and audited staff actions | Steps 05–11; ST-06-05–ST-06-11 | Delivered through the existing APIs and role matrix. Audit facts remain backend-owned; no audit read console is implied. |
-| FR-CUS-01–FR-CUS-06 | Steps 08 and 10; ST-06-08/ST-06-10 | Customer self-service profile plus administrator provisioning/status change. CPF/CNPJ validation, uniqueness, lifecycle and order snapshots remain backend rules. No customer directory/detail view without a read endpoint. |
+| FR-CUS-01–FR-CUS-06 | Steps 08 and 10; ST-06-08/ST-06-10 | Customer self-service onboarding/profile and administrator review queue, detail, lifecycle decisions and decision history. CPF/CNPJ validation, uniqueness, lifecycle and order snapshots remain backend rules. The administrator queue omits CPF/CNPJ; detail is an explicitly authorized review operation. |
 | FR-CAT-01–FR-CAT-05 | Steps 08–09; ST-06-08/ST-06-09 | Active catalog browsing and administrator product maintenance. SKU, price, currency, lifecycle and historical snapshots remain API/domain responsibilities. |
 | FR-INV-01–FR-INV-06 | Step 09; ST-06-09 | Current balance/availability, one-time opening balance and permitted adjustments. One-warehouse model and stock invariants remain backend-owned; no adjustment-history screen without an endpoint. |
 | FR-ORD-01–FR-ORD-10; FR-RES-01–FR-RES-03 | Steps 07–08 and 11; ST-06-07/ST-06-08/ST-06-11 | Customer order placement/list/detail/cancellation and staff operational processing. Atomicity, reservation transitions, ownership, eligibility and idempotency are enforced by the backend; no direct reservation administration or expiry workflow. |
@@ -385,44 +385,48 @@ See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md), [API
 
 ## 2026-12-21 — Customer onboarding and approval contract consolidation
 
-- **Status:** target API contract approved; backend implementation not started. Angular must not implement the new onboarding or administrator review clients until the backend API is published and validated.
-- **Source revision:** GitHub `main` after the customer onboarding contract documentation package.
+- **Status:** ADR 0012 remains the approved target. The administrator review/approval API is now implemented and backend-validated; authenticated customer onboarding endpoints remain unimplemented. Angular must consume only published, validated backend endpoints.
+- **Source revision:** GitHub `main`, customer-administration validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`.
 - **Canonical contract:** [Customer Onboarding and Approval API Contract](../api/customer-onboarding-and-approval-contract.md), aligned with ADR 0012.
 
-### Source audit findings
+### Current source audit
 
-The current backend still implements the transitional administrator-driven model:
-- `POST /api/customers` accepts `ProvisionCustomerRequest.identitySubject` from an ADMINISTRATOR.
-- `PATCH /api/customers/{customerId}/status` supports only ACTIVE/INACTIVE.
-- `CustomerStatus` contains only ACTIVE and INACTIVE; the current database status column is VARCHAR(10) with a matching two-state check constraint.
-- The existing Identity mapping already has a unique `(issuer, subject)` key and can be reused; the customer aggregate, identity link and Audit recording contract already participate in local PostgreSQL transactions.
-- Audit is append-only and records actor issuer/subject and event time, but it has no published query contract for customer decision history.
-- There is no customer queue/detail API, no onboarding-state API, and no lifecycle-decision API.
+The current backend has advanced beyond the original contract-publication audit:
 
-### Approved target API and persistence changes
+**Implemented and validated administrator API**
+- `GET /api/admin/customers`: paginated queue; default status PENDING_APPROVAL; filters PENDING_APPROVAL, ACTIVE, REJECTED, SUSPENDED and ALL; page/size and allowlisted sorting.
+- `GET /api/admin/customers/{customerId}`: authorized customer review detail.
+- `POST /api/admin/customers/{customerId}/approval`, `/rejection`, `/suspension`, and `/reactivation`: explicit lifecycle decisions with required reason.
+- `GET /api/admin/customers/{customerId}/decisions`: paginated lifecycle decision history.
+- Controller class requires ADMINISTRATOR. Queue DTO omits CPF/CNPJ; detail is the explicit review response. Decision actor and timestamp are server-derived; structured audit metadata is recorded transactionally.
+- Customer lifecycle and decision-history behavior, including audit rollback and pagination, are covered by the backend test suite.
 
-The new contract defines:
-- `GET /api/customers/me/onboarding` for the authenticated CUSTOMER's own state, including `NOT_STARTED` when no identity mapping exists.
-- `POST /api/customers/me/onboarding` for a profile-only submission; the backend derives issuer/subject from JWT, creates PENDING_APPROVAL customer + Identity link + audit in one transaction, and resolves identical retries without duplicates.
-- `GET /api/admin/customers` for the paginated review queue, defaulting to PENDING_APPROVAL; `GET /api/admin/customers/{customerId}` for review details.
-- Explicit approval, rejection, suspension and reactivation commands with mandatory reason, plus a customer decision-history query backed by an Audit application contract.
-- The four persisted statuses PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED; REJECTED is terminal in the MVP and only ACTIVE permits commercial operations.
-- A forward-only migration that widens the status column, maps existing INACTIVE accounts to SUSPENDED, preserves ACTIVE accounts and adds the four-state constraint and review-queue index.
-- Structured decision reason in append-only Audit data; no direct Customers-to-Audit repository access.
+**Still pending backend implementation**
+- `GET /api/customers/me/onboarding` for the authenticated CUSTOMER's own state, including NOT_STARTED when no identity mapping exists.
+- `POST /api/customers/me/onboarding` for profile-only submission; backend derives issuer/subject from JWT and creates PENDING_APPROVAL customer + Identity link + audit in one transaction, resolving identical retries without duplicates.
+- Generated OpenAPI reconciliation for these two onboarding endpoints after implementation.
+
+The old `POST /api/customers` manual-subject provisioning and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE operations remain in source as transitional APIs. They are not the approved customer lifecycle and must not be used by the target Angular administrator experience.
+
+### Approved target lifecycle and persistence
+
+- Four persisted states: PENDING_APPROVAL, ACTIVE, REJECTED and SUSPENDED. REJECTED is terminal in the MVP; only ACTIVE permits commercial operations.
+- Valid decisions: PENDING_APPROVAL → ACTIVE (approve), PENDING_APPROVAL → REJECTED (reject), ACTIVE → SUSPENDED (suspend), SUSPENDED → ACTIVE (reactivate).
+- Each decision requires a trimmed 1–500 character reason. Actor identity and timestamp are derived by the backend.
+- Decision reason and transition metadata are stored in append-only Audit data; Customers uses the public Audit application query contract rather than Audit persistence.
+- Existing INACTIVE records are migrated to SUSPENDED; existing ACTIVE records remain ACTIVE.
 
 ### Keycloak runtime compatibility gate
 
-The user selected Option A: preserve the official Keycloak 26.8.3 image. Keycloak's official [Supported Configurations](https://www.keycloak.org/server/supported-configurations) states that the official container uses OpenJDK 21. The project requires Java 25 for new Java components, so a Java 25 FormAction provider cannot be loaded by the unchanged Java 21 container runtime. Realm-wide default CUSTOMER roles would violate the requirement that non-self-registration users must not receive CUSTOMER. Do not create a custom image, compile a provider for Java 21, assign CUSTOMER globally, or grant backend Users.manage without a separately approved decision. Public signup role assignment remains blocked; the PostgreSQL onboarding and administrator API work can proceed independently.
+The user selected Option A: preserve the official Keycloak 26.8.3 image. The official container uses OpenJDK 21, while the project requires Java 25 for new Java components. A Java 25 FormAction provider cannot be loaded by the unchanged Java 21 container runtime. Realm-wide default CUSTOMER roles would violate the requirement that non-self-registration users must not receive CUSTOMER. Do not create a custom image, compile a provider for Java 21, assign CUSTOMER globally, or grant backend Users.manage without a separately approved decision. Public signup role assignment remains blocked; PostgreSQL onboarding and administrator API work can proceed independently.
 
 ### Implementation order
 
-1. Implement and validate the backend customer lifecycle and forward-only migration.
-2. Implement authenticated onboarding state/submission and transaction/idempotency tests.
-3. Implement administrator queue/detail/decision/history endpoints and audit query contract.
-4. Regenerate and reconcile OpenAPI; update the source-backed frontend integration inventory.
-5. Remove the transitional manual-subject Angular page/client and replace it with the target review queue.
-6. Implement the Angular onboarding states and form against the validated endpoints.
-7. Resume public signup only after the Keycloak role-isolation compatibility gate is resolved.
-8. Continue Steps 09 and 11 as independent staff-workflow vertical slices, then complete Step 12 browser/quality acceptance.
+1. Implement and validate the backend customer onboarding state/submission endpoints and their transaction/idempotency tests.
+2. Regenerate and reconcile OpenAPI for the onboarding endpoints; update the source-backed frontend integration inventory.
+3. Replace the transitional manual-subject Angular page/client with the administrator review queue, details, decisions and history using the already validated API.
+4. Implement Angular onboarding states and profile form after the backend endpoints are validated.
+5. Resume public signup only after the Keycloak role-isolation compatibility gate is resolved.
+6. Continue Steps 09 and 11 as independent staff-workflow vertical slices, then complete Step 12 browser/quality acceptance.
 
-No implementation status is changed by this contract publication. ST-06-05 signup, ST-06-08 onboarding and ST-06-10 target administration remain unverified until source, tests and live browser/API evidence exist.
+The administrator API implementation does not itself mark ST-06-10 Verified: the target Angular UI, component/API tests and live ADMINISTRATOR browser evidence are still required. ST-06-05 signup and ST-06-08 onboarding also remain unverified.
