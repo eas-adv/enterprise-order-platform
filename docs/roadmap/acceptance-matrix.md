@@ -139,3 +139,19 @@ This approval does not mark ST-06-05 signup, ST-06-08 onboarding, or ST-06-10 ad
 The acceptance baseline is the complete public self-service journey, not merely the authenticated PostgreSQL endpoints: public Home with Signup/Signin; Keycloak native registration with configured uniqueness and safe existing-account guidance to Signin; OIDC callback; complementary Angular commercial-profile completion; backend derivation of `(iss, sub)`; atomic PostgreSQL customer + identity link + audit creation as `PENDING_APPROVAL`; `NOT_STARTED` resumption after later Signin; and ADMINISTRATOR-only commercial-account review. Keycloak role assignment must be CUSTOMER-only and least-privilege. The unresolved Java 21 official-image / Java 25 provider compatibility is an implementation gate for safe release, not a product decision to omit Signup. No global CUSTOMER default, staff-role exposure, backend `Users.manage`, administrator-created identity, manual subject entry, cross-system ACID/Saga, compensation or automatic identity cleanup is allowed.
 
 A stage/step may remain In progress until the complete browser journey is implemented and evidenced. Do not mark it Verified based only on the backend onboarding API or administrator review API. Conversely, do not describe an implementation blocker as a superseding product decision. Only an explicit user-approved superseding ADR can change this target.
+
+
+## Identity realm separation — ADR 0013
+
+The two-realm architecture is accepted but is not implemented or accepted merely by this documentation. Track the following criteria as **Not Started** until source changes and evidence exist:
+
+| Acceptance ID | Criterion | Required evidence | Status |
+|---|---|---|---|
+| ST-06-ID-01 | Customer and staff realms are separately provisioned; public registration is enabled only for customers | Versioned realm exports and inspected effective Keycloak runtime state | Not Started |
+| ST-06-ID-02 | Customer identities receive CUSTOMER only; staff identities receive staff roles only | Real Keycloak-issued tokens from both realms and role-claim assertions | Not Started |
+| ST-06-ID-03 | Backend trusts only the two explicit issuers with issuer-specific audiences and role allowlists | Positive/negative Spring Security integration tests | Not Started |
+| ST-06-ID-04 | Customer onboarding accepts only customer-realm principals; administrative customer lifecycle accepts only staff ADMINISTRATOR principals | Endpoint-level integration tests with tokens from both realms | Not Started |
+| ST-06-ID-05 | Angular customer Signup/Signin and staff Signin use isolated OIDC configurations, callbacks and transaction state | Vitest coverage and browser E2E evidence | Not Started |
+| ST-06-ID-06 | Existing identity mappings and users are preserved or migrated only through an explicit audited plan | Realm/user inventory, migration review and persistence evidence | Not Started |
+
+The detailed target and migration safeguards are authoritative in [ADR 0013](../architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md). Phase 1 documentation does not claim any of these runtime or application criteria complete.
