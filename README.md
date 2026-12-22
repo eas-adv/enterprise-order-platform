@@ -16,7 +16,7 @@ Provide a reliable platform for managing customers, products, inventory, and ord
 | Maven Wrapper | Wrapper implementation 3.3.4; Maven distribution 3.10.3 | Committed under backend/.mvn and backend/mvnw* |
 | Frontend | Node.js 24.x, Angular 22, TypeScript 6.0.x, supported RxJS 7.x | Workspace, lockfile, OIDC signin and shared API integration implemented; Stage 06 workflows in progress |
 | Database | PostgreSQL 19 | Compose infrastructure and backend persistence implemented |
-| Identity | Keycloak, OIDC | Local realm/client, backend JWT resource server and Angular OIDC signin implemented; public signup and customer onboarding are the next approved increment |
+| Identity | Keycloak 26.8.3, OIDC | One installation with customer and staff realms is the accepted target (ADR 0013); current source remains single-realm/single-issuer until the implementation increment is validated |
 | Migrations | Flyway, one global version sequence | V1–V8 implemented and exercised in Stage 5.7 verification |
 | Backend tests | JUnit 5, Mockito, Testcontainers, ArchUnit | 179 tests passed in consolidated local verification |
 | Frontend tests | Angular 22-supported tooling, Vitest 5 and jsdom | Implemented and locally validated for current frontend increments |
@@ -83,3 +83,6 @@ The eight-stage roadmap and current status are maintained in [Implementation pla
 ## License
 
 License to be selected before external reuse or distribution.
+
+
+The accepted identity target separates public customer self-registration from staff authentication using two realms in the existing Keycloak installation. See [ADR 0013](docs/architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md) and the [Phase 1 impact audit](docs/architecture/keycloak-multi-realm-impact-audit.md). This architecture is documented but not yet implemented; the current application still uses one issuer.
