@@ -4,7 +4,7 @@
 Protect customer and commercial data, enforce least privilege, prevent cross-customer access, and separate authentication from authorization. Backend enforcement is authoritative.
 
 ## Authentication
-Use OIDC/OAuth 2.0 Authorization Code Flow with PKCE for Angular. Keycloak is the local development identity provider. The backend is a Spring Security Resource Server validating bearer JWTs, including issuer, signature, expiry, and configured audience/claims. Do not implement custom password authentication.
+Use OIDC/OAuth 2.0 Authorization Code Flow with PKCE for Angular. The local Keycloak 26.8.3 installation has two application realms: a customer-only realm with public self-registration and a staff-only realm with registration disabled. The backend is a Spring Security Resource Server that trusts only these two explicitly configured issuers, each with its own JWKS and API audience validation. Do not implement custom password authentication.
 
 External identity is identified by (issuer, subject) and maps to an internal identity/customer record. Keycloak is not the commercial customer system of record; Customers owns customer profile lifecycle. Production OIDC provider remains replaceable and deferred.
 
@@ -26,6 +26,18 @@ Exact retention periods, deletion/anonymization workflows, legal bases, and prod
 
 ## Verification
 Test unauthenticated rejection, role matrix, customer ownership, and audit of administrative/inventory/fulfillment actions. Add dependency and secret scanning to CI.
+
+## Issuer-specific trust and role boundaries
+
+- The customer issuer is `http://localhost:8081/realms/enterprise-order-platform-customers` in the local topology; it may produce only CUSTOMER application authority.
+- The staff issuer is `http://localhost:8081/realms/enterprise-order-platform` in the local topology; it may produce only ADMINISTRATOR, INVENTORY_OPERATOR, and FULFILLMENT_OPERATOR application authorities.
+- The backend must use an explicit issuer allowlist and independent issuer/JWKS/audience validation. Never accept arbitrary issuers or map roles without considering the validated issuer.
+- Customer onboarding/profile operations require the customer issuer. Administrative customer lifecycle operations require the staff issuer and ADMINISTRATOR.
+- The customer realm's CUSTOMER default role is safe only while that realm contains exclusively customer identities. No staff or general-purpose machine identity may be created there.
+- A customer token cannot access staff operations even if a CUSTOMER token contains a forged or unexpected staff-role claim; a staff token cannot access customer onboarding even if it contains an unexpected CUSTOMER claim.
+- Both realms initially share one Keycloak process and Keycloak logical database. This is not independent infrastructure isolation.
+
+See [ADR 0013](adr/0013-keycloak-customer-and-staff-realm-separation.md). The issuer/subject pair remains the external identity key, and the ACTIVE commercial-account check remains mandatory.
 
 ## Customer identity, onboarding and ownership resolution
 
