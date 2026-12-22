@@ -189,3 +189,8 @@ Use a distinct log and exit-code file for each execution. Do not delete previous
 Healthy Compose status proves only that infrastructure containers report healthy. It does not prove Flyway migrations, backend connectivity, Keycloak realm/client configuration, Angular integration or OIDC login. Validate each concern at its respective roadmap acceptance gate.
 
 Local validation evidence must be returned by the user and recorded in the relevant roadmap/acceptance documentation through the GitHub-first workflow. These procedures do not authorize local source changes, production configuration changes or machine-wide runtime changes.
+
+
+## Keycloak identity realm topology
+
+The accepted target uses the existing single Keycloak 26.8.3 Compose service and its existing Keycloak logical database, with two application realms: `enterprise-order-platform-customers` for public customer registration and `enterprise-order-platform` for staff identities. The `master` realm remains infrastructure-only. This does not require a second Keycloak container or a new PostgreSQL volume in the current implementation. Do not edit realm imports and assume they reconcile an already-existing realm: inspect effective runtime state and follow a controlled, documented update procedure. Do not delete or recreate the PostgreSQL named volume as a realm-configuration shortcut. See [ADR 0013](../architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md).
