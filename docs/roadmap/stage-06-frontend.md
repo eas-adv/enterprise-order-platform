@@ -448,3 +448,16 @@ The administrator API implementation does not itself mark ST-06-10 Verified: the
 The approved ADR 0012 journey is a product requirement and remains the target for all Stage 06 planning and implementation: public Home with Signup/Signin; Keycloak native self-registration and duplicate-identifier handling; OIDC authentication; complementary commercial-profile completion in Angular; backend-derived `(iss, sub)`; atomic PostgreSQL customer + identity link + audit creation in `PENDING_APPROVAL`; resumable `NOT_STARTED` after later Signin; and administrator review of the commercial account. The current Keycloak role-assignment compatibility issue is an implementation gate only. It must not be described as a decision to block, remove, defer indefinitely, or replace Signup. Historical dated entries remain historical status evidence, not authority to change scope.
 
 No administrator-supplied subject, backend Keycloak user provisioning, distributed transaction/Saga, compensation, or automatic deletion of identities is part of the approved journey. Only PostgreSQL writes within the account-creation boundary are atomic. Any proposed change to these invariants requires an explicit user decision and a superseding ADR.
+
+
+## Identity architecture impact — ADR 0013
+
+Stage 06 now targets two OIDC identity populations in the existing Keycloak installation:
+
+- Customer Signup/Signin uses the dedicated `enterprise-order-platform-customers` realm and its customer public client. Signup sends `prompt=create` only to this issuer.
+- Staff Signin uses the retained `enterprise-order-platform` realm and its staff client. Public registration remains disabled there.
+- Angular must support separate OIDC configurations, explicit login intent, distinct callback handling, logout, and namespaced tab-scoped transaction state. Verify the pinned `angular-auth-oidc-client` multi-configuration API before implementation.
+- Role-aware navigation must also distinguish the expected issuer/population; a role string alone is not sufficient to classify the user.
+- Access tokens and authenticated user data remain in memory. Only the explicitly allowlisted Authorization Code + PKCE transaction values may use namespaced sessionStorage. Never use localStorage.
+
+This is a target architecture, not completed frontend behavior. The detailed security contract and acceptance IDs are in [ADR 0013](../architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md) and [Acceptance Matrix](acceptance-matrix.md).
