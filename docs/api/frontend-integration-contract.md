@@ -11,7 +11,7 @@
 |---|---|
 | Local API origin | `http://localhost:8080` by default (server port is environment-configurable). |
 | Resource prefix | All business routes are under `/api`; no version prefix. |
-| Authentication | Bearer JWT. The API validates issuer, signature/JWKS, time claims and configured audience. |
+| Authentication | Bearer JWT. The API accepts only the two explicitly configured customer/staff issuers; each issuer has independent signature/JWKS, time-claim, audience and role-population validation. |
 | Stateless behavior | Spring Security session policy is stateless; CSRF is disabled for the bearer-token API. |
 | Authentication gate | `/actuator/health` is public; `/api/**` requires authentication; all other paths are denied unless explicitly configured. |
 | Role enforcement | Method-level authorization plus application-level ownership/reason checks. Client route guards are UX only. |
@@ -223,3 +223,8 @@ This inventory is subordinate to the end-to-end product decision in [ADR 0012](.
 - No distributed Keycloak/PostgreSQL transaction, Saga, compensation or identity cleanup job exists in this design. Unlinked identities are resumable, valid `NOT_STARTED` onboarding states.
 
 When historical entries in this inventory say signup is blocked or onboarding is pending, read them as dated implementation status only. They do not override the accepted target above. Update the inventory as implementation evolves without changing the approved product journey absent an explicit new user decision and ADR supersession.
+
+
+## OIDC identity population boundary — ADR 0013
+
+The Angular client has two distinct identity entry points. Customer Signup/Signin uses the customer realm (`enterprise-order-platform-customers`); staff Signin uses the existing staff realm (`enterprise-order-platform`). Signup's `prompt=create` parameter must never be sent to the staff issuer. The API contract is issuer-sensitive: customer onboarding/profile endpoints require a customer-realm principal, while administrative customer lifecycle endpoints require a staff-realm ADMINISTRATOR principal. The backend validates issuer, audience and role population together; frontend route guards are not security controls. The OIDC configurations must isolate callbacks and tab-scoped PKCE transaction state. See [ADR 0013](../architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md).
