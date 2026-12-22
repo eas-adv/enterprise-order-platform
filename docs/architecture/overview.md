@@ -7,7 +7,7 @@ The Enterprise Order Platform is a portfolio-grade order-management MVP demonstr
 - **Backend:** one Maven project and one deployable Spring Boot application, structured as a modular monolith.
 - **Frontend:** one Angular application, organized by business feature.
 - **Database:** one PostgreSQL 19 server and one application database, with one schema per logical module.
-- **Identity:** one local Keycloak instance for OIDC. Keycloak's own data uses a separate logical database on the same PostgreSQL server; it is not stored in the application database.
+- **Identity:** one local Keycloak 26.8.3 installation with separate customer and staff application realms. Keycloak's own data uses a separate logical database on the same PostgreSQL server; it is not stored in the application database. The `master` realm is reserved for infrastructure administration.
 - **Local execution:** backend and frontend run directly on Ubuntu. Docker Compose runs PostgreSQL and Keycloak only.
 - **Remote delivery:** GitHub is the source-control, review, backup, and CI platform; application development and execution remain local.
 
@@ -65,3 +65,8 @@ No payment integration/manual payment registration, freight, discounts, tax engi
 
 ## Governance
 ADRs hold lasting technical rationale; requirements and business rules are canonical in requirements/; roadmap files track delivery and evidence. Any implementation change that alters an accepted rule or decision must update affected docs and tests in the same change.
+
+
+## Identity realm boundaries
+
+The customer realm (`enterprise-order-platform-customers`) is dedicated to customer identities, enables public self-registration, and assigns only the CUSTOMER application role. The existing `enterprise-order-platform` realm is retained for staff identities, disables public registration, and contains only administrative and operational application roles. The Keycloak `master` realm is infrastructure-only. Both application realms initially share one Keycloak installation and its logical database; this is logical identity isolation, not independent infrastructure fault isolation. See [ADR 0013](adr/0013-keycloak-customer-and-staff-realm-separation.md) and the [multi-realm impact audit](keycloak-multi-realm-impact-audit.md).
