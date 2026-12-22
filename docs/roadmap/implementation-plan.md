@@ -65,3 +65,8 @@ For each capability: source requirement and acceptance criterion identified; mod
 | Portfolio polish displacing correctness | Acceptance criteria and tests take priority |
 
 Update stage status only when evidence exists. Record blockers and scope changes in the decision register and acceptance matrix. Production OIDC, personal-data retention/anonymization, external notification delivery, outbox and cloud topology remain deferred unless separately approved.
+
+
+## Accepted identity architecture increment — 2026-12-22
+
+ADR 0013 approves two application realms within the existing Keycloak 26.8.3 installation: a customer-only public-registration realm and the retained staff-only realm. This is a cross-cutting Stage 06 identity/security increment. It does not create a second Keycloak service or change the official image, Java baseline, PostgreSQL topology, or MVP deployment model. Implementation remains pending until the realm exports, Angular OIDC configuration, Spring Security multi-issuer trust, and cross-realm tests are published and locally validated. See the [Phase 1 impact audit](../architecture/keycloak-multi-realm-impact-audit.md) and [ADR 0013](../architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md).
