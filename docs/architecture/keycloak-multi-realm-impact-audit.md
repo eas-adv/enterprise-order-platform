@@ -129,7 +129,7 @@ The Phase 1 documentation increment records the architecture and the source-back
 - [x] Existing Keycloak, Angular, backend, identity persistence, API and test impact points identified.
 - [x] Two-realm target and security invariants recorded in ADR 0013.
 - [x] Runtime/identity migration safeguards and implementation work packages documented.
-- [ ] All dependent normative and status documents reconciled.
+- [x] Dependent normative and status documents reconciled in ADR 0007, ADR 0012, Architecture Overview, Security Architecture, README, Local Development Environment, Decision Register, Acceptance Matrix, Stage 06 plan, Frontend API Integration Contract, Implementation Plan, and Execution Log.
 - [ ] User/local validation of the documentation-only commit and clean synchronized checkout.
 
 The remaining unchecked items are documentation propagation and local repository validation; they are not evidence of application implementation.
