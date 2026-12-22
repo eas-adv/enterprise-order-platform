@@ -661,3 +661,14 @@ This log records actual repository changes and validation evidence for the eight
 - **Current technical status:** onboarding backend endpoints are published but still require local Java 25/Testcontainers validation; administrator backend API is validated; replacement administrator Angular UI is published but still requires local frontend validation and live ADMINISTRATOR browser evidence; Angular public Home/Signup/Signin and complementary onboarding journey remain implementation/acceptance work. These are delivery states, not undecided product requirements.
 - **AI continuity:** ADR 0012 remains authoritative. Any future assistant must distinguish accepted scope from implementation gates, read the decision-governance policy, and correct contradictory normative documentation rather than asking the user to reapprove the already accepted journey.
 - **Validation boundary:** GitHub documentation-only changes. No application source, Keycloak configuration, database migration, build, test, or browser behavior changed or was validated in this follow-up.
+
+
+## Identity architecture — Phase 1 impact audit and documentation
+
+- **Date:** 2026-12-22
+- **Status:** Documentation published; local validation pending. No realm export, Compose file, application code, database, Keycloak runtime, user, or volume was changed.
+- **Baseline:** GitHub `main` at `d4fb7ea1302af12337d461f3529a0400349ddcfd`.
+- **Decision:** ADR 0013 approves two application realms in the existing Keycloak 26.8.3 installation: `enterprise-order-platform-customers` for customer identities and the retained `enterprise-order-platform` for staff identities. The `master` realm remains infrastructure-only.
+- **Findings:** The current Angular and Spring Security implementations are single-issuer. The current realm export combines all four application roles and disables registration. Identity persistence already uses issuer+subject and is the correct multi-realm principal key.
+- **Artifacts:** [ADR 0013](../architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md), [Phase 1 impact audit](../architecture/keycloak-multi-realm-impact-audit.md), updated ADR 0012, Architecture Overview, Security Architecture, Decision Register, Acceptance Matrix, Stage 06 plan, Frontend API Integration Contract, and Implementation Plan.
+- **Next:** synchronize and validate the documentation-only commit locally; then proceed to the separately scoped realm/configuration implementation only after the audit/documentation baseline is accepted.
