@@ -1,0 +1,117 @@
+# ADR 0013 — Customer and Staff Identity Realm Separation
+
+- **Status:** Accepted — explicitly approved by the user on 2026-12-22.
+- **Date:** 2026-12-22.
+- **Scope:** Keycloak realm topology, customer self-registration, staff authentication, token trust boundaries, and application integration.
+- **Related decisions:** ADR 0007 (OIDC authentication and authorization), ADR 0011 (local runtime topology), ADR 0012 (self-service customer identity registration and commercial-account approval).
+- **Supersedes:** The single-realm identity topology and the Keycloak FormAction role-assignment mechanism selected in ADR 0012. All other customer onboarding, account ownership, approval, transaction, and privacy decisions in ADR 0012 remain in force.
+
+## Context
+
+The current local Keycloak 26.8.3 installation contains one application realm, `enterprise-order-platform`. Its realm export declares the CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR, and ADMINISTRATOR roles together, disables public registration, and contains one public OIDC client. Angular configures one OIDC authority. Spring Security configures one issuer, one JWK Set URI, and one API audience. The backend role converter recognizes all four roles without an issuer-specific role allowlist.
+
+ADR 0012 originally selected a registration FormAction to grant CUSTOMER only during public registration. Runtime compatibility was blocked because the approved official Keycloak 26.8.3 image uses Java 21 while the project Java baseline is 25. The user approved separating customer and staff identities into distinct realms as the architecture that removes this role-assignment coupling.
+
+## Decision
+
+Use **one Keycloak 26.8.3 installation with two application realms** for the current MVP:
+
+1. **Customer realm:** `enterprise-order-platform-customers`.
+2. **Staff realm:** retain the existing `enterprise-order-platform` realm for administrative and operational identities.
+
+The Keycloak `master` realm remains reserved for infrastructure administration and is not an application login realm.
+
+### Customer realm
+
+- Dedicated exclusively to EOP customer identities.
+- Public self-registration enabled.
+- Realm default role `CUSTOMER` assigned to identities created in this realm.
+- No staff application roles (`ADMINISTRATOR`, `INVENTORY_OPERATOR`, or `FULFILLMENT_OPERATOR`) exist or are mapped to customer clients.
+- No staff, infrastructure, or general-purpose technical identities may be created in this realm. Any future machine identity must use a separately reviewed trust design.
+- Use a dedicated public OIDC client, provisionally `enterprise-order-platform-customers-web`.
+- Use a customer-specific API audience, provisionally `enterprise-order-platform-customers-api`.
+- Keep the realm's registration and credential policies, redirect URIs, web origins, scopes, and token claims explicitly configured and least-privileged.
+
+The CUSTOMER default role is safe only because this realm is an exclusive customer identity boundary. It intentionally applies to every identity created or imported into this realm; therefore, realm membership itself must remain restricted to customer identities. Do not copy this default role to the staff realm.
+
+### Staff realm
+
+- Retain the existing realm name and existing staff OIDC client identifier `enterprise-order-platform-web), subject to migration inventory and compatibility checks.
+- Public self-registration remains disabled.
+- Contains only the application staff roles `ADMINISTRATOR`, `INVENTORY_OPERATOR`, and `FULFILLMENT_OPERATOR`.
+- CUSTOMER is not a staff-realm role and must not be granted to staff identities.
+- Use a staff-specific API audience, provisionally `enterprise-order-platform-staff-api`.
+- Staff identities are provisioned through a controlled administrative process. The application must not expose public staff registration.
+
+### Installation and persistence boundary
+
+Both application realms initially run in the existing Keycloak 26.8.3 process and use the existing Keycloak logical database. The existing Compose service, image, host port, and PostgreSQL named volume are preserved. This is logical identity isolation, not independent infrastructure fault isolation.
+
+The current PostgreSQL server continues to host separate logical databases for EOP and Keycloak. The application database remains the source of truth for customer commercial profiles, identity links, approval state, and audit. Keycloak remains the source of truth for credentials, authentication, and identity lifecycle.
+
+Two independent Keycloak installations, independent Keycloak databases, separate network boundaries, and separate operational lifecycles are a future hardening option, not part of this implementation increment. Revisit only when operational risk, availability, compliance, or threat-model evidence justifies the additional cost.
+
+## Token trust and authorization invariants
+
+1. The backend accepts tokens only from the two exact configured application issuers. It must not dynamically trust arbitrary issuers or use unbounded issuer discovery.
+2. Each issuer has its own trusted discovery/JWKS configuration and expected API audience.
+3. The customer issuer may yield only `ROLE_CUSTOMER` application authority. The staff issuer may yield only the three staff authorities.
+4. A role claim from the wrong issuer, a token with the wrong audience, an unknown issuer, invalid signature, expired token, or malformed claims is rejected.
+5. Authorization combines issuer-specific role mapping with existing method-level authorization, customer ownership, and PostgreSQL commercial-account state. A CUSTOMER token is not evidence of an ACTIVE customer account.
+6. Onboarding accepts only a validated customer-realm principal. Administrative customer lifecycle endpoints accept only a validated staff-realm ADMINISTRATOR principal.
+7. Identity ownership remains the exact validated `(iss, sub)` pair. Never auto-link by email, username, CPF, CNPJ, name, or profile similarity.
+8. Angular route guards remain UX controls only; backend enforcement is authoritative.
+9. The browser continues to use Authorization Code + PKCE S256. It must not receive Keycloak administrative credentials or call the Admin REST API.
+10. Customer and staff authentication configurations, callbacks, logout handling, and browser transaction state must not accidentally reuse or cross-complete each other's OIDC transactions.
+
+## Application integration direction
+
+- Angular will expose distinct customer and staff authentication entry points and use separate OIDC configurations/identifiers. Customer Signup uses `prompt=create` only against the customer issuer. Staff Signin targets the staff issuer. Callback routes and OIDC state storage must be unambiguous and namespaced.
+- Spring Security will move from a single statically configured issuer/JWK decoder to a fixed two-issuer trust configuration (for example, an allowlisted issuer-to-authentication-manager resolver). Each issuer receives its own audience validator and issuer-specific role converter.
+- The identity mapping schema already identifies principals by issuer and subject. Preserve that model; do not collapse subjects across realms or treat equal subject strings as the same identity.
+- API error behavior remains fail-closed and must not disclose identity existence.
+
+Exact Angular library APIs, callback mechanics, Spring Security resolver implementation, claim shape, role mapping, and test setup are implementation details to verify against the pinned dependencies before coding. This ADR does not claim those integrations are implemented or validated.
+
+## Migration and rollout safeguards
+
+1. Inventory current realm users, service accounts, role mappings, clients, redirect URIs, and any existing EOP identity links before changing or removing roles. Do not assume the realm contains no users merely because the committed export omits users.
+2. Preserve the existing staff realm and its client identifiers where possible. Do not delete the realm, users, sessions, clients, credentials, or PostgreSQL volumes.
+3. Determine whether any existing customer identities are in the current realm. If found, prepare an explicit, reviewed migration plan; never auto-link by email or tax identifier and never silently change an identity's issuer.
+4. Treat `(iss, sub)` as a new principal after moving an identity to another realm. Any migration of identity links requires an explicit trusted mapping and audit; a subject copied to a new realm is not automatically the same principal.
+5. Keycloak startup import is not a general-purpose reconciliation mechanism for an already-existing realm. Validate the effective runtime configuration and use a controlled, documented update procedure; do not assume editing an import JSON and restarting applies changes to an existing realm.
+6. Do not use destructive clean-start instructions, named-volume deletion, broad Admin REST privileges, direct access grants, or insecure temporary role assignment as shortcuts.
+7. Keep public registration disabled in the existing staff realm throughout the migration.
+
+## Required verification
+
+- Both realm issuer metadata and JWKS endpoints resolve to the expected realm-specific values.
+- Customer registration is enabled only in the customer realm; staff registration remains disabled.
+- A customer-realm identity receives CUSTOMER and no staff role.
+- A staff-realm identity receives only its assigned staff role(s) and never CUSTOMER.
+- The backend accepts customer tokens only for customer-authorized operations and staff tokens only for staff-authorized operations.
+- Unknown issuer, wrong audience, invalid signature, expired token, and cross-realm role attempts are rejected.
+- Customer onboarding rejects a staff-realm token even if its claims are manipulated to include CUSTOMER.
+- Administrative endpoints reject customer-realm tokens even if their claims are manipulated to include ADMINISTRATOR.
+- Existing `(iss, sub)` identity mapping and ACTIVE-only commercial eligibility remain enforced.
+- Browser tests prove distinct customer Signup/Signin and staff Signin flows, callbacks, logout, and route access without cross-session confusion.
+- Testcontainers integration uses both realms and real Keycloak-issued tokens. No real customer account is created during early infrastructure or role-assignment experiments.
+
+## Consequences
+
+**Benefits**
+- Public customer registration cannot assign staff roles by realm default configuration.
+- Customer and staff issuer, client, audience, role, and authentication boundaries become explicit.
+- The Java 21 versus Java 25 FormAction compatibility blocker is removed from the selected role-assignment path; no custom provider is required for CUSTOMER assignment.
+- Existing staff realm identity infrastructure can be retained while customer registration is isolated.
+
+**Costs and limitations**
+- Angular must support two OIDC configurations and clear login intent.
+- Spring Security must validate multiple explicitly trusted issuers and enforce issuer-specific roles/audiences.
+- More realm/client configuration and integration tests are required.
+- One Keycloak installation remains a shared availability and compromise boundary.
+- Realm separation does not replace backend authorization, customer ownership checks, account approval, or operational hardening.
+
+## Revisit conditions
+
+Revisit the single-installation deployment if a documented threat model, compliance obligation, availability target, or operational requirement demands independent Keycloak processes, databases, networks, or administrative control planes. Do not introduce a second installation solely to claim stronger security without defining and validating the additional isolation boundary.
