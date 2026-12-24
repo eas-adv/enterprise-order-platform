@@ -14,6 +14,8 @@ Start Docker Engine on demand and verify daemon reachability before Compose. If 
 ## PostgreSQL or migration failure
 Inspect Compose health and application logs. Verify DB name, credentials, port mapping, and PostgreSQL 19 image. Do not edit Flyway schema history manually to bypass a failed migration; correct the migration or add a forward repair migration.
 
+For a host-run backend, remember that Docker Compose's `.env` loading does not export variables to the Maven process. Before starting Spring Boot, load the repository root `.env` with `set -a && source .env && set +a`, then start Maven with the documented Java 25 and local-profile command in [Local development environment — Starting the backend after a reboot or terminal restart](local-environment.md#starting-the-backend-after-a-reboot-or-terminal-restart). For SQLSTATE `28P01`, verify that the process received `APP_DB_PASSWORD` before changing database credentials or touching the persistent volume.
+
 ## Keycloak login failure
 Verify container health, realm/client config, redirect URI, issuer URL, client ID, web origins, and backend trusted issuer. Do not disable JWT validation or CORS as a workaround.
 
