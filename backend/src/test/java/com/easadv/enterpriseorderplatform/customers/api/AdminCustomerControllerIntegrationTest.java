@@ -54,8 +54,11 @@ class AdminCustomerControllerIntegrationTest {
     @Autowired
     CustomerStore customerStore;
 
-    @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}")
-    String configuredIssuer;
+    @Value("${app.security.staff.issuer-uri}")
+    String staffIssuer;
+
+    @Value("${app.security.customer.issuer-uri}")
+    String customerIssuer;
 
     @Test
     void queueFiltersPaginatesAndOmitsTaxIdentifierWhileDetailIncludesIt() throws Exception {
@@ -130,7 +133,7 @@ class AdminCustomerControllerIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         var customer = jwt().jwt(token -> token
-                        .issuer(configuredIssuer)
+                        .issuer(customerIssuer)
                         .subject("customer-review-denial"))
                 .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"));
 
@@ -254,7 +257,7 @@ class AdminCustomerControllerIntegrationTest {
                 .andExpect(status().isUnauthorized());
 
         var customer = jwt().jwt(token -> token
-                        .issuer(configuredIssuer)
+                        .issuer(customerIssuer)
                         .subject("customer-decision-denial"))
                 .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"));
 
@@ -270,7 +273,7 @@ class AdminCustomerControllerIntegrationTest {
 
     private org.springframework.test.web.servlet.request.RequestPostProcessor administrator() {
         return jwt().jwt(token -> token
-                        .issuer(configuredIssuer)
+                        .issuer(staffIssuer)
                         .subject("admin-customer-review"))
                 .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"));
     }
