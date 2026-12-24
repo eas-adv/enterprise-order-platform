@@ -155,7 +155,7 @@ export class CustomerCatalogPage implements OnInit {
         // be correlated with the active-only catalog page. Query each visible product
         // by ID; the number of balance requests is bounded by this page's 20 products.
         forkJoin(response.content.map((product) =>
-          this.inventoryApi.getBalance(product.id),
+          this.inventoryApi.getBalance(product.id, 'customer'),
         )).subscribe({
           next: (balances) => {
             const balancesByProductId = new Map(
