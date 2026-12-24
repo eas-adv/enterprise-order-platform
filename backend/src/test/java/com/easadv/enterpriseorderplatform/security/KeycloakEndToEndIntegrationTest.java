@@ -367,7 +367,7 @@ class KeycloakEndToEndIntegrationTest {
                 .withCopyToContainer(Transferable.of(customerRealm, 0444),
                         "/opt/keycloak/data/import/enterprise-order-platform-customers-realm.json")
                 .withCopyToContainer(Transferable.of(staffRealm, 0444),
-                        "/opt/keycloak/data/import/enterprise-order-platform-staff-realm.json")
+                        "/opt/keycloak/data/import/enterprise-order-platform-realm.json")
                 .withCommand("start-dev", "--import-realm")
                 .waitingFor(Wait.forHttp("/health/ready").forPort(9000).forStatusCode(200)
                         .withStartupTimeout(Duration.ofMinutes(3)));
