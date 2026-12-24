@@ -8,6 +8,19 @@ const placeholder = () =>
 
 export const routes: Routes = [
   {
+    path: 'auth/customer/verification-return',
+    pathMatch: 'full',
+    loadComponent: () =>
+      import('./features/customer/verification-return/customer-verification-return-page').then(
+        (module) => module.CustomerVerificationReturnPage,
+      ),
+    data: {
+      pageTitle: 'Verificação de e-mail',
+      pageDescription: 'Concluindo a autenticação da conta de cliente.',
+    },
+    title: 'Verificação de e-mail | Enterprise Order Platform',
+  },
+  {
     path: 'auth/staff/callback',
     pathMatch: 'full',
     loadComponent: () =>
