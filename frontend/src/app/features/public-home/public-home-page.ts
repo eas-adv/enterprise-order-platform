@@ -23,11 +23,14 @@ import { AuthService } from '../../core/auth/auth.service';
             </p>
           } @else {
             <div class="actions" aria-label="Acesso à plataforma">
-              <button class="primary-button" type="button" (click)="auth.signUp()">
+              <button class="primary-button" type="button" (click)="auth.signUpCustomer()">
                 Criar conta
               </button>
-              <button class="secondary-button" type="button" (click)="auth.signIn()">
-                Entrar
+              <button class="secondary-button" type="button" (click)="auth.signInCustomer()">
+                Entrar como cliente
+              </button>
+              <button class="secondary-button" type="button" (click)="auth.signInStaff()">
+                Entrar como equipe
               </button>
             </div>
           }
