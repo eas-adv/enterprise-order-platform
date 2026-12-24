@@ -14,13 +14,16 @@ export class ProcessingApiClient {
     return this.api.post<null, void>(
       `/api/processing/orders/${encodeURIComponent(orderId)}/start`,
       null,
+      'staff',
     );
   }
 
   complete(orderId: string, request?: ProcessingCompletionRequest): Observable<void> {
     return this.api.post<ProcessingCompletionRequest | null, void>(
       `/api/processing/orders/${encodeURIComponent(orderId)}/completion`,
+      'staff',
       request ?? null,
+      'staff',
     );
   }
 
