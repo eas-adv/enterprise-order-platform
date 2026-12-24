@@ -35,7 +35,7 @@ public class CustomerApplicationService implements CustomerDirectory {
             CustomerIdentityLinker identityLinker,
             AuditRecorder audit,
             AuditHistoryQuery auditHistory,
-            @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String configuredIssuer) {
+            @Value("${app.security.customer.issuer-uri}") String configuredIssuer) {
         this.customers = customers;
         this.identities = identities;
         this.identityLinker = identityLinker;
