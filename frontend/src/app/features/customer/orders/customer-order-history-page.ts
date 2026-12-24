@@ -292,7 +292,7 @@ export class CustomerOrderHistoryPage implements OnInit {
     this.selectedOrder = null;
     this.detailsError = '';
     this.detailsLoading = true;
-    this.ordersApi.get(orderId).subscribe({
+    this.ordersApi.get(orderId, 'customer').subscribe({
       next: (order) => {
         this.selectedOrder = order;
         this.detailsLoading = false;
