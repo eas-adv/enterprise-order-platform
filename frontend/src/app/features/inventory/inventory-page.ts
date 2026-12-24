@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { forkJoin, of, throwError } from 'rxjs';
-import { catchError, filter, take } from 'rxjs/operators';
+import { catchError, filter, finalize, map, switchMap, take } from 'rxjs/operators';
 import { AuthService, type AuthIdentity } from '../../core/auth/auth.service';
 import {
   CatalogApiClient,
@@ -43,7 +43,7 @@ const ADJUSTMENT_REASONS: readonly { value: StockAdjustmentReason; label: string
       } @else if (error) {
         <div role="alert" class="error"><p>{{ error }}</p><button type="button" class="secondary" (click)="loadProducts(page)">Tentar novamente</button></div>
       } @else if (rows.length === 0) {
-        <p class="state">Nenhum produto encontrado nesta página.</p>
+        <p class="state" role="status">Nenhum saldo de estoque cadastrado.</p>
       } @else {
         <div class="rows">
           @for (row of rows; track row.balance.productId) {
@@ -199,37 +199,29 @@ export class InventoryPage implements OnInit {
     if (!Number.isSafeInteger(page) || page < 0) return;
     this.loading = true;
     this.error = '';
-    this.inventoryApi.list({ page, size: 20, sortBy: 'sku', direction: 'ASC' }, this.identity).subscribe({
-      next: (response) => {
+    this.inventoryApi.list({ page, size: 20, sortBy: 'sku', direction: 'ASC' }, this.identity).pipe(
+      switchMap((response) => {
         this.page = response.page;
         this.totalPages = response.totalPages;
-        if (response.content.length === 0) {
-          this.rows = [];
-          this.loading = false;
-          return;
-        }
-        forkJoin(response.content.map((balance) =>
+        if (response.content.length === 0) return of([] as InventoryRow[]);
+        return forkJoin(response.content.map((balance) =>
           this.catalogApi.get(balance.productId, this.identity).pipe(
             catchError((error: unknown) => (error as { status?: number }).status === 404 ? of(null) : throwError(() => error)),
           ),
-        )).subscribe({
-          next: (products) => {
-            this.rows = response.content.map((balance, index) => ({ balance, product: products[index] }));
-            this.loading = false;
-            if (this.selectedRow) {
-              this.selectedRow = this.rows.find((row) => row.balance.productId === this.selectedRow?.balance.productId) ?? null;
-            }
-          },
-          error: (error: unknown) => {
-            this.error = mapApiError(error).message;
-            this.loading = false;
-          },
-        });
-      },
-      error: (error: unknown) => {
+        )).pipe(
+          map((products) => response.content.map((balance, index) => ({ balance, product: products[index] }))),
+        );
+      }),
+      catchError((error: unknown) => {
         this.error = mapApiError(error).message;
-        this.loading = false;
-      },
+        return of([] as InventoryRow[]);
+      }),
+      finalize(() => { this.loading = false; }),
+    ).subscribe((rows) => {
+      this.rows = rows;
+      if (this.selectedRow) {
+        this.selectedRow = this.rows.find((row) => row.balance.productId === this.selectedRow?.balance.productId) ?? null;
+      }
     });
   }
 
