@@ -316,7 +316,7 @@ class CustomerApplicationIntegrationTest {
         var customer = service.provision(
                 profile("33344455508"), "customer-structured-audit", admin());
         auditRecorder.record(new AuditEvent(
-                CUSTOMER_ISSUER,
+                STAFF_ISSUER,
                 "admin-decision-subject",
                 "CUSTOMER_APPROVED",
                 "CUSTOMER",
