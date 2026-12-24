@@ -43,6 +43,21 @@ describe('InventoryPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Disponível');
   });
 
+  it('shows an explicit empty state when the inventory has no balances', () => {
+    inventory.list.mockReturnValue(of({
+      content: [], page: 0, size: 20, totalElements: 0, totalPages: 0,
+    }));
+    const fixture = TestBed.createComponent(InventoryPage);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.loading).toBe(false);
+    expect(fixture.componentInstance.error).toBe('');
+    expect(fixture.componentInstance.rows).toEqual([]);
+    expect(catalog.get).not.toHaveBeenCalled();
+    expect(fixture.nativeElement.textContent).toContain('Nenhum saldo de estoque cadastrado.');
+    expect(fixture.nativeElement.textContent).not.toContain('Carregando saldos...');
+  });
+
   it('validates the sign of adjustments before calling the API', () => {
     const fixture = TestBed.createComponent(InventoryPage);
     fixture.detectChanges();
