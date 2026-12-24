@@ -137,6 +137,45 @@ docker compose stop
 
 Do not use `docker compose down -v` as a routine stop command. It removes the named PostgreSQL volume.
 
+## Starting the backend after a reboot or terminal restart
+
+The backend runs directly on the Ubuntu host, not inside Docker. **Docker Compose reads the root `.env` file for Compose interpolation, but that does not export those variables into a host shell or into a Maven process started from that shell.** Spring Boot therefore will not automatically receive `APP_DB_PASSWORD` merely because the file exists.
+
+Always load the root `.env` into the shell before starting the backend. Use this complete command from any terminal; it also selects Java 25 only for this backend process and supplies the local database host/port defaults:
+
+```bash
+cd /home/evi/dev/obsidian/enterprise-order-platform &&
+set -a &&
+source .env &&
+set +a &&
+: "${APP_DB_PASSWORD:?APP_DB_PASSWORD ausente}" &&
+: "${APP_DB_USER:?APP_DB_USER ausente}" &&
+: "${APP_DB_NAME:?APP_DB_NAME ausente}" &&
+export DB_HOST="${DB_HOST:-localhost}" &&
+export DB_PORT="${DB_PORT:-5432}" &&
+export JAVA_HOME=/usr/lib/jvm/java-25-openjdk-amd64 &&
+export PATH="$JAVA_HOME/bin:$PATH" &&
+cd backend &&
+./mvnw -B spring-boot:run -Dspring-boot.run.profiles=local
+```
+
+Keep this terminal open while the backend is running. In another terminal, verify the application:
+
+```bash
+curl -i http://localhost:8080/actuator/health
+```
+
+Expected result: HTTP 200 with status `UP`.
+
+Operational notes:
+
+- Start infrastructure first with `docker compose up -d` from the repository root and confirm PostgreSQL is healthy with `docker compose ps`.
+- Run the backend startup command in a shell where the root `.env` is present. Re-run the full command in every new terminal/session; shell exports do not survive terminal closure or reboot.
+- Do not print, paste, or commit `.env` values. Do not use `cat .env`, `env`, or `printenv` without filtering when collecting diagnostics.
+- A PostgreSQL `password authentication failed` error (SQLSTATE `28P01`) after a reboot should first trigger a check that the Maven process received the current `APP_DB_PASSWORD`. It does not by itself prove the database password is wrong.
+- The PostgreSQL initialization script runs only when the data volume is empty. Do not delete/recreate the volume or rotate the database password as the first response to this error. First test the current `.env` credential safely against the existing database, then verify the backend was started with the environment-loading command above.
+- Docker Compose's automatic `.env` handling and the host process environment are separate mechanisms. Loading `.env` with `source` plus `set -a` is intentional and required for this host-run backend workflow.
+
 ## Backend validation runtime
 
 The Java 25 environment is assigned independently to each Maven process. It must not change the interactive shell's persistent environment or the host's global Java 21 default.
