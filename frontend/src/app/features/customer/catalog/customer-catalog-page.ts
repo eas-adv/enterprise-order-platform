@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
-import { forkJoin } from 'rxjs';
+import { forkJoin, take } from 'rxjs';
 import { mapApiError } from '../../../core/http/api-error';
 import {
   CatalogApiClient,
@@ -9,6 +9,7 @@ import {
   StockBalanceSnapshot,
 } from '../../../core/api';
 import { PageResponse } from '../../../core/http/page-query';
+import { AuthService, type AuthIdentity } from '../../../core/auth/auth.service';
 
 interface ProductAvailability {
   readonly product: ProductResponse;
@@ -119,6 +120,7 @@ interface ProductAvailability {
   `],
 })
 export class CustomerCatalogPage implements OnInit {
+  private readonly auth = inject(AuthService);
   private readonly catalogApi = inject(CatalogApiClient);
   private readonly inventoryApi = inject(InventoryApiClient);
 
@@ -130,17 +132,22 @@ export class CustomerCatalogPage implements OnInit {
   totalPages = 0;
 
   ngOnInit(): void {
-    this.loadProducts(0);
+    this.auth.roles$.pipe(take(1)).subscribe((roles) => {
+      const identity: AuthIdentity = roles.includes('CUSTOMER')
+        ? 'customer'
+        : 'staff';
+      this.loadProducts(0, identity);
+    });
   }
 
-  loadProducts(page: number): void {
+  loadProducts(page: number, identity: AuthIdentity = 'customer'): void {
     if (!Number.isSafeInteger(page) || page < 0) return;
 
     this.loading = true;
     this.errorMessage = '';
     this.items = [];
 
-    this.catalogApi.list({ page, size: this.pageSize, sortBy: 'sku', direction: 'ASC' }).subscribe({
+    this.catalogApi.list({ page, size: this.pageSize, sortBy: 'sku', direction: 'ASC' }, identity).subscribe({
       next: (response: PageResponse<ProductResponse>) => {
         this.pageNumber = response.page;
         this.totalPages = response.totalPages;
@@ -155,7 +162,7 @@ export class CustomerCatalogPage implements OnInit {
         // be correlated with the active-only catalog page. Query each visible product
         // by ID; the number of balance requests is bounded by this page's 20 products.
         forkJoin(response.content.map((product) =>
-          this.inventoryApi.getBalance(product.id, 'customer'),
+          this.inventoryApi.getBalance(product.id, identity),
         )).subscribe({
           next: (balances) => {
             const balancesByProductId = new Map(
