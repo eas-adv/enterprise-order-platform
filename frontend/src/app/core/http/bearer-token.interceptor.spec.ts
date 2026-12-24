@@ -1,9 +1,21 @@
-import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import {
+  HttpClient,
+  HttpContext,
+  provideHttpClient,
+  withInterceptors,
+} from '@angular/common/http';
+import {
+  HttpTestingController,
+  provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
-import { bearerTokenInterceptor, isApiRequest } from './bearer-token.interceptor';
+import { API_AUTH_IDENTITY } from './api-auth-context';
+import {
+  bearerTokenInterceptor,
+  isApiRequest,
+} from './bearer-token.interceptor';
 
 describe('isApiRequest', () => {
   it('recognizes root-relative API paths when production uses a same-origin proxy', () => {
@@ -21,11 +33,18 @@ describe('isApiRequest', () => {
 
 describe('bearerTokenInterceptor', () => {
   let httpTesting: HttpTestingController;
-  const getAccessToken = vi.fn(() => of('test-access-token'));
+  const getAccessToken = vi.fn((identity: 'customer' | 'staff') =>
+    of(`${identity}-access-token`),
+  );
+
+  const authContext = (identity: 'customer' | 'staff') =>
+    new HttpContext().set(API_AUTH_IDENTITY, identity);
 
   beforeEach(() => {
     getAccessToken.mockReset();
-    getAccessToken.mockReturnValue(of('test-access-token'));
+    getAccessToken.mockImplementation((identity) =>
+      of(`${identity}-access-token`),
+    );
 
     TestBed.configureTestingModule({
       providers: [
@@ -40,12 +59,44 @@ describe('bearerTokenInterceptor', () => {
 
   afterEach(() => httpTesting.verify());
 
-  it('attaches the OIDC access token to requests under the configured API origin', () => {
-    TestBed.inject(HttpClient).get('http://localhost:8080/api/products').subscribe();
+  it('attaches the customer token when the API request declares customer identity', () => {
+    TestBed.inject(HttpClient)
+      .get('http://localhost:8080/api/customers/me', {
+        context: authContext('customer'),
+      })
+      .subscribe();
+    const request = httpTesting.expectOne('http://localhost:8080/api/customers/me');
+
+    expect(request.request.headers.get('Authorization')).toBe(
+      'Bearer customer-access-token',
+    );
+    expect(getAccessToken).toHaveBeenCalledWith('customer');
+    request.flush({});
+  });
+
+  it('attaches the staff token when the API request declares staff identity', () => {
+    TestBed.inject(HttpClient)
+      .get('http://localhost:8080/api/admin/customers', {
+        context: authContext('staff'),
+      })
+      .subscribe();
+    const request = httpTesting.expectOne('http://localhost:8080/api/admin/customers');
+
+    expect(request.request.headers.get('Authorization')).toBe(
+      'Bearer staff-access-token',
+    );
+    expect(getAccessToken).toHaveBeenCalledWith('staff');
+    request.flush({});
+  });
+
+  it('fails closed when an API request has no explicit identity context', () => {
+    TestBed.inject(HttpClient)
+      .get('http://localhost:8080/api/products')
+      .subscribe();
     const request = httpTesting.expectOne('http://localhost:8080/api/products');
 
-    expect(request.request.headers.get('Authorization')).toBe('Bearer test-access-token');
-    expect(getAccessToken).toHaveBeenCalledOnce();
+    expect(request.request.headers.has('Authorization')).toBe(false);
+    expect(getAccessToken).not.toHaveBeenCalled();
     request.flush({ content: [] });
   });
 
@@ -69,7 +120,11 @@ describe('bearerTokenInterceptor', () => {
 
   it('leaves the request unchanged when no access token is available', () => {
     getAccessToken.mockReturnValue(of(''));
-    TestBed.inject(HttpClient).get('http://localhost:8080/api/products').subscribe();
+    TestBed.inject(HttpClient)
+      .get('http://localhost:8080/api/products', {
+        context: authContext('customer'),
+      })
+      .subscribe();
     const request = httpTesting.expectOne('http://localhost:8080/api/products');
 
     expect(request.request.headers.has('Authorization')).toBe(false);
@@ -77,12 +132,17 @@ describe('bearerTokenInterceptor', () => {
   });
 
   it('does not overwrite an explicitly supplied Authorization header', () => {
-    TestBed.inject(HttpClient).get('http://localhost:8080/api/products', {
-      headers: { Authorization: 'Bearer caller-supplied' },
-    }).subscribe();
+    TestBed.inject(HttpClient)
+      .get('http://localhost:8080/api/products', {
+        headers: { Authorization: 'Bearer caller-supplied' },
+        context: authContext('customer'),
+      })
+      .subscribe();
     const request = httpTesting.expectOne('http://localhost:8080/api/products');
 
-    expect(request.request.headers.get('Authorization')).toBe('Bearer caller-supplied');
+    expect(request.request.headers.get('Authorization')).toBe(
+      'Bearer caller-supplied',
+    );
     expect(getAccessToken).not.toHaveBeenCalled();
     request.flush({ content: [] });
   });
