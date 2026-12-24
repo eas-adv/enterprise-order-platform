@@ -58,8 +58,8 @@ describe('CustomerCatalogPage', () => {
       page: 0, size: 20, sortBy: 'sku', direction: 'ASC',
     });
     expect(inventoryApi.getBalance).toHaveBeenCalledTimes(2);
-    expect(inventoryApi.getBalance).toHaveBeenCalledWith('product-1');
-    expect(inventoryApi.getBalance).toHaveBeenCalledWith('product-2');
+    expect(inventoryApi.getBalance).toHaveBeenCalledWith('product-1', 'customer');
+    expect(inventoryApi.getBalance).toHaveBeenCalledWith('product-2', 'customer');
     expect(element.textContent).toContain('Produto um');
     expect(element.textContent).toContain('R$');
     expect(element.textContent).toContain('Disponível');
