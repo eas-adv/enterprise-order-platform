@@ -92,7 +92,7 @@ export class ApiHttpClient {
       throw new Error('API paths must be rooted under /api.');
     }
 
-    return `${environment.apiBaseUrl.replace(/\\/+$/, '')}${path}`;
+    return `${environment.apiBaseUrl.replace(/\/+$/, '')}${path}`;
   }
 
   private execute<TResponse>(request: Observable<TResponse>): Observable<TResponse> {
