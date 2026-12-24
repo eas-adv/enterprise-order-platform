@@ -376,7 +376,7 @@ export class CustomerOrdersPage implements OnInit {
         }
         // Match stock snapshots by product ID. Inventory pages are not aligned
         // with active-only catalog pages and may contain inactive products.
-        forkJoin(pageResponse.content.map((product) => this.inventoryApi.getBalance(product.id))).subscribe({
+        forkJoin(pageResponse.content.map((product) => this.inventoryApi.getBalance(product.id, 'customer'))).subscribe({
           next: (balances) => {
             const balancesByProductId = new Map(
               balances.map((balance) => [balance.productId, balance]),
