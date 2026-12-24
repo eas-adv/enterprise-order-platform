@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.AuthenticationManagerResolver;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.oauth2.server.resource.authentication.BearerTokenAuthenticationToken;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 
@@ -24,7 +25,7 @@ class SecurityConfigurationTest {
     @Test
     void rejectsAnIssuerOutsideTheExplicitAllowlistBeforeDecoderInvocation() {
         AuthenticationManagerResolver<HttpServletRequest> resolver = resolver();
-        AuthenticationManager manager = resolver.resolve(null);
+        AuthenticationManager manager = resolver.resolve(new MockHttpServletRequest());
 
         assertThrows(
                 InvalidBearerTokenException.class,
