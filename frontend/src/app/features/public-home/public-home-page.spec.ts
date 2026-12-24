@@ -6,13 +6,15 @@ import { PublicHomePage } from './public-home-page';
 describe('PublicHomePage', () => {
   const auth = {
     isAuthenticated$: of({ isAuthenticated: false }),
-    signIn: vi.fn(),
-    signUp: vi.fn(),
+    signInCustomer: vi.fn(),
+    signInStaff: vi.fn(),
+    signUpCustomer: vi.fn(),
   };
 
   beforeEach(() => {
-    auth.signIn.mockClear();
-    auth.signUp.mockClear();
+    auth.signInCustomer.mockClear();
+    auth.signInStaff.mockClear();
+    auth.signUpCustomer.mockClear();
     TestBed.configureTestingModule({
       imports: [PublicHomePage],
       providers: [{ provide: AuthService, useValue: auth }],
@@ -30,7 +32,8 @@ describe('PublicHomePage', () => {
 
     expect(buttons.map((button) => button.textContent?.trim())).toEqual([
       'Criar conta',
-      'Entrar',
+      'Entrar como cliente',
+      'Entrar como equipe',
     ]);
   });
 
@@ -43,11 +46,12 @@ describe('PublicHomePage', () => {
       .querySelector<HTMLButtonElement>('.primary-button')
       ?.click();
 
-    expect(auth.signUp).toHaveBeenCalledOnce();
-    expect(auth.signIn).not.toHaveBeenCalled();
+    expect(auth.signUpCustomer).toHaveBeenCalledOnce();
+    expect(auth.signInCustomer).not.toHaveBeenCalled();
+    expect(auth.signInStaff).not.toHaveBeenCalled();
   });
 
-  it('starts normal OIDC signin when the visitor chooses to enter', async () => {
+  it('starts customer OIDC signin when the visitor chooses to enter as a customer', async () => {
     const fixture = TestBed.createComponent(PublicHomePage);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -56,8 +60,23 @@ describe('PublicHomePage', () => {
       .querySelector<HTMLButtonElement>('.secondary-button')
       ?.click();
 
-    expect(auth.signIn).toHaveBeenCalledOnce();
-    expect(auth.signUp).not.toHaveBeenCalled();
+    expect(auth.signInCustomer).toHaveBeenCalledOnce();
+    expect(auth.signInStaff).not.toHaveBeenCalled();
+    expect(auth.signUpCustomer).not.toHaveBeenCalled();
+  });
+
+  it('starts staff OIDC signin when the visitor chooses to enter as a staff member', async () => {
+    const fixture = TestBed.createComponent(PublicHomePage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelectorAll<HTMLButtonElement>('.secondary-button')[1]
+      ?.click();
+
+    expect(auth.signInStaff).toHaveBeenCalledOnce();
+    expect(auth.signInCustomer).not.toHaveBeenCalled();
+    expect(auth.signUpCustomer).not.toHaveBeenCalled();
   });
 
   it('does not offer a second registration action to an authenticated visitor', async () => {
