@@ -54,11 +54,18 @@ import static org.junit.jupiter.api.Assertions.*;
 class KeycloakEndToEndIntegrationTest {
 
     private static final String REALM = "enterprise-order-platform-customers";
+    private static final String STAFF_REALM = "enterprise-order-platform";
+    private static final String STAFF_CLIENT_ID = "enterprise-order-platform-web";
+    private static final String STAFF_API_AUDIENCE = "enterprise-order-platform-staff-api";
     private static final String CLIENT_ID = "enterprise-order-platform-customers-web";
     private static final String API_AUDIENCE = "enterprise-order-platform-customers-api";
     private static final String REDIRECT_URI = "http://localhost:4200/security-e2e/callback";
 
     private static final String TEST_USER_ID = UUID.randomUUID().toString();
+    private static final String STAFF_TEST_USER_ID = UUID.randomUUID().toString();
+    private static final String STAFF_TEST_USERNAME = "e2e-staff-" + UUID.randomUUID().toString().replace("-", "");
+    private static final String STAFF_TEST_PASSWORD = UUID.randomUUID().toString().replace("-", "")
+            + UUID.randomUUID().toString().replace("-", "");
     private static final String TEST_USERNAME = "e2e-" + UUID.randomUUID().toString().replace("-", "");
     private static final String TEST_PASSWORD = UUID.randomUUID().toString().replace("-", "")
             + UUID.randomUUID().toString().replace("-", "");
@@ -86,7 +93,7 @@ class KeycloakEndToEndIntegrationTest {
         registry.add("app.security.customer.audience", () -> API_AUDIENCE);
         registry.add("app.security.staff.issuer-uri", KeycloakEndToEndIntegrationTest::staffIssuerUri);
         registry.add("app.security.staff.jwk-set-uri", KeycloakEndToEndIntegrationTest::staffJwkSetUri);
-        registry.add("app.security.staff.audience", () -> "enterprise-order-platform-staff-api");
+        registry.add("app.security.staff.audience", () -> STAFF_API_AUDIENCE);
     }
 
     @LocalServerPort
@@ -94,7 +101,8 @@ class KeycloakEndToEndIntegrationTest {
 
     @Test
     void realKeycloakAuthorizationCodePkceTokenMustAuthenticateAgainstLiveBackendHttp() throws Exception {
-        String accessToken = obtainAuthorizationCodePkceToken();
+        String accessToken = obtainAuthorizationCodePkceToken(
+                REALM, CLIENT_ID, REDIRECT_URI, TEST_USERNAME, TEST_PASSWORD);
 
         com.nimbusds.jwt.SignedJWT decodedToken =
                 com.nimbusds.jwt.SignedJWT.parse(accessToken);
@@ -129,6 +137,15 @@ class KeycloakEndToEndIntegrationTest {
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(403, deniedAdmin.statusCode(), "A real CUSTOMER token must not pass the ADMINISTRATOR gate");
 
+        HttpResponse<String> customerAccepted = backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/security-e2e/customer"))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, customerAccepted.statusCode(), customerAccepted.body());
+
         HttpResponse<String> unauthenticated = backend.send(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
                                 + "/api/security-e2e/principal"))
@@ -138,7 +155,45 @@ class KeycloakEndToEndIntegrationTest {
         assertEquals(401, unauthenticated.statusCode());
     }
 
-    private String obtainAuthorizationCodePkceToken() throws Exception {
+    @Test
+    void realStaffKeycloakAuthorizationCodePkceTokenMustAuthenticateAgainstLiveBackendHttp() throws Exception {
+        String accessToken = obtainAuthorizationCodePkceToken(
+                STAFF_REALM, STAFF_CLIENT_ID, REDIRECT_URI, STAFF_TEST_USERNAME, STAFF_TEST_PASSWORD);
+
+        com.nimbusds.jwt.SignedJWT decodedToken = com.nimbusds.jwt.SignedJWT.parse(accessToken);
+        assertEquals(STAFF_TEST_USER_ID, decodedToken.getJWTClaimsSet().getSubject());
+
+        HttpClient backend = HttpClient.newHttpClient();
+        HttpResponse<String> accepted = backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/security-e2e/principal"))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, accepted.statusCode(), accepted.body());
+        assertTrue(accepted.body().contains(staffIssuerUri()));
+        assertTrue(accepted.body().contains(STAFF_API_AUDIENCE));
+        assertTrue(accepted.body().contains("ROLE_ADMINISTRATOR"));
+
+        HttpResponse<String> adminAccepted = backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/security-e2e/admin"))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, adminAccepted.statusCode(), adminAccepted.body());
+
+        HttpResponse<String> customerDenied = backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/security-e2e/customer"))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, customerDenied.statusCode());
+    }
+
+    private String obtainAuthorizationCodePkceToken(
+            String realm, String clientId, String redirectUri, String username, String password) throws Exception {
         CookieManager cookies = new LoopbackSecureCookieManager();
         HttpClient keycloak = HttpClient.newBuilder()
                 .cookieHandler(cookies)
@@ -153,15 +208,15 @@ class KeycloakEndToEndIntegrationTest {
         String state = UUID.randomUUID().toString();
         String nonce = UUID.randomUUID().toString();
 
-        String authorizationQuery = form("client_id", CLIENT_ID)
-                + "&" + form("redirect_uri", REDIRECT_URI)
+        String authorizationQuery = form("client_id", clientId)
+                + "&" + form("redirect_uri", redirectUri)
                 + "&" + form("response_type", "code")
                 + "&" + form("scope", "openid profile email")
                 + "&" + form("state", state)
                 + "&" + form("nonce", nonce)
                 + "&" + form("code_challenge", challenge)
                 + "&" + form("code_challenge_method", "S256");
-        URI authorizationUri = URI.create(keycloakBaseUrl() + "/realms/" + REALM
+        URI authorizationUri = URI.create(keycloakBaseUrl() + "/realms/" + realm
                 + "/protocol/openid-connect/auth?" + authorizationQuery);
 
         HttpResponse<String> loginPage = getFollowingRedirects(keycloak, authorizationUri);
@@ -170,7 +225,7 @@ class KeycloakEndToEndIntegrationTest {
         assertTrue(actionMatcher.find(), "Keycloak login form action must be present");
 
         URI action = authorizationUri.resolve(actionMatcher.group(1).replace("&amp;", "&"));
-        String credentials = form("username", TEST_USERNAME) + "&" + form("password", TEST_PASSWORD);
+        String credentials = form("username", username) + "&" + form("password", password);
         HttpResponse<String> loginResponse = keycloak.send(
                 HttpRequest.newBuilder(action)
                         .header("Content-Type", "application/x-www-form-urlencoded")
@@ -195,12 +250,12 @@ class KeycloakEndToEndIntegrationTest {
         assertNotNull(code, "Authorization code must be returned");
 
         String tokenRequest = form("grant_type", "authorization_code")
-                + "&" + form("client_id", CLIENT_ID)
-                + "&" + form("redirect_uri", REDIRECT_URI)
+                + "&" + form("client_id", clientId)
+                + "&" + form("redirect_uri", redirectUri)
                 + "&" + form("code", code)
                 + "&" + form("code_verifier", verifier);
         HttpResponse<String> tokenResponse = keycloak.send(
-                HttpRequest.newBuilder(URI.create(keycloakBaseUrl() + "/realms/" + REALM
+                HttpRequest.newBuilder(URI.create(keycloakBaseUrl() + "/realms/" + realm
                                 + "/protocol/openid-connect/token"))
                         .header("Content-Type", "application/x-www-form-urlencoded")
                         .POST(HttpRequest.BodyPublishers.ofString(tokenRequest))
@@ -292,7 +347,7 @@ class KeycloakEndToEndIntegrationTest {
     }
 
     private static String staffIssuerUri() {
-        return keycloakBaseUrl() + "/realms/enterprise-order-platform";
+        return keycloakBaseUrl() + "/realms/" + STAFF_REALM;
     }
 
     private static String staffJwkSetUri() {
@@ -300,7 +355,8 @@ class KeycloakEndToEndIntegrationTest {
     }
 
     private static GenericContainer<?> createKeycloakContainer() {
-        String realm = realmImportWithEphemeralCustomer();
+        String customerRealm = realmImportWithEphemeralCustomer();
+        String staffRealm = realmImportWithEphemeralAdministrator();
         return new GenericContainer<>(DockerImageName.parse("quay.io/keycloak/keycloak:26.8.3"))
                 .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", BOOTSTRAP_ADMIN)
                 .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", BOOTSTRAP_PASSWORD)
@@ -308,8 +364,10 @@ class KeycloakEndToEndIntegrationTest {
                 .withEnv("KC_HTTP_ENABLED", "true")
                 .withEnv("KC_HOSTNAME_STRICT", "false")
                 .withExposedPorts(8080, 9000)
-                .withCopyToContainer(Transferable.of(realm, 0444),
-                        "/opt/keycloak/data/import/enterprise-order-platform-realm.json")
+                .withCopyToContainer(Transferable.of(customerRealm, 0444),
+                        "/opt/keycloak/data/import/enterprise-order-platform-customers-realm.json")
+                .withCopyToContainer(Transferable.of(staffRealm, 0444),
+                        "/opt/keycloak/data/import/enterprise-order-platform-staff-realm.json")
                 .withCommand("start-dev", "--import-realm")
                 .waitingFor(Wait.forHttp("/health/ready").forPort(9000).forStatusCode(200)
                         .withStartupTimeout(Duration.ofMinutes(3)));
@@ -349,6 +407,40 @@ class KeycloakEndToEndIntegrationTest {
         }
     }
 
+    private static String realmImportWithEphemeralAdministrator() {
+        try (InputStream input = KeycloakEndToEndIntegrationTest.class.getResourceAsStream(
+                "/keycloak/enterprise-order-platform-staff-realm.json")) {
+            if (input == null) {
+                throw new IllegalStateException("Keycloak staff test realm fixture is missing");
+            }
+            String base = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            int closingBrace = base.lastIndexOf('}');
+            if (closingBrace < 0) {
+                throw new IllegalStateException("Keycloak staff test realm fixture is malformed");
+            }
+            String user = """
+                    "users": [{
+                      "id": "%s",
+                      "username": "%s",
+                      "enabled": true,
+                      "emailVerified": true,
+                      "firstName": "Ephemeral",
+                      "lastName": "Administrator",
+                      "email": "ephemeral-administrator@example.invalid",
+                      "credentials": [{
+                        "type": "password",
+                        "value": "%s",
+                        "temporary": false
+                      }],
+                      "realmRoles": ["ADMINISTRATOR"]
+                    }]
+                    """.formatted(STAFF_TEST_USER_ID, STAFF_TEST_USERNAME, STAFF_TEST_PASSWORD);
+            return base.substring(0, closingBrace) + ",\n" + user + "\n}";
+        } catch (Exception exception) {
+            throw new ExceptionInInitializerError(exception);
+        }
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class TestEndpointConfiguration {
         @Bean
@@ -371,6 +463,12 @@ class KeycloakEndToEndIntegrationTest {
                     "audience", jwt.getAudience(),
                     "authorities", authorities
             );
+        }
+
+        @GetMapping("/api/security-e2e/customer")
+        @PreAuthorize("hasRole('CUSTOMER')")
+        String customerOnly() {
+            return "customer";
         }
 
         @GetMapping("/api/security-e2e/admin")
