@@ -88,7 +88,8 @@ export const routes: Routes = [
   {
     path: 'estoque',
     canActivate: [roleGuard, customerOnboardingEntryGuard],
-    loadComponent: placeholder,
+    loadComponent: () =>
+      import('./features/inventory/inventory-page').then((module) => module.InventoryPage),
     data: {
       roles: APPLICATION_ROLES,
       pageTitle: 'Estoque',
@@ -127,7 +128,8 @@ export const routes: Routes = [
   {
     path: 'processamento',
     canActivate: [roleGuard],
-    loadComponent: placeholder,
+    loadComponent: () =>
+      import('./features/processing/processing-page').then((module) => module.ProcessingPage),
     data: {
       roles: ['FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
       pageTitle: 'Processamento',

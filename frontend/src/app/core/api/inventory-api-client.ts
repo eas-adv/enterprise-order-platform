@@ -7,15 +7,16 @@ import {
 } from './api-contracts';
 import { ApiHttpClient } from '../http/api-http-client';
 import { inventoryPageParams, InventoryPageQuery, PageResponse } from '../http/page-query';
+import type { AuthIdentity } from '../auth/auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class InventoryApiClient {
   private readonly api = inject(ApiHttpClient);
 
-  list(query: InventoryPageQuery = {}): Observable<PageResponse<StockBalanceSnapshot>> {
+  list(query: InventoryPageQuery = {}, identity: AuthIdentity = 'staff'): Observable<PageResponse<StockBalanceSnapshot>> {
     return this.api.get<PageResponse<StockBalanceSnapshot>>(
       '/api/inventory/products',
-      'staff',
+      identity,
       inventoryPageParams(query),
     );
   }
@@ -27,19 +28,19 @@ export class InventoryApiClient {
     );
   }
 
-  openBalance(productId: string, request: OpeningBalanceRequest): Observable<StockBalanceSnapshot> {
+  openBalance(productId: string, request: OpeningBalanceRequest, identity: AuthIdentity = 'staff'): Observable<StockBalanceSnapshot> {
     return this.api.post<OpeningBalanceRequest, StockBalanceSnapshot>(
       `/api/inventory/products/${encodeURIComponent(productId)}/opening-balance`,
       request,
-      'staff',
+      identity,
     );
   }
 
-  adjust(productId: string, request: StockAdjustmentRequest): Observable<StockBalanceSnapshot> {
+  adjust(productId: string, request: StockAdjustmentRequest, identity: AuthIdentity = 'staff'): Observable<StockBalanceSnapshot> {
     return this.api.post<StockAdjustmentRequest, StockBalanceSnapshot>(
       `/api/inventory/products/${encodeURIComponent(productId)}/adjustments`,
       request,
-      'staff',
+      identity,
     );
   }
 }
