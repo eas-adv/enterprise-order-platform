@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import {
   AuthService,
   CUSTOMER_OIDC_CONFIG_ID,
+  CUSTOMER_SIGNUP_OIDC_CONFIG_ID,
   extractRealmRoles,
   STAFF_OIDC_CONFIG_ID,
 } from './auth.service';
@@ -136,7 +137,7 @@ describe('AuthService', () => {
   it('requests native registration only from the customer realm', () => {
     const { authorize } = configureAuth();
     TestBed.inject(AuthService).signUpCustomer();
-    expect(authorize).toHaveBeenCalledWith(CUSTOMER_OIDC_CONFIG_ID, {
+    expect(authorize).toHaveBeenCalledWith(CUSTOMER_SIGNUP_OIDC_CONFIG_ID, {
       customParams: { prompt: 'create' },
     });
   });
