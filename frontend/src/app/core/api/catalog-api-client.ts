@@ -6,18 +6,19 @@ import {
   ProductResponse,
 } from './api-contracts';
 import { ApiHttpClient } from '../http/api-http-client';
+import type { AuthIdentity } from '../auth/auth.service';
 import { catalogPageParams, CatalogPageQuery, PageResponse } from '../http/page-query';
 
 @Injectable({ providedIn: 'root' })
 export class CatalogApiClient {
   private readonly api = inject(ApiHttpClient);
 
-  list(query: CatalogPageQuery = {}): Observable<PageResponse<ProductResponse>> {
-    return this.api.get<PageResponse<ProductResponse>>('/api/products', 'customer', catalogPageParams(query));
+  list(query: CatalogPageQuery = {}, identity: AuthIdentity = 'customer'): Observable<PageResponse<ProductResponse>> {
+    return this.api.get<PageResponse<ProductResponse>>('/api/products', identity, catalogPageParams(query));
   }
 
-  get(productId: string): Observable<ProductResponse> {
-    return this.api.get<ProductResponse>(`/api/products/${encodeURIComponent(productId)}`, 'customer');
+  get(productId: string, identity: AuthIdentity = 'customer'): Observable<ProductResponse> {
+    return this.api.get<ProductResponse>(`/api/products/${encodeURIComponent(productId)}`, identity);
   }
 
   create(request: ProductRequest): Observable<ProductResponse> {
