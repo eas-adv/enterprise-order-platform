@@ -5,6 +5,7 @@ import {
   ProcessingCompletionRequest,
 } from './api-contracts';
 import { ApiHttpClient } from '../http/api-http-client';
+import type { AuthIdentity } from '../auth/auth.service';
 
 @Injectable({ providedIn: 'root' })
 export class ProcessingApiClient {
@@ -26,10 +27,10 @@ export class ProcessingApiClient {
     );
   }
 
-  getCompletion(orderId: string): Observable<FulfillmentCompletionResponse> {
+  getCompletion(orderId: string, identity: AuthIdentity = 'staff'): Observable<FulfillmentCompletionResponse> {
     return this.api.get<FulfillmentCompletionResponse>(
       `/api/processing/orders/${encodeURIComponent(orderId)}/completion`,
-      'staff',
+      identity,
     );
   }
 }
