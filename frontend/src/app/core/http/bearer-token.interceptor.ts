@@ -3,6 +3,7 @@ import { inject } from '@angular/core';
 import { switchMap, take } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
+import { API_AUTH_IDENTITY } from './api-auth-context';
 
 const RELATIVE_API_ORIGIN = 'https://same-origin.invalid';
 
@@ -39,9 +40,12 @@ export const bearerTokenInterceptor: HttpInterceptorFn = (request, next) => {
     return next(request);
   }
 
+  const identity = request.context.get(API_AUTH_IDENTITY);
+  if (!identity) return next(request);
+
   const auth = inject(AuthService);
 
-  return auth.getAccessToken().pipe(
+  return auth.getAccessToken(identity).pipe(
     take(1),
     switchMap((accessToken) => {
       if (!accessToken) return next(request);
