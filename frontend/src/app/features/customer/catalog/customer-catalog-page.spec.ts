@@ -70,6 +70,30 @@ describe('CustomerCatalogPage', () => {
     expect(element.textContent).toContain('Página 1 de 2');
   });
 
+  it('uses the staff identity when the shared catalog is opened by a staff member', async () => {
+    TestBed.resetTestingModule();
+    catalogApi.list.mockClear();
+    inventoryApi.getBalance.mockClear();
+
+    TestBed.configureTestingModule({
+      imports: [CustomerCatalogPage],
+      providers: [
+        { provide: AuthService, useValue: { roles$: of(['INVENTORY_OPERATOR']) } },
+        { provide: CatalogApiClient, useValue: catalogApi },
+        { provide: InventoryApiClient, useValue: inventoryApi },
+      ],
+    });
+
+    const fixture = TestBed.createComponent(CustomerCatalogPage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    expect(catalogApi.list).toHaveBeenCalledWith({
+      page: 0, size: 20, sortBy: 'sku', direction: 'ASC',
+    }, 'staff');
+    expect(inventoryApi.getBalance).toHaveBeenCalledWith('product-1', 'staff');
+  });
+
   it('loads the next catalog page without querying the inventory page', async () => {
     catalogApi.list
       .mockReturnValueOnce(of(page(products, 0, 2)))
