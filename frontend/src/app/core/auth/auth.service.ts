@@ -169,7 +169,7 @@ export class AuthService {
       });
   }
 
-  getAccessToken(identity: AuthIdentity = 'staff') {
+  getAccessToken(identity: AuthIdentity) {
     return this.oidc.getAccessToken(
       identity === 'customer'
         ? CUSTOMER_OIDC_CONFIG_ID
