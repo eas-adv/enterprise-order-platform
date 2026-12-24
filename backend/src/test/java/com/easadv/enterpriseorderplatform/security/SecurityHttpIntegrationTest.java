@@ -73,7 +73,7 @@ class SecurityHttpIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
-    @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}")
+    @Value("${app.security.staff.issuer-uri}")
     private String configuredIssuer;
 
     @Test
