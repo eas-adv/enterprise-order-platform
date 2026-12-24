@@ -13,21 +13,22 @@ export class CatalogApiClient {
   private readonly api = inject(ApiHttpClient);
 
   list(query: CatalogPageQuery = {}): Observable<PageResponse<ProductResponse>> {
-    return this.api.get<PageResponse<ProductResponse>>('/api/products', catalogPageParams(query));
+    return this.api.get<PageResponse<ProductResponse>>('/api/products', 'customer', catalogPageParams(query));
   }
 
   get(productId: string): Observable<ProductResponse> {
-    return this.api.get<ProductResponse>(`/api/products/${encodeURIComponent(productId)}`);
+    return this.api.get<ProductResponse>(`/api/products/${encodeURIComponent(productId)}`, 'customer');
   }
 
   create(request: ProductRequest): Observable<ProductResponse> {
-    return this.api.post<ProductRequest, ProductResponse>('/api/products', request);
+    return this.api.post<ProductRequest, ProductResponse>('/api/products', request, 'staff');
   }
 
   update(productId: string, request: ProductRequest): Observable<ProductResponse> {
     return this.api.put<ProductRequest, ProductResponse>(
       `/api/products/${encodeURIComponent(productId)}`,
       request,
+      'staff',
     );
   }
 
@@ -35,6 +36,7 @@ export class CatalogApiClient {
     return this.api.patch<ChangeProductStatusRequest, ProductResponse>(
       `/api/products/${encodeURIComponent(productId)}/status`,
       request,
+      'staff',
     );
   }
 }
