@@ -133,3 +133,14 @@ The Phase 1 documentation increment records the architecture and the source-back
 - [ ] User/local validation of the documentation-only commit and clean synchronized checkout.
 
 The remaining unchecked items are documentation propagation and local repository validation; they are not evidence of application implementation.
+
+## 5. Implementation status — 2026-12-24
+
+The first two-realm application integration increment is now present on `main`; local compilation, tests and runtime acceptance are still pending.
+
+- Angular registers explicit OIDC configurations `customer` and `staff`, uses `checkAuthMultiple()` during application initialization, and routes Signup exclusively to the customer client with `prompt=create`.
+- The customer callback remains the already-registered root URL. The staff callback uses `/auth/staff/callback`, covered by the existing staff client's local wildcard redirect URI. The OIDC library matches callback state to the corresponding configuration.
+- API clients declare an explicit `customer` or `staff` identity through `API_AUTH_IDENTITY`. The bearer interceptor fails closed when a request has no identity context; it never falls back to the first OIDC configuration.
+- Spring Security now resolves only the two fixed issuers through an explicit issuer-to-authentication-manager allowlist. Each decoder has its own JWK Set URI, issuer validator, API audience validator and role allowlist. The customer converter grants CUSTOMER only; the staff converter grants staff roles only.
+- Local/test profiles now expose separate customer and staff issuer, JWK Set and audience properties. The configured defaults match the two already-provisioned local realms and clients.
+- Added unit coverage for realm-specific role filtering, untrusted issuer rejection, API identity context and customer/staff entry-point selection. Full Maven/Angular validation and live Keycloak-to-API acceptance remain outstanding.
