@@ -27,7 +27,8 @@ public class CustomerApplicationService implements CustomerDirectory {
     private final CustomerIdentityLinker identityLinker;
     private final AuditRecorder audit;
     private final AuditHistoryQuery auditHistory;
-    private final String configuredIssuer;
+    private final String customerIssuer;
+    private final String staffIssuer;
 
     public CustomerApplicationService(
             CustomerStore customers,
@@ -35,13 +36,15 @@ public class CustomerApplicationService implements CustomerDirectory {
             CustomerIdentityLinker identityLinker,
             AuditRecorder audit,
             AuditHistoryQuery auditHistory,
-            @Value("${app.security.customer.issuer-uri}") String configuredIssuer) {
+            @Value("${app.security.customer.issuer-uri}") String customerIssuer,
+            @Value("${app.security.staff.issuer-uri}") String staffIssuer) {
         this.customers = customers;
         this.identities = identities;
         this.identityLinker = identityLinker;
         this.audit = audit;
         this.auditHistory = auditHistory;
-        this.configuredIssuer = configuredIssuer;
+        this.customerIssuer = customerIssuer;
+        this.staffIssuer = staffIssuer;
     }
 
     public Customer provision(CustomerProfileCommand command, String identitySubject, CustomerActor actor) {
@@ -53,7 +56,7 @@ public class CustomerApplicationService implements CustomerDirectory {
         Customer customer = Customer.create(UUID.randomUUID(), command.type(), command.fullName(), command.legalName(),
                 command.tradeName(), command.taxIdentifier(), command.email(), command.phone(), now);
         Customer saved = customers.save(customer);
-        identityLinker.link(configuredIssuer, identitySubject, saved.id());
+        identityLinker.link(customerIssuer, identitySubject, saved.id());
         audit.record(new AuditEvent(actor.issuer(), actor.subject(), "CUSTOMER_PROVISIONED", "CUSTOMER",
                 saved.id(), now, "type=" + saved.type() + ";status=ACTIVE"));
         return saved;
@@ -125,7 +128,7 @@ public class CustomerApplicationService implements CustomerDirectory {
     }
 
     private void validateCustomerIdentity(String issuer, String subject) {
-        if (issuer == null || subject == null || subject.isBlank() || !configuredIssuer.equals(issuer)) {
+        if (issuer == null || subject == null || subject.isBlank() || !customerIssuer.equals(issuer)) {
             throw new UnmappedCustomerIdentityException();
         }
     }
@@ -255,14 +258,14 @@ public class CustomerApplicationService implements CustomerDirectory {
 
     private void validateActor(CustomerActor actor) {
         if (actor == null || actor.issuer() == null || actor.issuer().isBlank()
-                || !configuredIssuer.equals(actor.issuer())
+                || !staffIssuer.equals(actor.issuer())
                 || actor.subject() == null || actor.subject().isBlank()) {
             throw new IllegalArgumentException("Authenticated administrator identity is invalid");
         }
     }
 
     private UUID resolveCustomerId(String issuer, String subject) {
-        if (!configuredIssuer.equals(issuer)) {
+        if (!customerIssuer.equals(issuer)) {
             throw new UnmappedCustomerIdentityException();
         }
         return identities.findCustomerId(issuer, subject).orElseThrow(UnmappedCustomerIdentityException::new);
