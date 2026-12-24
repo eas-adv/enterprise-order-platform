@@ -21,6 +21,18 @@ import { AuthService } from '../../core/auth/auth.service';
               Você já está autenticado. Utilize a navegação para acessar as áreas
               disponíveis para sua conta.
             </p>
+            <div class="actions" aria-label="Acesso a outra área de identidade">
+              @if (!(auth.customerIsAuthenticated$ | async)) {
+                <button class="secondary-button" type="button" (click)="auth.signInCustomer()">
+                  Entrar como cliente
+                </button>
+              }
+              @if (!(auth.staffIsAuthenticated$ | async)) {
+                <button class="secondary-button" type="button" (click)="auth.signInStaff()">
+                  Entrar como equipe
+                </button>
+              }
+            </div>
           } @else {
             <div class="actions" aria-label="Acesso à plataforma">
               <button class="primary-button" type="button" (click)="auth.signUpCustomer()">
