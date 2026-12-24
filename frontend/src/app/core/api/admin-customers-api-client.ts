@@ -17,6 +17,7 @@ export class AdminCustomersApiClient {
   list(query: CustomerQueuePageQuery = {}): Observable<CustomerQueuePageResponse> {
     return this.api.get<CustomerQueuePageResponse>(
       '/api/admin/customers',
+      'staff',
       customerQueuePageParams(query),
     );
   }
@@ -24,6 +25,7 @@ export class AdminCustomersApiClient {
   get(customerId: string): Observable<CustomerResponse> {
     return this.api.get<CustomerResponse>(
       `/api/admin/customers/${encodeURIComponent(customerId)}`,
+      'staff',
     );
   }
 
@@ -35,6 +37,7 @@ export class AdminCustomersApiClient {
     return this.api.post<CustomerDecisionRequest, CustomerResponse>(
       `/api/admin/customers/${encodeURIComponent(customerId)}/${command}`,
       request,
+      'staff',
     );
   }
 
@@ -52,6 +55,7 @@ export class AdminCustomersApiClient {
     }
     return this.api.get<CustomerDecisionHistoryPageResponse>(
       `/api/admin/customers/${encodeURIComponent(customerId)}/decisions`,
+      'staff',
       new HttpParams().set('page', page).set('size', size),
     );
   }
