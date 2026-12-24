@@ -3,6 +3,7 @@ import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { combineLatest, map, shareReplay, take } from 'rxjs';
 
 export const CUSTOMER_OIDC_CONFIG_ID = 'customer';
+export const CUSTOMER_SIGNUP_OIDC_CONFIG_ID = 'customer-signup';
 export const STAFF_OIDC_CONFIG_ID = 'staff';
 
 export const CUSTOMER_ROLES = ['CUSTOMER'] as const;
@@ -137,7 +138,7 @@ export class AuthService {
   }
 
   signUpCustomer(): void {
-    this.oidc.authorize(CUSTOMER_OIDC_CONFIG_ID, {
+    this.oidc.authorize(CUSTOMER_SIGNUP_OIDC_CONFIG_ID, {
       customParams: { prompt: 'create' },
     });
   }
