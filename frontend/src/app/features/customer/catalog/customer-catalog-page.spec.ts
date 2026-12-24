@@ -3,6 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { CatalogApiClient, InventoryApiClient, ProductResponse, StockBalanceSnapshot } from '../../../core/api';
 import { PageResponse } from '../../../core/http/page-query';
+import { AuthService } from '../../../core/auth/auth.service';
 import { CustomerCatalogPage } from './customer-catalog-page';
 
 describe('CustomerCatalogPage', () => {
@@ -41,6 +42,7 @@ describe('CustomerCatalogPage', () => {
     TestBed.configureTestingModule({
       imports: [CustomerCatalogPage],
       providers: [
+        { provide: AuthService, useValue: { roles$: of(['CUSTOMER']) } },
         { provide: CatalogApiClient, useValue: catalogApi },
         { provide: InventoryApiClient, useValue: inventoryApi },
       ],
@@ -56,7 +58,7 @@ describe('CustomerCatalogPage', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(catalogApi.list).toHaveBeenCalledWith({
       page: 0, size: 20, sortBy: 'sku', direction: 'ASC',
-    });
+    }, 'customer');
     expect(inventoryApi.getBalance).toHaveBeenCalledTimes(2);
     expect(inventoryApi.getBalance).toHaveBeenCalledWith('product-1', 'customer');
     expect(inventoryApi.getBalance).toHaveBeenCalledWith('product-2', 'customer');
@@ -86,7 +88,7 @@ describe('CustomerCatalogPage', () => {
 
     expect(catalogApi.list).toHaveBeenLastCalledWith({
       page: 1, size: 20, sortBy: 'sku', direction: 'ASC',
-    });
+    }, 'customer');
     expect(inventoryApi.getBalance).toHaveBeenCalledTimes(3);
     expect(fixture.nativeElement.textContent).toContain('Página 2 de 2');
   });
