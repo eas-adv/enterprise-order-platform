@@ -1,10 +1,15 @@
 import { TestBed } from '@angular/core/testing';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { of } from 'rxjs';
-import { AuthService, extractRealmRoles } from './auth.service';
+import {
+  AuthService,
+  CUSTOMER_OIDC_CONFIG_ID,
+  extractRealmRoles,
+  STAFF_OIDC_CONFIG_ID,
+} from './auth.service';
 
 describe('extractRealmRoles', () => {
-  it('should extract all recognized realm roles from UserInfo', () => {
+  it('extracts only the allowed application roles from UserInfo', () => {
     const userData = {
       sub: 'user-123',
       realm_access: {
@@ -23,9 +28,21 @@ describe('extractRealmRoles', () => {
       'FULFILLMENT_OPERATOR',
       'ADMINISTRATOR',
     ]);
+    expect(extractRealmRoles(userData, ['CUSTOMER'])).toEqual(['CUSTOMER']);
+    expect(
+      extractRealmRoles(userData, [
+        'INVENTORY_OPERATOR',
+        'FULFILLMENT_OPERATOR',
+        'ADMINISTRATOR',
+      ]),
+    ).toEqual([
+      'INVENTORY_OPERATOR',
+      'FULFILLMENT_OPERATOR',
+      'ADMINISTRATOR',
+    ]);
   });
 
-  it('should ignore roles that are not application roles', () => {
+  it('ignores roles that are not application roles', () => {
     const userData = {
       realm_access: {
         roles: ['CUSTOMER', 'offline_access', 'uma_authorization'],
@@ -35,26 +52,21 @@ describe('extractRealmRoles', () => {
     expect(extractRealmRoles(userData)).toEqual(['CUSTOMER']);
   });
 
-  it('should return an empty array when realm_access is absent', () => {
+  it('returns an empty array when realm_access is absent or malformed', () => {
     expect(extractRealmRoles({ sub: 'user-123' })).toEqual([]);
+    expect(extractRealmRoles({ realm_access: { roles: 'CUSTOMER' } })).toEqual(
+      [],
+    );
   });
 
-  it('should return an empty array when roles is not an array', () => {
-    expect(
-      extractRealmRoles({
-        realm_access: { roles: 'CUSTOMER' },
-      }),
-    ).toEqual([]);
-  });
-
-  it('should safely handle null and malformed input', () => {
+  it('safely handles null and malformed input', () => {
     expect(extractRealmRoles(null)).toEqual([]);
     expect(extractRealmRoles(undefined)).toEqual([]);
     expect(extractRealmRoles('invalid')).toEqual([]);
     expect(extractRealmRoles([])).toEqual([]);
   });
 
-  it('should not grant roles from unrelated claims', () => {
+  it('does not grant roles from unrelated claims', () => {
     expect(
       extractRealmRoles({
         roles: ['ADMINISTRATOR'],
@@ -67,45 +79,178 @@ describe('extractRealmRoles', () => {
 });
 
 describe('AuthService', () => {
-  function configureAuth(authorize = vi.fn(), logoff = vi.fn(() => of({ isAuthenticated: false }))) {
+  const unauthenticatedState = {
+    isAuthenticated: false,
+    allConfigsAuthenticated: [
+      { configId: CUSTOMER_OIDC_CONFIG_ID, isAuthenticated: false },
+      { configId: STAFF_OIDC_CONFIG_ID, isAuthenticated: false },
+    ],
+  };
+
+  function configureAuth(
+    options: {
+      state?: typeof unauthenticatedState;
+      userData?: {
+        userData: unknown;
+        allUserData: { configId: string; userData: unknown }[];
+      };
+    } = {},
+  ) {
+    const authorize = vi.fn();
+    const logoff = vi.fn(() => of({}));
+    const getAccessToken = vi.fn(() => of('test-access-token'));
+
     TestBed.configureTestingModule({
       providers: [
         AuthService,
         {
           provide: OidcSecurityService,
           useValue: {
-            isAuthenticated$: of({
-              isAuthenticated: false,
-              allConfigsAuthenticated: false,
-            }),
-            userData$: of({ userData: null, allUserData: [] }),
+            isAuthenticated$: of(options.state ?? unauthenticatedState),
+            userData$: of(
+              options.userData ?? { userData: null, allUserData: [] },
+            ),
             logoff,
             authorize,
-            getAccessToken: vi.fn(() => of('')),
+            getAccessToken,
           },
         },
       ],
     });
-    return { authorize, logoff };
+
+    return { authorize, logoff, getAccessToken };
   }
 
-  it('starts normal OIDC authentication for signin', () => {
+  it('starts staff signin against the staff realm', () => {
     const { authorize } = configureAuth();
-    TestBed.inject(AuthService).signIn();
-    expect(authorize).toHaveBeenCalledWith();
+    TestBed.inject(AuthService).signInStaff();
+    expect(authorize).toHaveBeenCalledWith(STAFF_OIDC_CONFIG_ID);
   });
 
-  it('requests the Keycloak native registration screen with prompt=create', () => {
+  it('starts customer signin against the customer realm', () => {
     const { authorize } = configureAuth();
-    TestBed.inject(AuthService).signUp();
-    expect(authorize).toHaveBeenCalledWith(undefined, {
+    TestBed.inject(AuthService).signInCustomer();
+    expect(authorize).toHaveBeenCalledWith(CUSTOMER_OIDC_CONFIG_ID);
+  });
+
+  it('requests native registration only from the customer realm', () => {
+    const { authorize } = configureAuth();
+    TestBed.inject(AuthService).signUpCustomer();
+    expect(authorize).toHaveBeenCalledWith(CUSTOMER_OIDC_CONFIG_ID, {
       customParams: { prompt: 'create' },
     });
   });
 
-  it('delegates signOut to the OIDC library', () => {
-    const { logoff } = configureAuth();
+  it('uses the staff realm for the backwards-compatible signIn entry point', () => {
+    const { authorize } = configureAuth();
+    TestBed.inject(AuthService).signIn();
+    expect(authorize).toHaveBeenCalledWith(STAFF_OIDC_CONFIG_ID);
+  });
+
+  it('uses the customer realm for the backwards-compatible signUp entry point', () => {
+    const { authorize } = configureAuth();
+    TestBed.inject(AuthService).signUp();
+    expect(authorize).toHaveBeenCalledWith(CUSTOMER_OIDC_CONFIG_ID, {
+      customParams: { prompt: 'create' },
+    });
+  });
+
+  it('requests the token from the explicitly selected realm', () => {
+    const { getAccessToken } = configureAuth();
+    const auth = TestBed.inject(AuthService);
+
+    auth.getAccessToken('customer');
+    auth.getAccessToken('staff');
+
+    expect(getAccessToken).toHaveBeenNthCalledWith(1, CUSTOMER_OIDC_CONFIG_ID);
+    expect(getAccessToken).toHaveBeenNthCalledWith(2, STAFF_OIDC_CONFIG_ID);
+  });
+
+  it('treats either authenticated realm as an authenticated application session', () => {
+    const { state } = {
+      state: {
+        isAuthenticated: false,
+        allConfigsAuthenticated: [
+          { configId: CUSTOMER_OIDC_CONFIG_ID, isAuthenticated: true },
+          { configId: STAFF_OIDC_CONFIG_ID, isAuthenticated: false },
+        ],
+      },
+    };
+    configureAuth({ state });
+    const auth = TestBed.inject(AuthService);
+
+    let authenticated = false;
+    auth.isAuthenticated$.subscribe((value) => {
+      authenticated = value.isAuthenticated;
+    });
+
+    expect(authenticated).toBe(true);
+  });
+
+  it('does not mix customer and staff roles even if UserInfo contains unexpected roles', () => {
+    const state = {
+      isAuthenticated: false,
+      allConfigsAuthenticated: [
+        { configId: CUSTOMER_OIDC_CONFIG_ID, isAuthenticated: true },
+        { configId: STAFF_OIDC_CONFIG_ID, isAuthenticated: true },
+      ],
+    };
+    configureAuth({
+      state,
+      userData: {
+        userData: null,
+        allUserData: [
+          {
+            configId: CUSTOMER_OIDC_CONFIG_ID,
+            userData: {
+              realm_access: {
+                roles: ['CUSTOMER', 'ADMINISTRATOR'],
+              },
+            },
+          },
+          {
+            configId: STAFF_OIDC_CONFIG_ID,
+            userData: {
+              realm_access: {
+                roles: ['CUSTOMER', 'INVENTORY_OPERATOR'],
+              },
+            },
+          },
+        ],
+      },
+    });
+
+    let roles: string[] = [];
+    TestBed.inject(AuthService).roles$.subscribe((value) => {
+      roles = value;
+    });
+
+    expect(roles).toEqual(['CUSTOMER', 'INVENTORY_OPERATOR']);
+  });
+
+  it('logs out from the customer realm when only the customer session is active', () => {
+    const state = {
+      isAuthenticated: false,
+      allConfigsAuthenticated: [
+        { configId: CUSTOMER_OIDC_CONFIG_ID, isAuthenticated: true },
+        { configId: STAFF_OIDC_CONFIG_ID, isAuthenticated: false },
+      ],
+    };
+    const { logoff } = configureAuth({ state });
     TestBed.inject(AuthService).signOut();
-    expect(logoff).toHaveBeenCalledOnce();
+    expect(logoff).toHaveBeenCalledWith(CUSTOMER_OIDC_CONFIG_ID);
+  });
+
+  it('logs out from the staff realm when the staff session is active', () => {
+    const state = {
+      isAuthenticated: false,
+      allConfigsAuthenticated: [
+        { configId: CUSTOMER_OIDC_CONFIG_ID, isAuthenticated: false },
+        { configId: STAFF_OIDC_CONFIG_ID, isAuthenticated: true },
+      ],
+    };
+    const { logoff } = configureAuth({ state });
+    TestBed.inject(AuthService).signOut();
+    expect(logoff).toHaveBeenCalledWith(STAFF_OIDC_CONFIG_ID);
   });
 });
