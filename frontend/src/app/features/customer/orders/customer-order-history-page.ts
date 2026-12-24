@@ -315,7 +315,7 @@ export class CustomerOrderHistoryPage implements OnInit {
     this.completion = null;
     this.completionError = '';
     this.completionLoading = true;
-    this.processingApi.getCompletion(orderId).subscribe({
+    this.processingApi.getCompletion(orderId, 'customer').subscribe({
       next: (evidence) => {
         this.completion = evidence;
         this.completionLoading = false;
