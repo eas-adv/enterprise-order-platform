@@ -38,7 +38,7 @@ describe('ApiHttpClient', () => {
     const params = new HttpParams().set('page', 0).set('size', 20);
     let response: { content: string[] } | undefined;
 
-    api.get<{ content: string[] }>('/api/products', params).subscribe((value) => {
+    api.get<{ content: string[] }>('/api/products', 'customer', params).subscribe((value) => {
       response = value;
     });
 
@@ -62,6 +62,7 @@ describe('ApiHttpClient', () => {
     api.post<{ sku: string }, { id: string }>(
       '/api/products',
       { sku: 'SKU-001' },
+      'staff',
       headers,
     ).subscribe((value) => {
       response = value;
@@ -77,12 +78,12 @@ describe('ApiHttpClient', () => {
   });
 
   it('supports PUT and PATCH updates', () => {
-    api.put('/api/products/product-001', { description: 'Updated' }).subscribe();
+    api.put('/api/products/product-001', { description: 'Updated' }, 'staff').subscribe();
     const putRequest = httpTesting.expectOne('http://localhost:8080/api/products/product-001');
     expect(putRequest.request.method).toBe('PUT');
     putRequest.flush({});
 
-    api.patch('/api/products/product-001/status', { status: 'INACTIVE' }).subscribe();
+    api.patch('/api/products/product-001/status', { status: 'INACTIVE' }, 'staff').subscribe();
     const patchRequest = httpTesting.expectOne(
       'http://localhost:8080/api/products/product-001/status',
     );
@@ -93,7 +94,7 @@ describe('ApiHttpClient', () => {
   it('supports DELETE requests with query parameters', () => {
     const params = new HttpParams().set('reason', 'cleanup');
 
-    api.delete<void>('/api/products/product-001', params).subscribe();
+    api.delete<void>('/api/products/product-001', 'staff', params).subscribe();
     const request = httpTesting.expectOne(
       (candidate) => candidate.url === 'http://localhost:8080/api/products/product-001',
     );
@@ -106,7 +107,7 @@ describe('ApiHttpClient', () => {
   it('maps HTTP failures into the shared ApiError shape', () => {
     let receivedError: unknown;
 
-    api.get('/api/products/product-404').subscribe({
+    api.get('/api/products/product-404', 'customer').subscribe({
       error: (error: unknown) => {
         receivedError = error;
       },
@@ -132,10 +133,10 @@ describe('ApiHttpClient', () => {
   });
 
   it('rejects paths outside the business API prefix', () => {
-    expect(() => api.get('/actuator/health')).toThrow(
+    expect(() => api.get('/actuator/health', 'staff')).toThrow(
       'API paths must be rooted under /api.',
     );
-    expect(() => api.get('http://third-party.example/resource')).toThrow(
+    expect(() => api.get('http://third-party.example/resource', 'staff')).toThrow(
       'API paths must be rooted under /api.',
     );
   });
