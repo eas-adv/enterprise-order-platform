@@ -1,7 +1,10 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
+import localePt from '@angular/common/locales/pt';
 import { Component, OnInit, inject } from '@angular/core';
 import { OrdersApiClient, OrderResponse, OrderStatus, OrderSummaryResponse, ProcessingApiClient } from '../../core/api';
 import { mapApiError } from '../../core/http/api-error';
+
+registerLocaleData(localePt, 'pt-BR');
 
 @Component({
   selector: 'app-processing-page',
@@ -199,12 +202,14 @@ export class ProcessingPage implements OnInit {
   }
 
   startProcessing(orderId: string): void {
-    if (this.busy || this.selectedOrder?.id !== orderId || this.selectedOrder.status !== 'CONFIRMED') return;
+    const selected = this.selectedOrder;
+    if (this.busy || !selected || selected.id !== orderId || selected.status !== 'CONFIRMED') return;
     this.runTransition(() => this.processingApi.start(orderId), 'Processamento iniciado.');
   }
 
   completeProcessing(orderId: string): void {
-    if (this.busy || this.selectedOrder?.id !== orderId || this.selectedOrder.status !== 'PROCESSING') return;
+    const selected = this.selectedOrder;
+    if (this.busy || !selected || selected.id !== orderId || selected.status !== 'PROCESSING') return;
     const proofReference = this.proofReference.trim();
     if (proofReference.length > 512) return;
     this.runTransition(
@@ -262,9 +267,9 @@ export class ProcessingPage implements OnInit {
     action().subscribe({
       next: () => {
         this.busy = false;
-        this.actionSuccess = success;
         this.loadOrders(this.page);
         if (this.selectedOrderId) this.showDetails(this.selectedOrderId);
+        this.actionSuccess = success;
       },
       error: (error: unknown) => {
         this.busy = false;

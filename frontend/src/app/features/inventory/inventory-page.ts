@@ -1,6 +1,6 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { forkJoin, of } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { forkJoin, of, throwError } from 'rxjs';
+import { catchError, filter, take } from 'rxjs/operators';
 import { AuthService, type AuthIdentity } from '../../core/auth/auth.service';
 import {
   CatalogApiClient,
@@ -100,7 +100,7 @@ const ADJUSTMENT_REASONS: readonly { value: StockAdjustmentReason; label: string
             <p>O sinal da quantidade deve corresponder ao motivo selecionado.</p>
             <label for="adjustment-reason">Motivo</label>
             <select id="adjustment-reason" [value]="adjustmentReason"
-              (change)="adjustmentReason = valueOf($event)" [disabled]="saving">
+              (change)="setAdjustmentReason($event)" [disabled]="saving">
               @for (reason of adjustmentReasons; track reason.value) {
                 <option [value]="reason.value">{{ reason.label }}</option>
               }
@@ -186,8 +186,10 @@ export class InventoryPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.auth.roles$.subscribe((roles) => {
-      this.identity = roles.includes('CUSTOMER') ? 'customer' : 'staff';
+    this.auth.roles$.pipe(filter((roles) => roles.length > 0), take(1)).subscribe((roles) => {
+      this.identity = roles.some((role) => ['INVENTORY_OPERATOR', 'FULFILLMENT_OPERATOR', 'ADMINISTRATOR'].includes(role))
+        ? 'staff'
+        : 'customer';
       this.canManage = roles.includes('INVENTORY_OPERATOR') || roles.includes('ADMINISTRATOR');
       this.loadProducts(0);
     });
@@ -207,7 +209,9 @@ export class InventoryPage implements OnInit {
           return;
         }
         forkJoin(response.content.map((balance) =>
-          this.catalogApi.get(balance.productId, this.identity).pipe(catchError(() => of(null))),
+          this.catalogApi.get(balance.productId, this.identity).pipe(
+            catchError((error: unknown) => (error as { status?: number }).status === 404 ? of(null) : throwError(() => error)),
+          ),
         )).subscribe({
           next: (products) => {
             this.rows = response.content.map((balance, index) => ({ balance, product: products[index] }));
@@ -273,6 +277,10 @@ export class InventoryPage implements OnInit {
 
   valueOf(event: Event): string {
     return (event.target as HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement).value;
+  }
+
+  setAdjustmentReason(event: Event): void {
+    this.adjustmentReason = this.valueOf(event) as StockAdjustmentReason;
   }
 
   private movementSucceeded(balance: StockBalanceSnapshot, message: string): void {
