@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import {
@@ -193,6 +193,7 @@ type ViewState = 'loading' | 'load-error' | 'form' | 'submitting' | 'status';
 export class CustomerOnboardingPage implements OnInit {
   private readonly formBuilder = inject(FormBuilder);
   private readonly api = inject(CustomersApiClient);
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   readonly form = this.formBuilder.nonNullable.group({
     type: ['INDIVIDUAL' as CustomerProfileRequest['type'], Validators.required],
@@ -219,10 +220,12 @@ export class CustomerOnboardingPage implements OnInit {
       next: (response) => {
         this.onboarding = response;
         this.viewState = response.state === 'NOT_STARTED' ? 'form' : 'status';
+        this.changeDetectorRef.markForCheck();
       },
       error: (error: unknown) => {
         this.errorMessage = mapApiError(error).message;
         this.viewState = 'load-error';
+        this.changeDetectorRef.markForCheck();
       },
     });
   }
@@ -272,10 +275,12 @@ export class CustomerOnboardingPage implements OnInit {
       next: (response) => {
         this.onboarding = response;
         this.viewState = 'status';
+        this.changeDetectorRef.markForCheck();
       },
       error: (error: unknown) => {
         this.errorMessage = mapApiError(error).message;
         this.viewState = 'form';
+        this.changeDetectorRef.markForCheck();
       },
     });
   }
