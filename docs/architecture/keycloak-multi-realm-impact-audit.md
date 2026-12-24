@@ -72,7 +72,7 @@ The customer realm's CUSTOMER default role applies to every identity created/imp
 - Staff Signin targets only the existing staff realm.
 - Use distinct callback paths and namespaced OIDC transaction storage; verify the pinned `angular-auth-oidc-client` multi-configuration API before implementation.
 - Associate route/navigation policies with both allowed role and expected identity population/issuer.
-- Keep access tokens and authenticated user data in memory; retain only the existing explicitly allowlisted PKCE transaction state in tab-scoped sessionStorage. Do not use localStorage.
+- Use the OIDC library's `sessionStorage`-backed authentication session for access tokens, ID tokens, authentication results and library-managed authenticated user data, so a same-tab reload (including F5) restores authentication. Keep customer and staff configurations isolated with distinct configuration identifiers and verify the pinned library's storage-key behavior. Do not use `localStorage` or custom hybrid storage. The trade-off is that same-origin JavaScript can access the session, so XSS protections are mandatory; tab-scoped storage normally ends when the tab session closes.
 
 ### 4.3 Spring Security and API
 

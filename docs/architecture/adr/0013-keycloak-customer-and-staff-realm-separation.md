@@ -64,6 +64,15 @@ Two independent Keycloak installations, independent Keycloak databases, separate
 9. The browser continues to use Authorization Code + PKCE S256. It must not receive Keycloak administrative credentials or call the Admin REST API.
 10. Customer and staff authentication configurations, callbacks, logout handling, and browser transaction state must not accidentally reuse or cross-complete each other's OIDC transactions.
 
+## Browser authentication session storage policy
+
+- Use the pinned `angular-auth-oidc-client` default browser storage backed by `sessionStorage` for the complete OIDC-managed authentication session: access tokens, ID tokens, authentication results, and authenticated user data managed by the library. The intent is to preserve authentication after a same-tab page reload, including F5.
+- `sessionStorage` is tab- and origin-scoped. It is not a cross-tab shared session store and normally ends when the tab's browser session is closed. Do not use `localStorage` or a custom hybrid storage implementation.
+- Give customer and staff OIDC configurations distinct, explicit configuration identifiers. Verify against the pinned library version that storage keys and authentication operations are isolated by configuration; never allow one issuer's callback, tokens, logout or user data to be reused by the other configuration.
+- Let the OIDC library own PKCE transaction state and cleanup. Do not duplicate tokens or authenticated user data into custom storage, logs, URLs or application-managed persistence.
+- This is an explicit usability/security trade-off: browser `sessionStorage` is accessible to same-origin JavaScript, so a successful XSS attack can expose the stored session. Apply safe Angular rendering, avoid unsafe DOM/script injection, keep dependencies patched, enforce an appropriate Content Security Policy, and test the production security headers. No browser storage choice substitutes for XSS prevention.
+- Refresh tokens and silent renewal remain disabled. The application must not persist passwords, Keycloak administrative credentials, client secrets, or commercial profile data as part of this OIDC storage decision.
+
 ## Application integration direction
 
 - Angular will expose distinct customer and staff authentication entry points and use separate OIDC configurations/identifiers. Customer Signup uses `prompt=create` only against the customer issuer. Staff Signin targets the staff issuer. Callback routes and OIDC state storage must be unambiguous and namespaced.
