@@ -43,8 +43,8 @@ import static org.junit.jupiter.api.Assertions.*;
 @ActiveProfiles("test")
 @Testcontainers
 class CustomerApplicationIntegrationTest {
-    private static final String CUSTOMER_CUSTOMER_ISSUER = "http://localhost:8081/realms/enterprise-order-platform-customers";
-    private static final String STAFF_CUSTOMER_ISSUER = "http://localhost:8081/realms/enterprise-order-platform";
+    private static final String CUSTOMER_ISSUER = "http://localhost:8081/realms/enterprise-order-platform-customers";
+    private static final String STAFF_ISSUER = "http://localhost:8081/realms/enterprise-order-platform";
 
     @Container
     static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:19.0-alpine3.25")
@@ -254,11 +254,11 @@ class CustomerApplicationIntegrationTest {
     void decisionHistoryFiltersOutNonDecisionAuditEventsBeforePagination() {
         var customer = pendingCustomer(validCpf("812345673"));
         auditRecorder.record(new AuditEvent(
-                CUSTOMER_ISSUER, "admin-subject", "CUSTOMER_PROFILE_UPDATED", "CUSTOMER",
+                STAFF_ISSUER, "admin-subject", "CUSTOMER_PROFILE_UPDATED", "CUSTOMER",
                 customer.id(), Instant.now(), "profile=updated"));
         service.applyDecision(customer.id(), CustomerDecision.APPROVE, "Documents verified", admin());
         auditRecorder.record(new AuditEvent(
-                CUSTOMER_ISSUER, "admin-subject", "CUSTOMER_PROVISIONED", "CUSTOMER",
+                STAFF_ISSUER, "admin-subject", "CUSTOMER_PROVISIONED", "CUSTOMER",
                 customer.id(), Instant.now(), "legacy event"));
 
         var firstPage = service.getDecisionHistory(customer.id(), 0, 1);
