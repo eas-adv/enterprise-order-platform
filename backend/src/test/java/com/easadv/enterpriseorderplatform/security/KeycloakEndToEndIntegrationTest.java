@@ -53,9 +53,9 @@ import static org.junit.jupiter.api.Assertions.*;
 @Import(KeycloakEndToEndIntegrationTest.TestEndpointConfiguration.class)
 class KeycloakEndToEndIntegrationTest {
 
-    private static final String REALM = "enterprise-order-platform";
-    private static final String CLIENT_ID = "enterprise-order-platform-web";
-    private static final String API_AUDIENCE = "enterprise-order-platform-api";
+    private static final String REALM = "enterprise-order-platform-customers";
+    private static final String CLIENT_ID = "enterprise-order-platform-customers-web";
+    private static final String API_AUDIENCE = "enterprise-order-platform-customers-api";
     private static final String REDIRECT_URI = "http://localhost:4200/security-e2e/callback";
 
     private static final String TEST_USER_ID = UUID.randomUUID().toString();
@@ -81,9 +81,12 @@ class KeycloakEndToEndIntegrationTest {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
-        registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri", KeycloakEndToEndIntegrationTest::issuerUri);
-        registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri", KeycloakEndToEndIntegrationTest::jwkSetUri);
-        registry.add("app.security.audience", () -> API_AUDIENCE);
+        registry.add("app.security.customer.issuer-uri", KeycloakEndToEndIntegrationTest::issuerUri);
+        registry.add("app.security.customer.jwk-set-uri", KeycloakEndToEndIntegrationTest::jwkSetUri);
+        registry.add("app.security.customer.audience", () -> API_AUDIENCE);
+        registry.add("app.security.staff.issuer-uri", KeycloakEndToEndIntegrationTest::staffIssuerUri);
+        registry.add("app.security.staff.jwk-set-uri", KeycloakEndToEndIntegrationTest::staffJwkSetUri);
+        registry.add("app.security.staff.audience", () -> "enterprise-order-platform-staff-api");
     }
 
     @LocalServerPort
@@ -288,6 +291,14 @@ class KeycloakEndToEndIntegrationTest {
         return issuerUri() + "/protocol/openid-connect/certs";
     }
 
+    private static String staffIssuerUri() {
+        return keycloakBaseUrl() + "/realms/enterprise-order-platform";
+    }
+
+    private static String staffJwkSetUri() {
+        return staffIssuerUri() + "/protocol/openid-connect/certs";
+    }
+
     private static GenericContainer<?> createKeycloakContainer() {
         String realm = realmImportWithEphemeralCustomer();
         return new GenericContainer<>(DockerImageName.parse("quay.io/keycloak/keycloak:26.8.3"))
@@ -310,7 +321,16 @@ class KeycloakEndToEndIntegrationTest {
             if (input == null) {
                 throw new IllegalStateException("Keycloak test realm fixture is missing");
             }
-            String base = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            String base = new String(input.readAllBytes(), StandardCharsets.UTF_8)
+                    .replace("\"realm\": \"enterprise-order-platform\"", "\"realm\": \"enterprise-order-platform-customers\"")
+                    .replace("\"displayName\": \"Enterprise Order Platform\"", "\"displayName\": \"Enterprise Order Platform Customers\"")
+                    .replace("\"registrationAllowed\": false", "\"registrationAllowed\": true")
+                    .replace("\"name\": \"INVENTORY_OPERATOR\"\n      },\n      {\n        \"name\": \"FULFILLMENT_OPERATOR\"\n      },\n      {\n        \"name\": \"ADMINISTRATOR\"\n      }", "")
+                    .replace("\"clientId\": \"enterprise-order-platform-web\"", "\"clientId\": \"enterprise-order-platform-customers-web\"")
+                    .replace("\"name\": \"Enterprise Order Platform Web\"", "\"name\": \"Enterprise Order Platform Customers Web\"")
+                    .replace("\"enterprise-order-platform-api-audience\"", "\"enterprise-order-platform-customers-api-audience\"")
+                    .replace("\"enterprise-order-platform-api\"", "\"enterprise-order-platform-customers-api\"")
+                    .replace("\"ADMINISTRATOR\",\n        \"INVENTORY_OPERATOR\",\n        \"CUSTOMER\",\n        \"FULFILLMENT_OPERATOR\"", "\"CUSTOMER\"");
             int closingBrace = base.lastIndexOf('}');
             if (closingBrace < 0) {
                 throw new IllegalStateException("Keycloak test realm fixture is malformed");
