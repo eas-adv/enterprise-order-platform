@@ -8,6 +8,17 @@ const placeholder = () =>
 
 export const routes: Routes = [
   {
+    path: 'auth/staff/callback',
+    pathMatch: 'full',
+    loadComponent: () =>
+      import('./features/public-home/public-home-page').then((module) => module.PublicHomePage),
+    data: {
+      pageTitle: 'Autenticação',
+      pageDescription: 'Concluindo a autenticação da equipe.',
+    },
+    title: 'Autenticação | Enterprise Order Platform',
+  },
+  {
     path: '',
     pathMatch: 'full',
     canActivate: [customerOnboardingEntryGuard],
