@@ -66,11 +66,10 @@ public class SecurityConfiguration {
         return new JwtIssuerAuthenticationManagerResolver(managers::get);
     }
 
-    private AuthenticationManager authenticationManager(
-            String issuer,
+    NimbusJwtDecoder jwtDecoder(
             String jwkSetUri,
-            String audience,
-            java.util.Set<String> allowedRoles
+            String issuer,
+            String audience
     ) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder
                 .withJwkSetUri(jwkSetUri)
@@ -83,6 +82,16 @@ public class SecurityConfiguration {
                 );
 
         decoder.setJwtValidator(validator);
+        return decoder;
+    }
+
+    private AuthenticationManager authenticationManager(
+            String issuer,
+            String jwkSetUri,
+            String audience,
+            java.util.Set<String> allowedRoles
+    ) {
+        NimbusJwtDecoder decoder = jwtDecoder(jwkSetUri, issuer, audience);
 
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setPrincipalClaimName("preferred_username");
