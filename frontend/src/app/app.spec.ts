@@ -16,7 +16,10 @@ describe('App', () => {
           useValue: {
             isAuthenticated$: of({
               isAuthenticated: false,
-              allConfigsAuthenticated: false,
+              allConfigsAuthenticated: [
+                { configId: 'customer', isAuthenticated: false },
+                { configId: 'staff', isAuthenticated: false },
+              ],
             }),
             userData$: of({ userData: null, allUserData: [] }),
             authorize: vi.fn(),
