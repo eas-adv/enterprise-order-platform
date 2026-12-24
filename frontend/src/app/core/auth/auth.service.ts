@@ -1,21 +1,33 @@
 import { Injectable, inject } from '@angular/core';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { filter, map, of, shareReplay, switchMap } from 'rxjs';
+import { combineLatest, map, shareReplay, take } from 'rxjs';
 
-export const APPLICATION_ROLES = [
-  'CUSTOMER',
+export const CUSTOMER_OIDC_CONFIG_ID = 'customer';
+export const STAFF_OIDC_CONFIG_ID = 'staff';
+
+export const CUSTOMER_ROLES = ['CUSTOMER'] as const;
+export const STAFF_ROLES = [
   'INVENTORY_OPERATOR',
   'FULFILLMENT_OPERATOR',
   'ADMINISTRATOR',
 ] as const;
 
+export const APPLICATION_ROLES = [
+  ...CUSTOMER_ROLES,
+  ...STAFF_ROLES,
+] as const;
+
 export type AppRole = (typeof APPLICATION_ROLES)[number];
+export type AuthIdentity = 'customer' | 'staff';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-export function extractRealmRoles(userData: unknown): AppRole[] {
+export function extractRealmRoles(
+  userData: unknown,
+  allowedRoles: readonly AppRole[] = APPLICATION_ROLES,
+): AppRole[] {
   if (!isRecord(userData)) {
     return [];
   }
@@ -32,48 +44,136 @@ export function extractRealmRoles(userData: unknown): AppRole[] {
     return [];
   }
 
-  return APPLICATION_ROLES.filter((role) => roles.includes(role));
+  return allowedRoles.filter((role) => roles.includes(role));
 }
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
   private readonly oidc = inject(OidcSecurityService);
 
-  readonly isAuthenticated$ = this.oidc.isAuthenticated$;
   readonly userData$ = this.oidc.userData$;
 
-  readonly roles$ = this.isAuthenticated$.pipe(
-    switchMap((state) => {
-      if (!state.isAuthenticated) {
-        return of([] as AppRole[]);
-      }
+  readonly customerIsAuthenticated$ = this.oidc.isAuthenticated$.pipe(
+    map((state) =>
+      state.allConfigsAuthenticated.some(
+        (config) =>
+          config.configId === CUSTOMER_OIDC_CONFIG_ID && config.isAuthenticated,
+      ),
+    ),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
 
-      return this.userData$.pipe(
-        filter(
-          (result) =>
-            result.userData !== null && result.userData !== undefined,
-        ),
-        map((result) => extractRealmRoles(result.userData)),
-      );
+  readonly staffIsAuthenticated$ = this.oidc.isAuthenticated$.pipe(
+    map((state) =>
+      state.allConfigsAuthenticated.some(
+        (config) =>
+          config.configId === STAFF_OIDC_CONFIG_ID && config.isAuthenticated,
+      ),
+    ),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  // The library's aggregate isAuthenticated flag means every configured
+  // identity provider is authenticated. The application needs "any" here.
+  readonly isAuthenticated$ = this.oidc.isAuthenticated$.pipe(
+    map((state) => ({
+      isAuthenticated: state.allConfigsAuthenticated.some(
+        (config) => config.isAuthenticated,
+      ),
+      allConfigsAuthenticated: state.allConfigsAuthenticated,
+    })),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  readonly roles$ = combineLatest([
+    this.oidc.isAuthenticated$,
+    this.userData$,
+  ]).pipe(
+    map(([authState, userDataResult]) => {
+      const customerAuthenticated =
+        authState.allConfigsAuthenticated.some(
+          (config) =>
+            config.configId === CUSTOMER_OIDC_CONFIG_ID &&
+            config.isAuthenticated,
+        );
+      const staffAuthenticated =
+        authState.allConfigsAuthenticated.some(
+          (config) =>
+            config.configId === STAFF_OIDC_CONFIG_ID &&
+            config.isAuthenticated,
+        );
+
+      const customerUserData = userDataResult.allUserData.find(
+        (entry) => entry.configId === CUSTOMER_OIDC_CONFIG_ID,
+      )?.userData;
+      const staffUserData = userDataResult.allUserData.find(
+        (entry) => entry.configId === STAFF_OIDC_CONFIG_ID,
+      )?.userData;
+
+      const roles = [
+        ...(customerAuthenticated
+          ? extractRealmRoles(customerUserData, CUSTOMER_ROLES)
+          : []),
+        ...(staffAuthenticated
+          ? extractRealmRoles(staffUserData, STAFF_ROLES)
+          : []),
+      ];
+
+      return APPLICATION_ROLES.filter((role) => roles.includes(role));
     }),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
-  signIn(): void {
-    this.oidc.authorize();
+  signInCustomer(): void {
+    this.oidc.authorize(CUSTOMER_OIDC_CONFIG_ID);
   }
 
-  signUp(): void {
-    this.oidc.authorize(undefined, {
+  signInStaff(): void {
+    this.oidc.authorize(STAFF_OIDC_CONFIG_ID);
+  }
+
+  signIn(): void {
+    this.signInStaff();
+  }
+
+  signUpCustomer(): void {
+    this.oidc.authorize(CUSTOMER_OIDC_CONFIG_ID, {
       customParams: { prompt: 'create' },
     });
   }
 
-  signOut(): void {
-    this.oidc.logoff().subscribe();
+  signUp(): void {
+    this.signUpCustomer();
   }
 
-  getAccessToken() {
-    return this.oidc.getAccessToken();
+  signOutCustomer(): void {
+    this.oidc.logoff(CUSTOMER_OIDC_CONFIG_ID).subscribe();
+  }
+
+  signOutStaff(): void {
+    this.oidc.logoff(STAFF_OIDC_CONFIG_ID).subscribe();
+  }
+
+  signOut(): void {
+    combineLatest([
+      this.customerIsAuthenticated$,
+      this.staffIsAuthenticated$,
+    ])
+      .pipe(take(1))
+      .subscribe(([customerAuthenticated, staffAuthenticated]) => {
+        if (staffAuthenticated) {
+          this.signOutStaff();
+        } else if (customerAuthenticated) {
+          this.signOutCustomer();
+        }
+      });
+  }
+
+  getAccessToken(identity: AuthIdentity = 'staff') {
+    return this.oidc.getAccessToken(
+      identity === 'customer'
+        ? CUSTOMER_OIDC_CONFIG_ID
+        : STAFF_OIDC_CONFIG_ID,
+    );
   }
 }
