@@ -15,13 +15,15 @@ export class InventoryApiClient {
   list(query: InventoryPageQuery = {}): Observable<PageResponse<StockBalanceSnapshot>> {
     return this.api.get<PageResponse<StockBalanceSnapshot>>(
       '/api/inventory/products',
+      'staff',
       inventoryPageParams(query),
     );
   }
 
-  getBalance(productId: string): Observable<StockBalanceSnapshot> {
+  getBalance(productId: string, identity: 'customer' | 'staff' = 'staff'): Observable<StockBalanceSnapshot> {
     return this.api.get<StockBalanceSnapshot>(
       `/api/inventory/products/${encodeURIComponent(productId)}`,
+      identity,
     );
   }
 
@@ -29,6 +31,7 @@ export class InventoryApiClient {
     return this.api.post<OpeningBalanceRequest, StockBalanceSnapshot>(
       `/api/inventory/products/${encodeURIComponent(productId)}/opening-balance`,
       request,
+      'staff',
     );
   }
 
@@ -36,6 +39,7 @@ export class InventoryApiClient {
     return this.api.post<StockAdjustmentRequest, StockBalanceSnapshot>(
       `/api/inventory/products/${encodeURIComponent(productId)}/adjustments`,
       request,
+      'staff',
     );
   }
 }
