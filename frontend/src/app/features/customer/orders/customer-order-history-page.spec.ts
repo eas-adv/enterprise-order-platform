@@ -99,7 +99,7 @@ describe('CustomerOrderHistoryPage', () => {
     button.click();
     fixture.detectChanges();
 
-    expect(api.get).toHaveBeenCalledWith('order-123');
+    expect(api.get).toHaveBeenCalledWith('order-123', 'customer');
     expect(fixture.nativeElement.textContent).toContain('Detalhes do pedido');
     expect(fixture.nativeElement.textContent).toContain('Produto de teste');
     expect(fixture.nativeElement.textContent).toContain('SKU-1');
