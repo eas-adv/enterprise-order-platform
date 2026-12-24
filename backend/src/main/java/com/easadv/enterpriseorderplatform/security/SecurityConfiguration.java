@@ -1,36 +1,76 @@
 package com.easadv.enterpriseorderplatform.security;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.convert.converter.Converter;
-import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.AuthenticationManagerResolver;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
+import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
+import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerAuthenticationManagerResolver;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import java.util.Map;
 
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfiguration {
 
     @Bean
-    JwtDecoder jwtDecoder(
-            @Value("${spring.security.oauth2.resourceserver.jwt.jwk-set-uri}") String jwkSetUri,
-            @Value("${spring.security.oauth2.resourceserver.jwt.issuer-uri}") String issuerUri,
-            @Value("${app.security.audience}") String audience
+    AuthenticationManagerResolver<HttpServletRequest> authenticationManagerResolver(
+            @Value("${app.security.customer.issuer-uri}") String customerIssuer,
+            @Value("${app.security.customer.jwk-set-uri}") String customerJwkSetUri,
+            @Value("${app.security.customer.audience}") String customerAudience,
+            @Value("${app.security.staff.issuer-uri}") String staffIssuer,
+            @Value("${app.security.staff.jwk-set-uri}") String staffJwkSetUri,
+            @Value("${app.security.staff.audience}") String staffAudience
+    ) {
+        if (customerIssuer.equals(staffIssuer)) {
+            throw new IllegalStateException(
+                    "Customer and staff Keycloak issuers must be different"
+            );
+        }
+
+        Map<String, AuthenticationManager> managers = Map.of(
+                customerIssuer,
+                authenticationManager(
+                        customerIssuer,
+                        customerJwkSetUri,
+                        customerAudience,
+                        KeycloakRealmRoleConverter.CUSTOMER_ROLES
+                ),
+                staffIssuer,
+                authenticationManager(
+                        staffIssuer,
+                        staffJwkSetUri,
+                        staffAudience,
+                        KeycloakRealmRoleConverter.STAFF_ROLES
+                )
+        );
+
+        // The map is an explicit issuer allowlist. The JWT is still fully
+        // signature-, issuer-, timestamp- and audience-validated by its decoder.
+        return new JwtIssuerAuthenticationManagerResolver(managers::get);
+    }
+
+    private AuthenticationManager authenticationManager(
+            String issuer,
+            String jwkSetUri,
+            String audience,
+            java.util.Set<String> allowedRoles
     ) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder
                 .withJwkSetUri(jwkSetUri)
@@ -38,28 +78,28 @@ public class SecurityConfiguration {
 
         OAuth2TokenValidator<Jwt> validator =
                 new DelegatingOAuth2TokenValidator<>(
-                        JwtValidators.createDefaultWithIssuer(issuerUri),
+                        JwtValidators.createDefaultWithIssuer(issuer),
                         new ApiAudienceValidator(audience)
                 );
 
         decoder.setJwtValidator(validator);
-        return decoder;
-    }
 
-    @Bean
-    JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setPrincipalClaimName("preferred_username");
         converter.setJwtGrantedAuthoritiesConverter(
-                new KeycloakRealmRoleConverter()
+                new KeycloakRealmRoleConverter(allowedRoles)
         );
-        return converter;
+
+        JwtAuthenticationProvider provider = new JwtAuthenticationProvider(decoder);
+        provider.setJwtAuthenticationConverter(converter);
+
+        return provider::authenticate;
     }
 
     @Bean
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
-            JwtAuthenticationConverter jwtAuthenticationConverter
+            AuthenticationManagerResolver<HttpServletRequest> authenticationManagerResolver
     ) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
@@ -73,8 +113,7 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
-                        .jwt(jwt -> jwt
-                                .jwtAuthenticationConverter(jwtAuthenticationConverter)))
+                        .authenticationManagerResolver(authenticationManagerResolver))
                 .build();
     }
 
