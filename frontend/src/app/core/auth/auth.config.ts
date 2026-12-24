@@ -5,7 +5,8 @@ import {
 } from 'angular-auth-oidc-client';
 import { environment } from '../../../environments/environment';
 
-const redirectUrl = `${window.location.origin}/`;
+const customerRedirectUrl = `${window.location.origin}/`;
+const staffRedirectUrl = `${window.location.origin}/auth/staff/callback`;
 
 export const authProviders = [
   provideAuth(
@@ -14,8 +15,8 @@ export const authProviders = [
         {
           configId: 'customer',
           authority: environment.oidcCustomerAuthority,
-          redirectUrl,
-          postLogoutRedirectUri: redirectUrl,
+          redirectUrl: customerRedirectUrl,
+          postLogoutRedirectUri: customerRedirectUrl,
           clientId: 'enterprise-order-platform-customers-web',
           scope: 'openid profile email',
           responseType: 'code',
@@ -26,8 +27,8 @@ export const authProviders = [
         {
           configId: 'staff',
           authority: environment.oidcStaffAuthority,
-          redirectUrl,
-          postLogoutRedirectUri: redirectUrl,
+          redirectUrl: staffRedirectUrl,
+          postLogoutRedirectUri: customerRedirectUrl,
           clientId: 'enterprise-order-platform-web',
           scope: 'openid profile email',
           responseType: 'code',
