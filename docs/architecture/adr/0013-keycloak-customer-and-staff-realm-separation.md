@@ -75,12 +75,13 @@ Two independent Keycloak installations, independent Keycloak databases, separate
 
 ## Application integration direction
 
-- Angular will expose distinct customer and staff authentication entry points and use separate OIDC configurations/identifiers. Customer Signup uses `prompt=create` only against the customer issuer. Staff Signin targets the staff issuer. Callback routes and OIDC state storage must be unambiguous and namespaced.
-- Spring Security will move from a single statically configured issuer/JWK decoder to a fixed two-issuer trust configuration (for example, an allowlisted issuer-to-authentication-manager resolver). Each issuer receives its own audience validator and issuer-specific role converter.
+- Implemented on `main`: Angular exposes separate customer and staff entry points and OIDC configurations with explicit IDs `customer` and `staff`. Customer Signup sends `prompt=create` only to the customer issuer; staff Signin targets the staff issuer. The customer callback uses the already-registered root URL; the staff callback uses `/auth/staff/callback`, allowed by the existing local staff-client wildcard redirect URI. The library's multi-config callback processing correlates the OIDC state with the matching configuration.
+- Implemented on `main`: API clients attach an explicit `customer` or `staff` identity context. The bearer interceptor fails closed when the context is absent and never chooses the first configuration implicitly.
+- Implemented on `main`: Spring Security uses a fixed issuer-to-authentication-manager allowlist. Each issuer has its own JWK Set URI, issuer validation, audience validation and role converter. CUSTOMER is granted only for the customer issuer; staff roles only for the staff issuer.
 - The identity mapping schema already identifies principals by issuer and subject. Preserve that model; do not collapse subjects across realms or treat equal subject strings as the same identity.
 - API error behavior remains fail-closed and must not disclose identity existence.
 
-Exact Angular library APIs, callback mechanics, Spring Security resolver implementation, claim shape, role mapping, and test setup are implementation details to verify against the pinned dependencies before coding. This ADR does not claim those integrations are implemented or validated.
+The implementation uses the pinned `angular-auth-oidc-client` 22.0.3 multi-configuration API and Spring Security's `JwtIssuerAuthenticationManagerResolver`. Automated local compilation/tests and live Keycloak-to-API acceptance remain pending; this implementation record does not claim they have passed.
 
 ## Migration and rollout safeguards
 
