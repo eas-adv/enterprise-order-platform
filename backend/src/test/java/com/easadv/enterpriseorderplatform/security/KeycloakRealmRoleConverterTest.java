@@ -40,6 +40,44 @@ class KeycloakRealmRoleConverterTest {
     }
 
     @Test
+    void customerIssuerMustNeverGrantStaffAuthorities() {
+        KeycloakRealmRoleConverter customerConverter =
+                new KeycloakRealmRoleConverter(KeycloakRealmRoleConverter.CUSTOMER_ROLES);
+
+        Set<String> authorities = customerConverter.convert(jwtWithRoles(List.of(
+                "CUSTOMER",
+                "INVENTORY_OPERATOR",
+                "FULFILLMENT_OPERATOR",
+                "ADMINISTRATOR"
+        ))).stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.toSet());
+
+        assertEquals(Set.of("ROLE_CUSTOMER"), authorities);
+    }
+
+    @Test
+    void staffIssuerMustNeverGrantCustomerAuthority() {
+        KeycloakRealmRoleConverter staffConverter =
+                new KeycloakRealmRoleConverter(KeycloakRealmRoleConverter.STAFF_ROLES);
+
+        Set<String> authorities = staffConverter.convert(jwtWithRoles(List.of(
+                "CUSTOMER",
+                "INVENTORY_OPERATOR",
+                "FULFILLMENT_OPERATOR",
+                "ADMINISTRATOR"
+        ))).stream()
+                .map(GrantedAuthority::getAuthority)
+                .collect(Collectors.toSet());
+
+        assertEquals(Set.of(
+                "ROLE_INVENTORY_OPERATOR",
+                "ROLE_FULFILLMENT_OPERATOR",
+                "ROLE_ADMINISTRATOR"
+        ), authorities);
+    }
+
+    @Test
     void shouldIgnoreUnknownRealmRoles() {
         Jwt jwt = jwtWithRoles(List.of(
                 "CUSTOMER",
