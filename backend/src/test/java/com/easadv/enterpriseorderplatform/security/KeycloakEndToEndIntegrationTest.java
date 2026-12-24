@@ -321,16 +321,7 @@ class KeycloakEndToEndIntegrationTest {
             if (input == null) {
                 throw new IllegalStateException("Keycloak test realm fixture is missing");
             }
-            String base = new String(input.readAllBytes(), StandardCharsets.UTF_8)
-                    .replace("\"realm\": \"enterprise-order-platform\"", "\"realm\": \"enterprise-order-platform-customers\"")
-                    .replace("\"displayName\": \"Enterprise Order Platform\"", "\"displayName\": \"Enterprise Order Platform Customers\"")
-                    .replace("\"registrationAllowed\": false", "\"registrationAllowed\": true")
-                    .replace("\"name\": \"INVENTORY_OPERATOR\"\n      },\n      {\n        \"name\": \"FULFILLMENT_OPERATOR\"\n      },\n      {\n        \"name\": \"ADMINISTRATOR\"\n      }", "")
-                    .replace("\"clientId\": \"enterprise-order-platform-web\"", "\"clientId\": \"enterprise-order-platform-customers-web\"")
-                    .replace("\"name\": \"Enterprise Order Platform Web\"", "\"name\": \"Enterprise Order Platform Customers Web\"")
-                    .replace("\"enterprise-order-platform-api-audience\"", "\"enterprise-order-platform-customers-api-audience\"")
-                    .replace("\"enterprise-order-platform-api\"", "\"enterprise-order-platform-customers-api\"")
-                    .replace("\"ADMINISTRATOR\",\n        \"INVENTORY_OPERATOR\",\n        \"CUSTOMER\",\n        \"FULFILLMENT_OPERATOR\"", "\"CUSTOMER\"");
+            String base = new String(input.readAllBytes(), StandardCharsets.UTF_8);
             int closingBrace = base.lastIndexOf('}');
             if (closingBrace < 0) {
                 throw new IllegalStateException("Keycloak test realm fixture is malformed");
