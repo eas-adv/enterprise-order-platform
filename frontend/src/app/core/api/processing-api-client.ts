@@ -21,7 +21,6 @@ export class ProcessingApiClient {
   complete(orderId: string, request?: ProcessingCompletionRequest): Observable<void> {
     return this.api.post<ProcessingCompletionRequest | null, void>(
       `/api/processing/orders/${encodeURIComponent(orderId)}/completion`,
-      'staff',
       request ?? null,
       'staff',
     );
@@ -30,6 +29,7 @@ export class ProcessingApiClient {
   getCompletion(orderId: string): Observable<FulfillmentCompletionResponse> {
     return this.api.get<FulfillmentCompletionResponse>(
       `/api/processing/orders/${encodeURIComponent(orderId)}/completion`,
+      'staff',
     );
   }
 }
