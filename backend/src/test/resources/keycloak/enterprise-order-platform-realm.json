@@ -3,14 +3,13 @@
   "enabled": true,
   "displayName": "Enterprise Order Platform Customers",
   "registrationAllowed": true,
-  "resetPasswordAllowed": false,
+  "verifyEmail": false,
+  "resetPasswordAllowed": true,
   "roles": {
     "realm": [
       {
         "name": "CUSTOMER"
-      },
-      {
-        
+      }
     ]
   },
   "clients": [
@@ -49,7 +48,7 @@
         },
         {
           "id": "00fbf9a2-639b-43f2-891a-aa4c944db37e",
-          "name": "enterprise-order-platform-web-realm-roles-userinfo",
+          "name": "enterprise-order-platform-customers-web-realm-roles-userinfo",
           "protocol": "openid-connect",
           "protocolMapper": "oidc-usermodel-realm-role-mapper",
           "consentRequired": false,
