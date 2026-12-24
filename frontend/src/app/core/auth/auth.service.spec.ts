@@ -148,10 +148,10 @@ describe('AuthService', () => {
     expect(authorize).toHaveBeenCalledWith(STAFF_OIDC_CONFIG_ID);
   });
 
-  it('uses the customer realm for the backwards-compatible signUp entry point', () => {
+  it('uses the customer signup config for the backwards-compatible signUp entry point', () => {
     const { authorize } = configureAuth();
     TestBed.inject(AuthService).signUp();
-    expect(authorize).toHaveBeenCalledWith(CUSTOMER_OIDC_CONFIG_ID, {
+    expect(authorize).toHaveBeenCalledWith(CUSTOMER_SIGNUP_OIDC_CONFIG_ID, {
       customParams: { prompt: 'create' },
     });
   });
