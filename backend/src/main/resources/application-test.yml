@@ -23,15 +23,15 @@ spring:
         jdbc:
           time_zone: UTC
 
-  security:
-    oauth2:
-      resourceserver:
-        jwt:
-          issuer-uri: ${TEST_KEYCLOAK_ISSUER_URI:http://localhost:8081/realms/enterprise-order-platform}
-          jwk-set-uri: ${TEST_KEYCLOAK_JWK_SET_URI:http://localhost:8081/realms/enterprise-order-platform/protocol/openid-connect/certs}
-
 app:
   security:
-    audience: ${TEST_API_AUDIENCE:enterprise-order-platform-api}
+    customer:
+      issuer-uri: ${TEST_KEYCLOAK_CUSTOMER_ISSUER_URI:http://localhost:8081/realms/enterprise-order-platform-customers}
+      jwk-set-uri: ${TEST_KEYCLOAK_CUSTOMER_JWK_SET_URI:http://localhost:8081/realms/enterprise-order-platform-customers/protocol/openid-connect/certs}
+      audience: ${TEST_CUSTOMER_API_AUDIENCE:enterprise-order-platform-customers-api}
+    staff:
+      issuer-uri: ${TEST_KEYCLOAK_STAFF_ISSUER_URI:http://localhost:8081/realms/enterprise-order-platform}
+      jwk-set-uri: ${TEST_KEYCLOAK_STAFF_JWK_SET_URI:http://localhost:8081/realms/enterprise-order-platform/protocol/openid-connect/certs}
+      audience: ${TEST_STAFF_API_AUDIENCE:enterprise-order-platform-staff-api}
     cors:
       allowed-origin: ${TEST_CORS_ALLOWED_ORIGIN:http://localhost:4200}
