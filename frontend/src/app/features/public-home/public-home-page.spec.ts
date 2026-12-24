@@ -6,6 +6,8 @@ import { PublicHomePage } from './public-home-page';
 describe('PublicHomePage', () => {
   const auth = {
     isAuthenticated$: of({ isAuthenticated: false }),
+    customerIsAuthenticated$: of(false),
+    staffIsAuthenticated$: of(false),
     signInCustomer: vi.fn(),
     signInStaff: vi.fn(),
     signUpCustomer: vi.fn(),
@@ -86,7 +88,12 @@ describe('PublicHomePage', () => {
       providers: [
         {
           provide: AuthService,
-          useValue: { ...auth, isAuthenticated$: of({ isAuthenticated: true }) },
+          useValue: {
+            ...auth,
+            isAuthenticated$: of({ isAuthenticated: true }),
+            customerIsAuthenticated$: of(true),
+            staffIsAuthenticated$: of(false),
+          },
         },
       ],
     });
@@ -94,7 +101,12 @@ describe('PublicHomePage', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('button')).toBeNull();
+    const buttons = Array.from(
+      (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
+    );
+    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
+      'Entrar como equipe',
+    ]);
     expect(fixture.nativeElement.textContent).toContain('Você já está autenticado');
   });
 });
