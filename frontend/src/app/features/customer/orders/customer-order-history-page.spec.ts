@@ -117,7 +117,7 @@ describe('CustomerOrderHistoryPage', () => {
     (fixture.nativeElement.querySelector('.details-button') as HTMLButtonElement).click();
     fixture.detectChanges();
 
-    expect(processingApi.getCompletion).toHaveBeenCalledWith('order-123');
+    expect(processingApi.getCompletion).toHaveBeenCalledWith('order-123', 'customer');
     expect(fixture.nativeElement.textContent).toContain('Comprovante de conclusão');
     expect(fixture.nativeElement.textContent).toContain('Retirada');
     expect(fixture.nativeElement.textContent).toContain('RECIBO-123');
