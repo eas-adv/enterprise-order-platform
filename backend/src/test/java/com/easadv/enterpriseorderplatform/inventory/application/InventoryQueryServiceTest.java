@@ -3,7 +3,6 @@ package com.easadv.enterpriseorderplatform.inventory.application;
 import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryDirectory;
 import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryProduct;
 import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryProductPage;
-import com.easadv.enterpriseorderplatform.catalog.domain.ProductStatus;
 import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductPageRequest;
 import com.easadv.enterpriseorderplatform.inventory.domain.StockBalance;
 import org.junit.jupiter.api.Test;
@@ -51,8 +50,8 @@ class InventoryQueryServiceTest {
         UUID second = UUID.randomUUID();
         when(catalog.listProducts(any(CatalogProductPageRequest.class), eq(false)))
                 .thenReturn(new CatalogInventoryProductPage(List.of(
-                        new CatalogInventoryProduct(first, "SKU-1", "First product", ProductStatus.ACTIVE),
-                        new CatalogInventoryProduct(second, "SKU-2", "Second product", ProductStatus.ACTIVE)),
+                        new CatalogInventoryProduct(first, "SKU-1", "First product", "ACTIVE"),
+                        new CatalogInventoryProduct(second, "SKU-2", "Second product", "ACTIVE")),
                         0, 20, 2, 1));
         when(store.findBalances(List.of(first, second)))
                 .thenReturn(Map.of(first, new StockBalance(12, 3)));
@@ -64,7 +63,7 @@ class InventoryQueryServiceTest {
         assertEquals(first, page.content().get(0).productId());
         assertEquals("SKU-1", page.content().get(0).sku());
         assertEquals("First product", page.content().get(0).description());
-        assertEquals(ProductStatus.ACTIVE, page.content().get(0).status());
+        assertEquals(InventoryProductStatus.ACTIVE, page.content().get(0).status());
         assertEquals(9, page.content().get(0).available());
         assertEquals(second, page.content().get(1).productId());
         assertEquals(0, page.content().get(1).available());
