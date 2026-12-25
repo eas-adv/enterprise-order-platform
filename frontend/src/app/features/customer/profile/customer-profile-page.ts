@@ -1,5 +1,5 @@
 import { DatePipe } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnInit, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { mapApiError } from '../../../core/http/api-error';
 import { CustomerProfileRequest, CustomerResponse, CustomersApiClient } from '../../../core/api';
@@ -47,7 +47,7 @@ type ViewState = 'loading' | 'ready' | 'saving' | 'load-error';
         </div>
 
         <form [formGroup]="form" (ngSubmit)="saveProfile()" novalidate>
-          <fieldset class="profile-fields" [attr.disabled]="state === 'saving' ? '' : null">
+          <fieldset class="profile-fields" [disabled]="state() === 'saving'">
             <div class="form-grid">
             <div class="field">
               <label for="customer-type">Tipo de cadastro</label>
@@ -201,7 +201,7 @@ export class CustomerProfilePage implements OnInit {
     phone: ['', [Validators.required, Validators.maxLength(30)]],
   });
 
-  state: ViewState = 'loading';
+  readonly state = signal<ViewState>('loading');
   profile: CustomerResponse | null = null;
   errorMessage = '';
   successMessage = '';
@@ -211,7 +211,7 @@ export class CustomerProfilePage implements OnInit {
   }
 
   loadProfile(): void {
-    this.state = 'loading';
+    this.state.set('loading');
     this.errorMessage = '';
     this.successMessage = '';
     this.customersApi.getOwnProfile().subscribe({
@@ -227,11 +227,11 @@ export class CustomerProfilePage implements OnInit {
           phone: profile.phone,
         });
         this.applyTypeValidators(profile.type);
-        this.state = 'ready';
+        this.state.set('ready');
       },
       error: (error: unknown) => {
         this.errorMessage = mapApiError(error).message;
-        this.state = 'load-error';
+        this.state.set('load-error');
       },
     });
   }
@@ -264,7 +264,7 @@ export class CustomerProfilePage implements OnInit {
       phone: value.phone.trim(),
     };
 
-    this.state = 'saving';
+    this.state.set('saving');
     this.errorMessage = '';
     this.successMessage = '';
     this.customersApi.updateOwnProfile(request).subscribe({
@@ -279,11 +279,11 @@ export class CustomerProfilePage implements OnInit {
           phone: profile.phone,
         });
         this.successMessage = 'Seus dados cadastrais foram atualizados.';
-        this.state = 'ready';
+        this.state.set('ready');
       },
       error: (error: unknown) => {
         this.errorMessage = mapApiError(error).message;
-        this.state = 'ready';
+        this.state.set('ready');
       },
     });
   }
