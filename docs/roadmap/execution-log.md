@@ -703,3 +703,13 @@ This log records actual repository changes and validation evidence for the eight
 - **Current evidence boundary:** Steps 08–11 have implemented source and automated validation, but their remaining live workflow checks are still open. Step 12 is partially evidenced but not accepted. Step 13 documentation reconciliation is complete, while formal Stage 06 closure and final synchronized-checkout confirmation remain pending.
 - **Validation baseline:** implementation and user-run automated evidence remain tied to `4a204f50edaa03635b4bfaf3b1efc0aaa5919d64`; the documentation-only commits do not change that application-source baseline. The latest pre-correction `main` documentation head was `7b7dfcd622c7688097fb7a0eeac936b76a9a669c`.
 - **CI policy:** no GitHub Actions workflow was triggered.
+
+## 2026-12-25 — OIDC native browser session-storage acceptance
+
+- **Application baseline:** GitHub `main` commit `b560e00227da221f64dca04b6607b22aa7d7bc11`, which removed the custom hybrid storage and restored the pinned OIDC library's native `sessionStorage` implementation.
+- **Automated frontend validation (user-run):** 24 Vitest files / 165 tests passed; Angular production build completed successfully. Log: `~/.local/state/enterprise-order-platform/validation/step-05-oidc-native-storage-20261225-125802.log`. The Angular development server remained running. No GitHub Actions workflow was triggered.
+- **Manual browser evidence (user-observed):** staff authentication and role-appropriate navigation worked; same-tab F5 preserved the authenticated session; OIDC session state was present in `sessionStorage`; `localStorage` remained empty; logout ended the authenticated session. No token values or session secrets were collected.
+- **Code review:** ADR 0007 and ADR 0013 require native OIDC library storage in `sessionStorage`, distinct `customer` and `staff` configuration identifiers, no `localStorage`, no custom hybrid storage, and disabled refresh tokens/silent renewal. The hybrid implementation and its dedicated tests were removed from the frontend.
+- **Acceptance interpretation:** browser storage, same-tab reload persistence and logout are now verified. ST-06-05 remains partially verified: verified-email registration enforcement, duplicate-identifier feedback, exact live issuer/role claims, cross-realm negative API authorization, callback/session-isolation edge cases, and live INVENTORY_OPERATOR/FULFILLMENT_OPERATOR sessions remain outstanding. ST-06-ID-03 and ST-06-ID-04 remain partial pending the negative cross-realm endpoint checks.
+- **Documentation:** browser evidence, Acceptance Matrix and Stage 06 summary were reconciled to this user-reported result. No application backend source changed in this increment.
+
