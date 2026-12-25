@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { CustomerResponse, CustomersApiClient } from '../../../core/api';
 import { CustomerProfilePage } from './customer-profile-page';
 
@@ -126,6 +126,67 @@ describe('CustomerProfilePage', () => {
       email: 'ana@example.com',
       phone: '+5511999999999',
     });
+  });
+
+  it('keeps the customer type read-only in the rendered profile form', async () => {
+    const fixture = TestBed.createComponent(CustomerProfilePage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const typeInput = fixture.nativeElement.querySelector<HTMLInputElement>('#customer-type');
+    expect(typeInput?.readOnly).toBe(true);
+    expect(typeInput?.value).toBe('Pessoa física');
+    expect(fixture.nativeElement.querySelector('[formControlName="type"]')).toBeNull();
+  });
+
+  it('requires the legal name for a legal-entity profile', async () => {
+    const legalEntity: CustomerResponse = {
+      ...profile,
+      type: 'LEGAL_ENTITY',
+      fullName: null,
+      legalName: 'Empresa Exemplo Ltda.',
+      tradeName: null,
+      taxIdentifier: '12345678000199',
+    };
+    api.getOwnProfile.mockReturnValue(of(legalEntity));
+
+    const fixture = TestBed.createComponent(CustomerProfilePage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.form.controls.legalName.setValue('');
+    fixture.componentInstance.saveProfile();
+
+    expect(fixture.componentInstance.form.controls.legalName.hasError('required')).toBe(true);
+    expect(api.updateOwnProfile).not.toHaveBeenCalled();
+  });
+
+  it('disables profile fields during an update and restores them after success', async () => {
+    const updateResult = new Subject<CustomerResponse>();
+    api.updateOwnProfile.mockReturnValue(updateResult.asObservable());
+
+    const fixture = TestBed.createComponent(CustomerProfilePage);
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    fixture.componentInstance.saveProfile();
+    fixture.detectChanges();
+
+    const email = fixture.nativeElement.querySelector<HTMLInputElement>('#email');
+    const saveButton = fixture.nativeElement.querySelector<HTMLButtonElement>('button[type="submit"]');
+    expect(fixture.componentInstance.state).toBe('saving');
+    expect(email?.disabled).toBe(true);
+    expect(saveButton?.disabled).toBe(true);
+
+    updateResult.next(profile);
+    updateResult.complete();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.state).toBe('ready');
+    expect(email?.disabled).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Seus dados cadastrais foram atualizados.');
   });
 
   it('shows a safe message and allows retry when profile loading fails', async () => {
