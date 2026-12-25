@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { CatalogApiClient, InventoryApiClient, ProductResponse, StockBalanceSnapshot } from '../../../core/api';
+import { CatalogApiClient, InventoryApiClient, ProductResponse, InventoryProductSnapshot } from '../../../core/api';
 import { PageResponse } from '../../../core/http/page-query';
 import { AuthService } from '../../../core/auth/auth.service';
 import { CustomerCatalogPage } from './customer-catalog-page';
@@ -24,19 +24,26 @@ describe('CustomerCatalogPage', () => {
     content, page: pageNumber, size: 20, totalElements: content.length, totalPages,
   });
 
-  const balance = (productId: string, onHand: number, reserved: number): StockBalanceSnapshot => ({
-    productId, onHand, reserved, available: onHand - reserved,
+  const balance = (productId: string, sku: string, description: string,
+                   onHand: number, reserved: number): InventoryProductSnapshot => ({
+    productId, sku, description, status: 'ACTIVE',
+    onHand, reserved, available: onHand - reserved,
+  });
+
+  const stockPage = (content: InventoryProductSnapshot[], pageNumber = 0): PageResponse<InventoryProductSnapshot> => ({
+    content, page: pageNumber, size: 20, totalElements: content.length, totalPages: 1,
   });
 
   let catalogApi: { list: ReturnType<typeof vi.fn> };
-  let inventoryApi: { getBalance: ReturnType<typeof vi.fn> };
+  let inventoryApi: { list: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     catalogApi = { list: vi.fn().mockReturnValue(of(page(products, 0, 2))) };
     inventoryApi = {
-      getBalance: vi.fn((id: string) => of(id === 'product-1'
-        ? balance(id, 12, 3)
-        : balance(id, 8, 8))),
+      list: vi.fn().mockReturnValue(of(stockPage([
+        balance('product-1', 'SKU-001', 'Produto um', 12, 3),
+        balance('product-2', 'SKU-002', 'Produto dois', 8, 8),
+      ]))),
     };
 
     TestBed.configureTestingModule({
@@ -49,7 +56,7 @@ describe('CustomerCatalogPage', () => {
     });
   });
 
-  it('loads active products and requests each visible balance by product ID', async () => {
+  it('loads active products and their stock balances with one request per page', async () => {
     const fixture = TestBed.createComponent(CustomerCatalogPage);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -59,9 +66,10 @@ describe('CustomerCatalogPage', () => {
     expect(catalogApi.list).toHaveBeenCalledWith({
       page: 0, size: 20, sortBy: 'sku', direction: 'ASC',
     }, 'customer');
-    expect(inventoryApi.getBalance).toHaveBeenCalledTimes(2);
-    expect(inventoryApi.getBalance).toHaveBeenCalledWith('product-1', 'customer');
-    expect(inventoryApi.getBalance).toHaveBeenCalledWith('product-2', 'customer');
+    expect(inventoryApi.list).toHaveBeenCalledTimes(1);
+    expect(inventoryApi.list).toHaveBeenCalledWith({
+      page: 0, size: 20, sortBy: 'sku', direction: 'ASC',
+    }, 'customer');
     expect(element.textContent).toContain('Produto um');
     expect(element.textContent).toContain('R$');
     expect(element.textContent).toContain('Disponível');
@@ -73,7 +81,7 @@ describe('CustomerCatalogPage', () => {
   it('uses the staff identity when the shared catalog is opened by a staff member', async () => {
     TestBed.resetTestingModule();
     catalogApi.list.mockClear();
-    inventoryApi.getBalance.mockClear();
+    inventoryApi.list.mockClear();
 
     TestBed.configureTestingModule({
       imports: [CustomerCatalogPage],
@@ -91,13 +99,23 @@ describe('CustomerCatalogPage', () => {
     expect(catalogApi.list).toHaveBeenCalledWith({
       page: 0, size: 20, sortBy: 'sku', direction: 'ASC',
     }, 'staff');
-    expect(inventoryApi.getBalance).toHaveBeenCalledWith('product-1', 'staff');
+    expect(inventoryApi.list).toHaveBeenCalledWith({
+      page: 0, size: 20, sortBy: 'sku', direction: 'ASC',
+    }, 'staff');
   });
 
-  it('loads the next catalog page without querying the inventory page', async () => {
+  it('loads the matching inventory page without issuing per-product requests', async () => {
     catalogApi.list
       .mockReturnValueOnce(of(page(products, 0, 2)))
       .mockReturnValueOnce(of(page([products[1]], 1, 2)));
+    inventoryApi.list
+      .mockReturnValueOnce(of(stockPage([
+        balance('product-1', 'SKU-001', 'Produto um', 12, 3),
+        balance('product-2', 'SKU-002', 'Produto dois', 8, 8),
+      ])))
+      .mockReturnValueOnce(of(stockPage([
+        balance('product-2', 'SKU-002', 'Produto dois', 8, 8),
+      ], 1)));
 
     const fixture = TestBed.createComponent(CustomerCatalogPage);
     fixture.detectChanges();
@@ -113,7 +131,10 @@ describe('CustomerCatalogPage', () => {
     expect(catalogApi.list).toHaveBeenLastCalledWith({
       page: 1, size: 20, sortBy: 'sku', direction: 'ASC',
     }, 'customer');
-    expect(inventoryApi.getBalance).toHaveBeenCalledTimes(3);
+    expect(inventoryApi.list).toHaveBeenCalledTimes(2);
+    expect(inventoryApi.list).toHaveBeenLastCalledWith({
+      page: 1, size: 20, sortBy: 'sku', direction: 'ASC',
+    }, 'customer');
     expect(fixture.nativeElement.textContent).toContain('Página 2 de 2');
   });
 
@@ -126,14 +147,13 @@ describe('CustomerCatalogPage', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('Nenhum produto disponível');
-    expect(inventoryApi.getBalance).not.toHaveBeenCalled();
+    expect(inventoryApi.list).not.toHaveBeenCalled();
   });
 
   it('shows a safe error and allows retry after a catalog failure', async () => {
     catalogApi.list
       .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status: 503 })))
       .mockReturnValueOnce(of(page(products)));
-
     const fixture = TestBed.createComponent(CustomerCatalogPage);
     fixture.detectChanges();
     await fixture.whenStable();
@@ -147,11 +167,12 @@ describe('CustomerCatalogPage', () => {
     fixture.detectChanges();
 
     expect(catalogApi.list).toHaveBeenCalledTimes(2);
+    expect(inventoryApi.list).toHaveBeenCalledTimes(1);
     expect(fixture.nativeElement.textContent).toContain('Produto um');
   });
 
-  it('shows a safe error when a product balance cannot be loaded', async () => {
-    inventoryApi.getBalance.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
+  it('shows a safe error when the inventory page cannot be loaded', async () => {
+    inventoryApi.list.mockReturnValue(throwError(() => new HttpErrorResponse({ status: 503 })));
 
     const fixture = TestBed.createComponent(CustomerCatalogPage);
     fixture.detectChanges();
@@ -166,5 +187,6 @@ describe('CustomerCatalogPage', () => {
     const fixture = TestBed.createComponent(CustomerCatalogPage);
     fixture.componentInstance.loadProducts(-1);
     expect(catalogApi.list).not.toHaveBeenCalled();
+    expect(inventoryApi.list).not.toHaveBeenCalled();
   });
 });
