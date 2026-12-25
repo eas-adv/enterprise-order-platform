@@ -63,6 +63,12 @@ describe('page query builders', () => {
     expect(params.get('sortBy')).toBe('sku');
     expect(params.get('direction')).toBe('ASC');
     expect(params.has('status')).toBe(false);
+    expect(params.has('includeInactive')).toBe(false);
+  });
+
+  it('preserves the explicit inactive inventory filter', () => {
+    const params = inventoryPageParams({ includeInactive: true });
+    expect(params.get('includeInactive')).toBe('true');
   });
 
   it('uses the order endpoint query names, defaults and lowercase direction', () => {
