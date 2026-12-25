@@ -813,3 +813,14 @@ This log records actual repository changes and validation evidence for the eight
 - **Result:** **3 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS; Maven exit 0; validation exit 0.** User's log: `~/.local/state/enterprise-order-platform/validation/stage-06-admin-lifecycle-cross-realm-20261225-203629.log`. The terminal closed after the command, but the recovered log contains the complete test summary, BUILD SUCCESS and both zero exit markers; no rerun was needed.
 - **Acceptance:** ST-06-ID-04 is now Verified locally for the explicit cross-realm endpoint matrix. Stage 06 remains In progress; no other pending business/browser/identity-inventory acceptance is waived.
 - **CI policy:** no GitHub Actions workflow was triggered.
+
+
+## 2026-12-25 — Stage 06 live identity inventory and approved disposition
+
+- **Scope:** read-only inventory of the two local Keycloak realms and the EOP PostgreSQL customer identity links, followed by the user's explicit disposition for unlinked test identities. No user, credential, realm, application configuration or database record was modified.
+- **Customer realm `enterprise-order-platform-customers`:** five enabled users were found (`customer.test01` through `customer.test05`). `customer.test03` and `customer.test05` are linked by their exact `(issuer, subject)` pairs to the two PostgreSQL customer profiles; both profiles are `ACTIVE`. `customer.test01`, `customer.test02` and `customer.test04` have no customer profile and no identity link.
+- **Staff realm `enterprise-order-platform`:** three enabled users were found: `admin`, `fulfillment` and `inventory`.
+- **PostgreSQL consistency:** exactly two customer profiles and two identity links were present; both links join to existing profiles. The read-only query completed with `INVENTORY_READ_ONLY=PASS`.
+- **Approved disposition:** the user explicitly approved preserving `customer.test01`, `customer.test02` and `customer.test04` as standalone Keycloak test identities. They are not treated as pending migrations. No deletion, relinking, customer-profile creation, realm cleanup or automated reconciliation is required or authorized by this disposition. Existing `customer.test03` and `customer.test05` links remain unchanged.
+- **Acceptance impact:** ST-06-ID-06 is **Verified locally** under ADR 0013. The inventory establishes the live identity state and the explicit preservation disposition; it does not authorize or imply any data mutation. Stage 06 remains In progress because the live business workflows in Steps 08–11 and integrated Step 12 acceptance remain open.
+- **CI policy:** no GitHub Actions workflow was triggered.
