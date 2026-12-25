@@ -43,6 +43,12 @@ describe('ApplicationShell navigation permissions', () => {
       ],
     },
     {
+      label: 'estado legado com duas sessões — prioridade da equipe sem mesclar menus',
+      customerRoles: ['CUSTOMER'],
+      staffRoles: ['FULFILLMENT_OPERATOR'],
+      visible: ['/catalogo', '/estoque', '/pedidos', '/processamento'],
+    },
+    {
       label: 'sem papel',
       customerRoles: [],
       staffRoles: [],
