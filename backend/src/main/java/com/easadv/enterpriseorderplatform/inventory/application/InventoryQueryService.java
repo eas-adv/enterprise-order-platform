@@ -43,7 +43,7 @@ public class InventoryQueryService {
                 .map(product -> {
                     var balance = storedBalances.getOrDefault(product.productId(), new StockBalance(0, 0));
                     return new InventoryProductSnapshot(product.productId(), product.sku(),
-                            product.description(), product.status(), balance.onHand(),
+                            product.description(), InventoryProductStatus.valueOf(product.status()), balance.onHand(),
                             balance.reserved(), balance.available());
                 }).toList();
         return new InventoryProductPage(balances, products.page(), products.size(),
