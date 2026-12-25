@@ -1,7 +1,13 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { combineLatest, map, take } from 'rxjs';
-import { type AppRole, type AuthIdentity, AuthService } from './auth.service';
+import {
+  type AppRole,
+  type AuthIdentity,
+  CUSTOMER_ROLES,
+  STAFF_ROLES,
+  AuthService,
+} from './auth.service';
 
 type RouteIdentity = AuthIdentity | 'either';
 
@@ -15,24 +21,34 @@ export const roleGuard: CanActivateFn = (route) => {
     return router.createUrlTree(['/acesso-negado']);
   }
 
-  const roles$ =
+  const hasRequiredRole = (roles: readonly AppRole[]) =>
+    requiredRoles.some((role) => roles.includes(role));
+
+  const authorized$ =
     identity === 'customer'
-      ? auth.customerRoles$
+      ? auth.customerRoles$.pipe(map(hasRequiredRole))
       : identity === 'staff'
-        ? auth.staffRoles$
+        ? auth.staffRoles$.pipe(map(hasRequiredRole))
         : combineLatest([auth.customerRoles$, auth.staffRoles$]).pipe(
-            map(([customerRoles, staffRoles]) => [
-              ...customerRoles,
-              ...staffRoles,
-            ]),
+            map(
+              ([customerRoles, staffRoles]) =>
+                hasRequiredRole(
+                  customerRoles.filter((role) =>
+                    CUSTOMER_ROLES.includes(role as (typeof CUSTOMER_ROLES)[number]),
+                  ),
+                ) ||
+                hasRequiredRole(
+                  staffRoles.filter((role) =>
+                    STAFF_ROLES.includes(role as (typeof STAFF_ROLES)[number]),
+                  ),
+                ),
+            ),
           );
 
-  return roles$.pipe(
+  return authorized$.pipe(
     take(1),
-    map((roles) =>
-      requiredRoles.some((role) => roles.includes(role))
-        ? true
-        : router.createUrlTree(['/acesso-negado']),
+    map((authorized) =>
+      authorized ? true : router.createUrlTree(['/acesso-negado']),
     ),
   );
 };
