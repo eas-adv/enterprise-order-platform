@@ -165,10 +165,13 @@ export class AuthService {
     ])
       .pipe(take(1))
       .subscribe(([customerAuthenticated, staffAuthenticated]) => {
+        // The application shell exposes one global "Sair" action. If both
+        // identities are active, clear both independent OIDC sessions.
+        if (customerAuthenticated) {
+          this.signOutCustomer();
+        }
         if (staffAuthenticated) {
           this.signOutStaff();
-        } else if (customerAuthenticated) {
-          this.signOutCustomer();
         }
       });
   }
