@@ -721,3 +721,14 @@ This log records actual repository changes and validation evidence for the eight
 - **Evidence boundary:** these tests provide positive real-token claim/mapping evidence and opposite-role denial on dedicated synthetic endpoints. They do not yet inject opposite-realm roles into real Keycloak-issued tokens and exercise actual customer-onboarding/admin-lifecycle endpoints with those tokens. The effective running realm settings and live duplicate-registration feedback also remain unverified.
 - **Documentation:** Acceptance Matrix and Stage 06 summary were refined to distinguish existing automated coverage from the remaining security-negative and browser gaps. No backend source changed in this audit.
 
+
+
+## 2026-12-25 — Real Keycloak token authorization on business endpoints
+
+- **Validated source commit:** `911c35fab613529fc9faf0f6e9ae5d02dbffbb0a` on GitHub `main`; the user synchronized and validated this exact commit locally.
+- **Test:** focused Maven execution of `KeycloakEndToEndIntegrationTest` using the Testcontainers Keycloak realms and real Authorization Code + PKCE tokens.
+- **Customer token:** `GET /api/customers/me/onboarding` returned HTTP 200; `GET /api/admin/customers` returned HTTP 403.
+- **Staff ADMINISTRATOR token:** `GET /api/admin/customers` returned HTTP 200; `GET /api/customers/me/onboarding` returned HTTP 403.
+- **Result:** 3 tests, 0 failures, 0 errors, 0 skipped; Maven `BUILD SUCCESS`; process exit code 0. User-run log: `~/.local/state/enterprise-order-platform/validation/cross-realm-business-endpoints-20261225-141113.log`.
+- **Acceptance impact:** this closes the previously missing real-token cross-role checks against the actual customer-onboarding and administrator-queue business endpoints. It does not prove deliberate opposite-realm role-claim injection into a real Keycloak-issued token, full administrator lifecycle endpoint denial, browser callback/session-isolation edge cases, or live INVENTORY_OPERATOR/FULFILLMENT_OPERATOR sessions. ST-06-05/ST-06-06 and the related ADR 0013 security criteria therefore remain partially verified.
+- **CI policy:** no GitHub Actions workflow was triggered.
