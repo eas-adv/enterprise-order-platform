@@ -228,7 +228,7 @@ class KeycloakEndToEndIntegrationTest {
             assertNull(callback.get("code"),
                     "Keycloak must not issue an authorization code before email verification");
         }
-        assertFalse(loginResponse.body().contains("\\"access_token\\""),
+        assertFalse(loginResponse.body().contains("\"access_token\""),
                 "The unverified-email response must not contain an access token");
     }
 
@@ -507,7 +507,7 @@ class KeycloakEndToEndIntegrationTest {
                     """.formatted(
                     TEST_USER_ID, TEST_USERNAME, TEST_PASSWORD,
                     UNVERIFIED_TEST_USER_ID, UNVERIFIED_TEST_USERNAME, UNVERIFIED_TEST_PASSWORD);
-            return base.substring(0, closingBrace) + ",\\n" + users + "\\n}";
+            return base.substring(0, closingBrace) + ",\n" + users + "\n}";
         } catch (Exception exception) {
             throw new ExceptionInInitializerError(exception);
         }
