@@ -31,15 +31,19 @@ public class InventoryQueryService {
         return new StockBalanceSnapshot(productId, balance.onHand(), balance.reserved(), balance.available());
     }
 
-    public InventoryProductPage list(int page, int size, String sortBy, String direction) {
+    public InventoryProductPage list(int page, int size, String sortBy, String direction,
+                                      boolean includeInactive) {
         CatalogProductPageRequest request = new CatalogProductPageRequest(page, size, sortBy, direction);
-        CatalogProductIdPage products = catalog.listProductIds(request);
-        var storedBalances = inventory.findBalances(products.content());
+        CatalogInventoryProductPage products = catalog.listProducts(request, includeInactive);
+        var productIds = products.content().stream()
+                .map(com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryProduct::productId)
+                .toList();
+        var storedBalances = inventory.findBalances(productIds);
         var balances = products.content().stream()
-                .map(productId -> {
-                    var balance = storedBalances.getOrDefault(productId,
-                            new StockBalance(0, 0));
-                    return new StockBalanceSnapshot(productId, balance.onHand(),
+                .map(product -> {
+                    var balance = storedBalances.getOrDefault(product.productId(), new StockBalance(0, 0));
+                    return new InventoryProductSnapshot(product.productId(), product.sku(),
+                            product.description(), product.status(), balance.onHand(),
                             balance.reserved(), balance.available());
                 }).toList();
         return new InventoryProductPage(balances, products.page(), products.size(),
