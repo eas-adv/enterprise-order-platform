@@ -81,7 +81,7 @@ export const routes: Routes = [
     data: {
       roles: APPLICATION_ROLES,
       pageTitle: 'Catálogo',
-      pageDescription: 'Área de consulta de produtos e, futuramente, manutenção administrativa do catálogo.',
+      pageDescription: 'Consulta de produtos ativos e disponibilidade atual.',
     },
     title: 'Catálogo | Enterprise Order Platform',
   },
