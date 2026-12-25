@@ -8,7 +8,7 @@
 
 ## Context
 
-The current local Keycloak 26.8.3 installation contains one application realm, `enterprise-order-platform`. Its realm export declares the CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR, and ADMINISTRATOR roles together, disables public registration, and contains one public OIDC client. Angular configures one OIDC authority. Spring Security configures one issuer, one JWK Set URI, and one API audience. The backend role converter recognizes all four roles without an issuer-specific role allowlist.
+At the time ADR 0013 was approved (2026-12-22), the local Keycloak 26.8.3 installation contained one application realm, `enterprise-order-platform`. The two-realm implementation and later acceptance evidence are recorded in the implementation notes below. Its realm export declares the CUSTOMER, INVENTORY_OPERATOR, FULFILLMENT_OPERATOR, and ADMINISTRATOR roles together, disables public registration, and contains one public OIDC client. Angular configures one OIDC authority. Spring Security configures one issuer, one JWK Set URI, and one API audience. The backend role converter recognizes all four roles without an issuer-specific role allowlist.
 
 ADR 0012 originally selected a registration FormAction to grant CUSTOMER only during public registration. Runtime compatibility was blocked because the approved official Keycloak 26.8.3 image uses Java 21 while the project Java baseline is 25. The user approved separating customer and staff identities into distinct realms as the architecture that removes this role-assignment coupling.
 
