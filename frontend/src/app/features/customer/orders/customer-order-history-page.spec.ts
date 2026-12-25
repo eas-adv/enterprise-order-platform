@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { OrdersApiClient, ProcessingApiClient } from '../../../core/api';
 import { CustomerOrderHistoryPage } from './customer-order-history-page';
 
@@ -79,6 +79,32 @@ describe('CustomerOrderHistoryPage', () => {
     expect(fixture.nativeElement.textContent).toContain('Confirmado');
     expect(fixture.nativeElement.textContent).toContain('Retirada');
     expect(fixture.nativeElement.textContent).toContain('39,80');
+  });
+
+  it('renders the order list when the API response arrives asynchronously', async () => {
+    const response = new Subject<{
+      content: (typeof summary)[];
+      page: number;
+      size: number;
+      totalElements: number;
+      totalPages: number;
+    }>();
+    api.list.mockReturnValue(response.asObservable());
+
+    const fixture = createPage();
+    expect(fixture.nativeElement.textContent).toContain('Carregando seus pedidos...');
+
+    response.next({
+      content: [summary],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Pedido order-123');
+    expect(fixture.nativeElement.textContent).not.toContain('Carregando seus pedidos...');
   });
 
   it('shows an empty state when the customer has no orders', () => {
