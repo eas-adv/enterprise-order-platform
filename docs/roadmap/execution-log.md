@@ -802,3 +802,14 @@ This log records actual repository changes and validation evidence for the eight
 - **Stage 05:** remains formally Completed/Verified. No Stage 05 build, test or re-acceptance is required.
 - **Remaining Stage 06 work:** (1) customer profile, active catalog/availability, order placement/list/detail/cancellation/completion evidence and onboarding interruption/resumption/retry; (2) administrator product create/update/activate/deactivate and inventory opening/adjustment plus inactive-product visibility; (3) administrator rejection and queue pagination/filter edge cases; (4) fulfillment queue/detail/start/complete/evidence and invalid-transition checks when an eligible order exists; (5) ST-06-ID-04 lifecycle mutation negative authorization matrix; (6) ST-06-ID-06 read-only identity inventory; (7) one integrated responsive/accessibility/error/loading/retry regression pass. Then Step 13 records formal closure and synchronized clean `main`.
 - **CI policy:** no GitHub Actions workflow was triggered.
+
+
+## 2026-12-25 — Administrator lifecycle cross-realm authorization validation
+
+- **Validated source:** GitHub `main` commit `7391f6502fa121d670d8f19c05e815e796b86ed2`; only the backend integration test was extended for this increment. The user's local checkout was on `main`, clean, and matched the expected commit before test execution; final HEAD remained the expected commit and the worktree was clean.
+- **Command:** `./mvnw -B -Dtest=KeycloakEndToEndIntegrationTest test` from `backend/`, with process-scoped JDK 25.
+- **Environment:** Testcontainers Keycloak 26.8.3, PostgreSQL 19 and Mailpit.
+- **Assertions:** a valid customer-realm token with an injected `ADMINISTRATOR` claim was denied with HTTP 403 on `GET /api/admin/customers`, customer detail, decision history, and POST approval/rejection/suspension/reactivation. Existing cross-realm positive/negative onboarding and administrator queue checks remained included.
+- **Result:** **3 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS; Maven exit 0; validation exit 0.** User's log: `~/.local/state/enterprise-order-platform/validation/stage-06-admin-lifecycle-cross-realm-20261225-203629.log`. The terminal closed after the command, but the recovered log contains the complete test summary, BUILD SUCCESS and both zero exit markers; no rerun was needed.
+- **Acceptance:** ST-06-ID-04 is now Verified locally for the explicit cross-realm endpoint matrix. Stage 06 remains In progress; no other pending business/browser/identity-inventory acceptance is waived.
+- **CI policy:** no GitHub Actions workflow was triggered.
