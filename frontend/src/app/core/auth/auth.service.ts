@@ -88,41 +88,32 @@ export class AuthService {
     shareReplay({ bufferSize: 1, refCount: true }),
   );
 
-  readonly roles$ = combineLatest([
-    this.oidc.isAuthenticated$,
+  // Each role stream is bound to its own authenticated OIDC configuration.
+  // A role claim from the other realm is never considered for this identity.
+  readonly customerRoles$ = combineLatest([
+    this.customerIsAuthenticated$,
     this.userData$,
   ]).pipe(
-    map(([authState, userDataResult]) => {
-      const customerAuthenticated =
-        authState.allConfigsAuthenticated.some(
-          (config) =>
-            config.configId === CUSTOMER_OIDC_CONFIG_ID &&
-            config.isAuthenticated,
-        );
-      const staffAuthenticated =
-        authState.allConfigsAuthenticated.some(
-          (config) =>
-            config.configId === STAFF_OIDC_CONFIG_ID &&
-            config.isAuthenticated,
-        );
-
-      const customerUserData = userDataResult.allUserData.find(
+    map(([authenticated, userDataResult]) => {
+      if (!authenticated) return [];
+      const userData = userDataResult.allUserData.find(
         (entry) => entry.configId === CUSTOMER_OIDC_CONFIG_ID,
       )?.userData;
-      const staffUserData = userDataResult.allUserData.find(
+      return extractRealmRoles(userData, CUSTOMER_ROLES);
+    }),
+    shareReplay({ bufferSize: 1, refCount: true }),
+  );
+
+  readonly staffRoles$ = combineLatest([
+    this.staffIsAuthenticated$,
+    this.userData$,
+  ]).pipe(
+    map(([authenticated, userDataResult]) => {
+      if (!authenticated) return [];
+      const userData = userDataResult.allUserData.find(
         (entry) => entry.configId === STAFF_OIDC_CONFIG_ID,
       )?.userData;
-
-      const roles = [
-        ...(customerAuthenticated
-          ? extractRealmRoles(customerUserData, CUSTOMER_ROLES)
-          : []),
-        ...(staffAuthenticated
-          ? extractRealmRoles(staffUserData, STAFF_ROLES)
-          : []),
-      ];
-
-      return APPLICATION_ROLES.filter((role) => roles.includes(role));
+      return extractRealmRoles(userData, STAFF_ROLES);
     }),
     shareReplay({ bufferSize: 1, refCount: true }),
   );
