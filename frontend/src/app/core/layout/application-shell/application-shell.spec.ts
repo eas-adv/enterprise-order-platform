@@ -34,6 +34,7 @@ describe('ApplicationShell navigation permissions', () => {
         '/pedidos',
         '/processamento',
         '/administracao/clientes',
+        '/administracao/catalogo',
       ],
     },
     {
