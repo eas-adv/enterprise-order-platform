@@ -158,6 +158,8 @@ class KeycloakEndToEndIntegrationTest {
         assertTrue(accepted.body().contains(issuerUri()), "Backend must validate the real Keycloak issuer");
         assertTrue(accepted.body().contains(TEST_USER_ID), "Backend must preserve the issued subject");
         assertTrue(accepted.body().contains("ROLE_CUSTOMER"), "Keycloak realm role must become ROLE_CUSTOMER");
+        assertFalse(accepted.body().contains("ROLE_ADMINISTRATOR"),
+                "A customer-realm token carrying a staff role must not receive ROLE_ADMINISTRATOR");
         assertTrue(accepted.body().contains(API_AUDIENCE), "Backend must accept the configured API audience");
 
         HttpResponse<String> deniedAdmin = backend.send(
@@ -303,6 +305,8 @@ class KeycloakEndToEndIntegrationTest {
         assertTrue(accepted.body().contains(staffIssuerUri()));
         assertTrue(accepted.body().contains(STAFF_API_AUDIENCE));
         assertTrue(accepted.body().contains("ROLE_ADMINISTRATOR"));
+        assertFalse(accepted.body().contains("ROLE_CUSTOMER"),
+                "A staff-realm token carrying a customer role must not receive ROLE_CUSTOMER");
 
         HttpResponse<String> adminAccepted = backend.send(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
@@ -530,6 +534,30 @@ class KeycloakEndToEndIntegrationTest {
                 throw new IllegalStateException("Keycloak test realm fixture is missing");
             }
             String base = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            base = base.replace("""
+                    "name": "CUSTOMER"
+                          }
+                        ]
+                      },
+                    """, """
+                    "name": "CUSTOMER"
+                          },
+                          {
+                            "name": "ADMINISTRATOR"
+                          }
+                        ]
+                      },
+                    """);
+            base = base.replace("""
+                    "roles": [
+                            "CUSTOMER"
+                          ]
+                    """, """
+                    "roles": [
+                            "CUSTOMER",
+                            "ADMINISTRATOR"
+                          ]
+                    """);
             int closingBrace = base.lastIndexOf('}');
             if (closingBrace < 0) {
                 throw new IllegalStateException("Keycloak test realm fixture is malformed");
@@ -559,7 +587,7 @@ class KeycloakEndToEndIntegrationTest {
                           "value": "%s",
                           "temporary": false
                         }],
-                        "realmRoles": ["CUSTOMER"]
+                        "realmRoles": ["CUSTOMER", "ADMINISTRATOR"]
                       },
                       {
                         "id": "%s",
@@ -593,6 +621,21 @@ class KeycloakEndToEndIntegrationTest {
                 throw new IllegalStateException("Keycloak staff test realm fixture is missing");
             }
             String base = new String(input.readAllBytes(), StandardCharsets.UTF_8);
+            base = base.replace("""
+                    { "name": "FULFILLMENT_OPERATOR" }
+                        ]
+                      }
+                    """, """
+                    { "name": "FULFILLMENT_OPERATOR" },
+                          { "name": "CUSTOMER" }
+                        ]
+                      }
+                    """);
+            base = base.replace("""
+                    "FULFILLMENT_OPERATOR"]
+                    """, """
+                    "FULFILLMENT_OPERATOR", "CUSTOMER"]
+                    """);
             int closingBrace = base.lastIndexOf('}');
             if (closingBrace < 0) {
                 throw new IllegalStateException("Keycloak staff test realm fixture is malformed");
@@ -611,7 +654,7 @@ class KeycloakEndToEndIntegrationTest {
                         "value": "%s",
                         "temporary": false
                       }],
-                      "realmRoles": ["ADMINISTRATOR"]
+                      "realmRoles": ["ADMINISTRATOR", "CUSTOMER"]
                     }]
                     """.formatted(STAFF_TEST_USER_ID, STAFF_TEST_USERNAME, STAFF_TEST_PASSWORD);
             return base.substring(0, closingBrace) + ",\n" + user + "\n}";
