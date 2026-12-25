@@ -131,9 +131,10 @@ describe('domain API clients', () => {
   it('uses inventory paging, balance and stock mutation endpoints', () => {
     const client = TestBed.inject(InventoryApiClient);
 
-    client.list({ page: 1, size: 10 }).subscribe();
+    client.list({ page: 1, size: 10, includeInactive: true }).subscribe();
     const list = http.expectOne((request) => request.url.endsWith('/api/inventory/products'));
     expect(list.request.params.get('sortBy')).toBe('sku');
+    expect(list.request.params.get('includeInactive')).toBe('true');
     list.flush({ content: [], page: 1, size: 10, totalElements: 0, totalPages: 0 });
 
     client.getBalance('product-1').subscribe();
