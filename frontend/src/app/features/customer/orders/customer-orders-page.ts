@@ -2,7 +2,7 @@ import { AsyncPipe, CurrencyPipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { filter, forkJoin, take } from 'rxjs';
+import { combineLatest, filter, forkJoin, take } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
   CatalogApiClient,
@@ -34,8 +34,8 @@ interface CartLine {
   selector: 'app-customer-orders-page',
   imports: [AsyncPipe, CurrencyPipe, ReactiveFormsModule],
   template: `
-    @if (auth.roles$ | async; as roles) {
-      @if (roles.includes('CUSTOMER')) {
+    @if (auth.customerRoles$ | async; as customerRoles) {
+      @if (customerRoles.includes('CUSTOMER')) {
         <section class="page-heading">
           <span class="eyebrow">ÁREA DO CLIENTE</span>
           <h1>Novo pedido</h1>
@@ -349,11 +349,13 @@ export class CustomerOrdersPage implements OnInit {
       this.pendingSubmission = null;
     });
     this.applyAddressValidators(this.form.controls.fulfillmentMethod.value);
-    this.auth.roles$.pipe(
-      filter((roles) => roles.length > 0),
+    combineLatest([this.auth.customerRoles$, this.auth.staffRoles$]).pipe(
+      filter(([customerRoles, staffRoles]) =>
+        customerRoles.length > 0 || staffRoles.length > 0,
+      ),
       take(1),
-    ).subscribe((roles) => {
-      if (roles.includes('CUSTOMER')) {
+    ).subscribe(([customerRoles]) => {
+      if (customerRoles.includes('CUSTOMER')) {
         this.loadProducts();
       } else {
         this.loadingProducts = false;
