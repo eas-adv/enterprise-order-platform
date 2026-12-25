@@ -8,7 +8,7 @@
 
 ## 1. Executive result
 
-The current application is single-issuer and single-realm by construction. The existing Keycloak realm combines CUSTOMER and all staff roles, disables public registration, and contains one public OIDC client. Angular has one OIDC authority/configuration. Spring Security has one issuer, one JWK Set URI, one API audience, and a role converter that recognizes all four application roles without considering the token issuer.
+At the time of this Phase 1 source audit (2026-12-22), the application was single-issuer and single-realm by construction. The implementation and runtime evidence added afterward is recorded in Section 6. The existing Keycloak realm combines CUSTOMER and all staff roles, disables public registration, and contains one public OIDC client. Angular has one OIDC authority/configuration. Spring Security has one issuer, one JWK Set URI, one API audience, and a role converter that recognizes all four application roles without considering the token issuer.
 
 The approved target is two realms in the existing Keycloak 26.8.3 installation:
 
