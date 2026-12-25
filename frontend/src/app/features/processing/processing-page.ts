@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { OrdersApiClient, OrderResponse, OrderStatus, OrderSummaryResponse, ProcessingApiClient } from '../../core/api';
 import { mapApiError } from '../../core/http/api-error';
 
@@ -140,6 +140,7 @@ registerLocaleData(localePt, 'pt-BR');
 export class ProcessingPage implements OnInit {
   private readonly ordersApi = inject(OrdersApiClient);
   private readonly processingApi = inject(ProcessingApiClient);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   orders: OrderSummaryResponse[] = [];
   page = 0;
@@ -172,10 +173,12 @@ export class ProcessingPage implements OnInit {
         this.page = response.page;
         this.totalPages = response.totalPages;
         this.loading = false;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.error = mapApiError(error).message;
         this.loading = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -193,10 +196,12 @@ export class ProcessingPage implements OnInit {
         this.selectedOrder = order;
         this.detailLoading = false;
         if (order.status === 'COMPLETED') this.loadCompletion(order.id);
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.detailError = mapApiError(error).message;
         this.detailLoading = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -225,10 +230,12 @@ export class ProcessingPage implements OnInit {
       next: (evidence) => {
         this.completion = evidence;
         this.completionLoading = false;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.completionError = mapApiError(error).message;
         this.completionLoading = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -270,10 +277,12 @@ export class ProcessingPage implements OnInit {
         this.loadOrders(this.page);
         if (this.selectedOrderId) this.showDetails(this.selectedOrderId);
         this.actionSuccess = success;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.busy = false;
         this.actionError = mapApiError(error).message;
+        this.changeDetector.markForCheck();
       },
     });
   }
