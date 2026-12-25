@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
-import { forkJoin, take } from 'rxjs';
+import { take } from 'rxjs';
 import { mapApiError } from '../../../core/http/api-error';
 import {
   CatalogApiClient,
