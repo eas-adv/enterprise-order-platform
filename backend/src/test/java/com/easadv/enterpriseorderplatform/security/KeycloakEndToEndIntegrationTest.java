@@ -104,6 +104,16 @@ class KeycloakEndToEndIntegrationTest {
         String accessToken = obtainAuthorizationCodePkceToken(
                 REALM, CLIENT_ID, REDIRECT_URI, TEST_USERNAME, TEST_PASSWORD);
 
+        assertThrows(org.springframework.security.oauth2.jwt.JwtException.class,
+                () -> new SecurityConfiguration().jwtDecoder(
+                        jwkSetUri(), issuerUri(), STAFF_API_AUDIENCE).decode(accessToken),
+                "A customer token must be rejected when validated against the staff audience");
+
+        assertThrows(org.springframework.security.oauth2.jwt.JwtException.class,
+                () -> new SecurityConfiguration().jwtDecoder(
+                        staffJwkSetUri(), staffIssuerUri(), STAFF_API_AUDIENCE).decode(accessToken),
+                "A customer token must not validate with the staff realm keys and issuer");
+
         com.nimbusds.jwt.SignedJWT decodedToken =
                 com.nimbusds.jwt.SignedJWT.parse(accessToken);
         com.nimbusds.jwt.JWTClaimsSet decodedClaims = decodedToken.getJWTClaimsSet();
@@ -159,6 +169,16 @@ class KeycloakEndToEndIntegrationTest {
     void realStaffKeycloakAuthorizationCodePkceTokenMustAuthenticateAgainstLiveBackendHttp() throws Exception {
         String accessToken = obtainAuthorizationCodePkceToken(
                 STAFF_REALM, STAFF_CLIENT_ID, REDIRECT_URI, STAFF_TEST_USERNAME, STAFF_TEST_PASSWORD);
+
+        assertThrows(org.springframework.security.oauth2.jwt.JwtException.class,
+                () -> new SecurityConfiguration().jwtDecoder(
+                        staffJwkSetUri(), staffIssuerUri(), API_AUDIENCE).decode(accessToken),
+                "A staff token must be rejected when validated against the customer audience");
+
+        assertThrows(org.springframework.security.oauth2.jwt.JwtException.class,
+                () -> new SecurityConfiguration().jwtDecoder(
+                        jwkSetUri(), issuerUri(), API_AUDIENCE).decode(accessToken),
+                "A staff token must not validate with the customer realm keys and issuer");
 
         com.nimbusds.jwt.SignedJWT decodedToken = com.nimbusds.jwt.SignedJWT.parse(accessToken);
         assertEquals(STAFF_TEST_USER_ID, decodedToken.getJWTClaimsSet().getSubject());
