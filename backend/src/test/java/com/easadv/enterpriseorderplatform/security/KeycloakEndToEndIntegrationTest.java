@@ -69,6 +69,11 @@ class KeycloakEndToEndIntegrationTest {
     private static final String TEST_USERNAME = "e2e-" + UUID.randomUUID().toString().replace("-", "");
     private static final String TEST_PASSWORD = UUID.randomUUID().toString().replace("-", "")
             + UUID.randomUUID().toString().replace("-", "");
+    private static final String UNVERIFIED_TEST_USER_ID = UUID.randomUUID().toString();
+    private static final String UNVERIFIED_TEST_USERNAME =
+            "e2e-unverified-" + UUID.randomUUID().toString().replace("-", "");
+    private static final String UNVERIFIED_TEST_PASSWORD = UUID.randomUUID().toString().replace("-", "")
+            + UUID.randomUUID().toString().replace("-", "");
     private static final String BOOTSTRAP_ADMIN = "bootstrap-" + UUID.randomUUID().toString().replace("-", "");
     private static final String BOOTSTRAP_PASSWORD = UUID.randomUUID().toString().replace("-", "")
             + UUID.randomUUID().toString().replace("-", "");
@@ -163,6 +168,68 @@ class KeycloakEndToEndIntegrationTest {
                         .build(),
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(401, unauthenticated.statusCode());
+    }
+
+    @Test
+    void customerWithUnverifiedEmailMustNotReceiveAuthorizationCode() throws Exception {
+        CookieManager cookies = new LoopbackSecureCookieManager();
+        HttpClient keycloak = HttpClient.newBuilder()
+                .cookieHandler(cookies)
+                .followRedirects(HttpClient.Redirect.NEVER)
+                .build();
+
+        byte[] verifierBytes = new byte[32];
+        new SecureRandom().nextBytes(verifierBytes);
+        String verifier = Base64.getUrlEncoder().withoutPadding().encodeToString(verifierBytes);
+        String challenge = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                MessageDigest.getInstance("SHA-256").digest(verifier.getBytes(StandardCharsets.US_ASCII)));
+        String state = UUID.randomUUID().toString();
+        String nonce = UUID.randomUUID().toString();
+
+        String authorizationQuery = form("client_id", CLIENT_ID)
+                + "&" + form("redirect_uri", REDIRECT_URI)
+                + "&" + form("response_type", "code")
+                + "&" + form("scope", "openid profile email")
+                + "&" + form("state", state)
+                + "&" + form("nonce", nonce)
+                + "&" + form("code_challenge", challenge)
+                + "&" + form("code_challenge_method", "S256");
+        URI authorizationUri = URI.create(keycloakBaseUrl() + "/realms/" + REALM
+                + "/protocol/openid-connect/auth?" + authorizationQuery);
+
+        HttpResponse<String> loginPage = getFollowingRedirects(keycloak, authorizationUri);
+        assertEquals(200, loginPage.statusCode(), loginPage.body());
+        Matcher actionMatcher = Pattern.compile("action=[\\"']([^\\"']+)[\\"']")
+                .matcher(loginPage.body());
+        assertTrue(actionMatcher.find(), "Keycloak login form action must be present");
+
+        URI action = authorizationUri.resolve(actionMatcher.group(1).replace("&amp;", "&"));
+        String credentials = form("username", UNVERIFIED_TEST_USERNAME)
+                + "&" + form("password", UNVERIFIED_TEST_PASSWORD);
+        HttpResponse<String> loginResponse = keycloak.send(
+                HttpRequest.newBuilder(action)
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString(credentials))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+
+        assertTrue(loginResponse.statusCode() == 200
+                        || loginResponse.statusCode() == 302
+                        || loginResponse.statusCode() == 303,
+                "Keycloak must keep an unverified customer in the verification flow; status="
+                        + loginResponse.statusCode() + "; response=" + loginResponse.body());
+
+        String location = loginResponse.headers().firstValue("Location").orElse("");
+        if (!location.isBlank()) {
+            URI destination = action.resolve(location);
+            Map<String, String> callback = queryParameters(destination);
+            assertFalse(destination.toString().startsWith(REDIRECT_URI),
+                    "An unverified customer must not be redirected to the OIDC callback");
+            assertNull(callback.get("code"),
+                    "Keycloak must not issue an authorization code before email verification");
+        }
+        assertFalse(loginResponse.body().contains("\\"access_token\\""),
+                "The unverified-email response must not contain an access token");
     }
 
     @Test
@@ -404,24 +471,43 @@ class KeycloakEndToEndIntegrationTest {
             if (closingBrace < 0) {
                 throw new IllegalStateException("Keycloak test realm fixture is malformed");
             }
-            String user = """
-                    "users": [{
-                      "id": "%s",
-                      "username": "%s",
-                      "enabled": true,
-                      "emailVerified": true,
-                      "firstName": "Ephemeral",
-                      "lastName": "Customer",
-                      "email": "ephemeral-customer@example.invalid",
-                      "credentials": [{
-                        "type": "password",
-                        "value": "%s",
-                        "temporary": false
-                      }],
-                      "realmRoles": ["CUSTOMER"]
-                    }]
-                    """.formatted(TEST_USER_ID, TEST_USERNAME, TEST_PASSWORD);
-            return base.substring(0, closingBrace) + ",\n" + user + "\n}";
+            String users = """
+                    "users": [
+                      {
+                        "id": "%s",
+                        "username": "%s",
+                        "enabled": true,
+                        "emailVerified": true,
+                        "firstName": "Ephemeral",
+                        "lastName": "Customer",
+                        "email": "ephemeral-customer@example.invalid",
+                        "credentials": [{
+                          "type": "password",
+                          "value": "%s",
+                          "temporary": false
+                        }],
+                        "realmRoles": ["CUSTOMER"]
+                      },
+                      {
+                        "id": "%s",
+                        "username": "%s",
+                        "enabled": true,
+                        "emailVerified": false,
+                        "firstName": "Unverified",
+                        "lastName": "Customer",
+                        "email": "unverified-customer@example.invalid",
+                        "credentials": [{
+                          "type": "password",
+                          "value": "%s",
+                          "temporary": false
+                        }],
+                        "realmRoles": ["CUSTOMER"]
+                      }
+                    ]
+                    """.formatted(
+                    TEST_USER_ID, TEST_USERNAME, TEST_PASSWORD,
+                    UNVERIFIED_TEST_USER_ID, UNVERIFIED_TEST_USERNAME, UNVERIFIED_TEST_PASSWORD);
+            return base.substring(0, closingBrace) + ",\\n" + users + "\\n}";
         } catch (Exception exception) {
             throw new ExceptionInInitializerError(exception);
         }
