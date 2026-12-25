@@ -29,3 +29,19 @@ The manual browser observations above were reported against the application befo
 **Subsequent automated validation (2026-12-25):** at GitHub `main` commit `4a204f50edaa03635b4bfaf3b1efc0aaa5919d64`, the user ran backend `./mvnw -B clean verify` (214 tests, zero failures/errors/skips, BUILD SUCCESS), focused `ModuleBoundaryTest` (14/14), and frontend `npm ci`, 165 tests across 24 files, Angular production build and `npm audit --audit-level=low` (zero vulnerabilities). `git diff --check` passed; local `main` was synchronized and clean. Logs: `step-09-backend-verify-20261225-112501.log`, `step-09-module-boundary-20261225-112359.log` and `step-09-inventory-catalog-frontend-20261225-112945.log`. These automated results do not extend the manual browser scope above and do not constitute the integrated Stage 06 acceptance matrix.
 
 No GitHub Actions workflow was triggered.
+
+## Subsequent OIDC native session-storage validation — 2026-12-25
+
+After the frontend storage implementation was reconciled with ADR 0007/ADR 0013, the user completed a second browser verification against the native `angular-auth-oidc-client` storage implementation on GitHub `main` commit `b560e00227da221f64dca04b6607b22aa7d7bc11`.
+
+Observed and user-confirmed:
+
+1. Staff login and authenticated application navigation behaved as expected.
+2. A same-tab F5 reload preserved the authenticated session.
+3. OIDC state was held in `sessionStorage`; `localStorage` remained empty. No token values or session secrets were collected.
+4. Logout ended the authenticated application session as expected.
+
+The user also ran the frontend validation at this commit: `npm ci --no-audit --no-fund`, 24 Vitest files / 165 tests passed, and `npm run build` completed successfully. The log was `step-05-oidc-native-storage-20261225-125802.log`.
+
+**Acceptance interpretation:** native OIDC session storage, same-tab reload persistence, absence of localStorage persistence, and logout behavior are now verified by user-reported browser evidence. This does not close ST-06-05 or the two-realm acceptance as a whole. Duplicate-registration feedback, live verified-email registration enforcement, exact live token claims, cross-realm negative API authorization, callback/session isolation edge cases, and live INVENTORY_OPERATOR/FULFILLMENT_OPERATOR sessions remain open. The browser result does not claim a production security assessment.
+
