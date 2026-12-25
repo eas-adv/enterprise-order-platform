@@ -81,7 +81,7 @@ describe('PublicHomePage', () => {
     expect(auth.signUpCustomer).not.toHaveBeenCalled();
   });
 
-  it('does not offer a second registration action to an authenticated visitor', async () => {
+  it('does not offer a second identity sign-in while the tab is authenticated', async () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [PublicHomePage],
@@ -91,8 +91,8 @@ describe('PublicHomePage', () => {
           useValue: {
             ...auth,
             isAuthenticated$: of({ isAuthenticated: true }),
-            customerIsAuthenticated$: of(true),
-            staffIsAuthenticated$: of(false),
+            customerIsAuthenticated$: of(false),
+            staffIsAuthenticated$: of(true),
           },
         },
       ],
@@ -104,9 +104,8 @@ describe('PublicHomePage', () => {
     const buttons = Array.from(
       (fixture.nativeElement as HTMLElement).querySelectorAll('button'),
     );
-    expect(buttons.map((button) => button.textContent?.trim())).toEqual([
-      'Entrar como equipe',
-    ]);
+    expect(buttons).toHaveLength(0);
     expect(fixture.nativeElement.textContent).toContain('Você já está autenticado');
   });
+
 });
