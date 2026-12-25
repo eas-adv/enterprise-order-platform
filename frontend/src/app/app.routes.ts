@@ -138,6 +138,20 @@ export const routes: Routes = [
     title: 'Processamento | Enterprise Order Platform',
   },
   {
+    path: 'administracao/catalogo',
+    canActivate: [roleGuard],
+    loadComponent: () =>
+      import('./features/administration/catalog-administration-page').then(
+        (module) => module.CatalogAdministrationPage,
+      ),
+    data: {
+      roles: ['ADMINISTRATOR'],
+      pageTitle: 'Administração do catálogo',
+      pageDescription: 'Cadastro, atualização e controle do ciclo de vida dos produtos.',
+    },
+    title: 'Administração do catálogo | Enterprise Order Platform',
+  },
+  {
     path: 'administracao/clientes',
     canActivate: [roleGuard],
     loadComponent: () =>
