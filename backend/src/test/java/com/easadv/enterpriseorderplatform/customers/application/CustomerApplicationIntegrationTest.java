@@ -16,6 +16,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -600,5 +601,88 @@ class CustomerApplicationIntegrationTest {
                 "SELECT COUNT(*) FROM customers.customer_profile WHERE tax_identifier=?",
                 Integer.class, taxIdentifier));
     }
+
+
+    @Test
+    void customerCanReadOwnProfileThroughAuthenticatedEndpoint() throws Exception {
+        var customer = service.provision(profile("529.982.247-25"), "profile-get-own", admin());
+
+        mockMvc.perform(get("/api/customers/me")
+                        .with(jwt().jwt(token -> token.claim("iss", CUSTOMER_ISSUER).subject("profile-get-own"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(customer.id().toString()))
+                .andExpect(jsonPath("$.type").value("INDIVIDUAL"))
+                .andExpect(jsonPath("$.fullName").value("Ana Silva"))
+                .andExpect(jsonPath("$.taxIdentifier").value("52998224725"))
+                .andExpect(jsonPath("$.email").value("ana@example.com"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+    }
+
+    @Test
+    void customerCanUpdateOwnProfileAndTheChangeIsAudited() throws Exception {
+        var customer = service.provision(profile("11144477735"), "profile-put-own", admin());
+        String body = """
+                {"type":"INDIVIDUAL","fullName":"Updated Ana Silva","taxIdentifier":"11144477735",
+                 "email":"UPDATED@example.com","phone":"+5511888888888"}
+                """;
+
+        mockMvc.perform(put("/api/customers/me")
+                        .with(jwt().jwt(token -> token.claim("iss", CUSTOMER_ISSUER).subject("profile-put-own"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(customer.id().toString()))
+                .andExpect(jsonPath("$.fullName").value("Updated Ana Silva"))
+                .andExpect(jsonPath("$.email").value("updated@example.com"))
+                .andExpect(jsonPath("$.phone").value("+5511888888888"))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+        var updated = service.getOwnProfile(CUSTOMER_ISSUER, "profile-put-own");
+        assertEquals("Updated Ana Silva", updated.fullName());
+        assertEquals("updated@example.com", updated.email());
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM audit.audit_record WHERE aggregate_id=? AND action='CUSTOMER_PROFILE_UPDATED'",
+                Integer.class, customer.id()));
+        assertEquals(CUSTOMER_ISSUER, jdbc.queryForObject(
+                "SELECT actor_issuer FROM audit.audit_record WHERE aggregate_id=? AND action='CUSTOMER_PROFILE_UPDATED'",
+                String.class, customer.id()));
+        assertEquals("profile-put-own", jdbc.queryForObject(
+                "SELECT actor_subject FROM audit.audit_record WHERE aggregate_id=? AND action='CUSTOMER_PROFILE_UPDATED'",
+                String.class, customer.id()));
+    }
+
+    @Test
+    void customerCannotChangeOwnCustomerTypeThroughProfileEndpoint() throws Exception {
+        service.provision(profile("39053344705"), "profile-type-immutable", admin());
+        String body = """
+                {"type":"LEGAL_ENTITY","legalName":"Unexpected Company","taxIdentifier":"39053344705",
+                 "email":"company@example.com","phone":"+5511999999999"}
+                """;
+
+        mockMvc.perform(put("/api/customers/me")
+                        .with(jwt().jwt(token -> token.claim("iss", CUSTOMER_ISSUER).subject("profile-type-immutable"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("invalid-customer-request"));
+
+        assertEquals("Ana Silva", service.getOwnProfile(
+                CUSTOMER_ISSUER, "profile-type-immutable").commercialName());
+    }
+
+    @Test
+    void ownProfileEndpointsRejectStaffIssuerAndNonCustomerRoles() throws Exception {
+        mockMvc.perform(get("/api/customers/me")
+                        .with(jwt().jwt(token -> token.claim("iss", STAFF_ISSUER).subject("staff-as-customer"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/customers/me")
+                        .with(jwt().jwt(token -> token.claim("iss", CUSTOMER_ISSUER).subject("admin-as-customer"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_ADMINISTRATOR"))))
+                .andExpect(status().isForbidden());
+    }
+
 
 }
