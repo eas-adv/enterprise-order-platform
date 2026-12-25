@@ -1,37 +1,50 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
-import { combineLatest, catchError, map, of, switchMap, take } from 'rxjs';
-import { AuthService, STAFF_ROLES, type AppRole } from './auth.service';
+import { catchError, combineLatest, map, of, switchMap, take } from 'rxjs';
+import { type AuthIdentity, AuthService } from './auth.service';
 import { CustomersApiClient } from '../api';
+
+type RouteIdentity = AuthIdentity | 'either';
 
 export const customerOnboardingEntryGuard: CanActivateFn = (route) => {
   const auth = inject(AuthService);
   const customers = inject(CustomersApiClient);
   const router = inject(Router);
-  const allowedRoles = route.data['roles'] as readonly AppRole[] | undefined;
-  const staffCanAccessRoute = !allowedRoles?.length ||
-    allowedRoles.some((role) => STAFF_ROLES.includes(role as (typeof STAFF_ROLES)[number]));
+  const identity = route.data['identity'] as RouteIdentity | undefined;
 
-  return combineLatest([
-    auth.roles$,
-    auth.staffIsAuthenticated$,
-  ]).pipe(
+  const customerOnboardingRequired$ = (
+    roles: readonly string[],
+  ) => {
+    if (!roles.includes('CUSTOMER')) return of(true);
+
+    return customers.getOnboardingState().pipe(
+      map((onboarding) =>
+        onboarding.state === 'ACTIVE'
+          ? true
+          : router.createUrlTree(['/cadastro']),
+      ),
+      catchError(() => of(router.createUrlTree(['/cadastro']))),
+    );
+  };
+
+  if (identity === 'staff') return of(true);
+
+  if (identity === 'customer') {
+    return auth.customerRoles$.pipe(
+      take(1),
+      switchMap(customerOnboardingRequired$),
+    );
+  }
+
+  // Shared and public entry routes allow staff to proceed independently.
+  // Customer onboarding is checked only when the customer identity is the
+  // identity granting access in this tab.
+  return combineLatest([auth.customerRoles$, auth.staffRoles$]).pipe(
     take(1),
-    switchMap(([roles, staffAuthenticated]) => {
-      // A valid staff session must not be redirected into customer onboarding
-      // from the home page or a route that staff can access. Customer-only
-      // routes still enforce the customer's own onboarding lifecycle.
-      if (staffAuthenticated && staffCanAccessRoute) return of(true);
-      if (!roles.includes('CUSTOMER')) return of(true);
-
-      return customers.getOnboardingState().pipe(
-        map((onboarding) =>
-          onboarding.state === 'ACTIVE'
-            ? true
-            : router.createUrlTree(['/cadastro']),
-        ),
-        catchError(() => of(router.createUrlTree(['/cadastro']))),
-      );
-    }),
+    switchMap(([customerRoles, staffRoles]) =>
+      staffRoles.length > 0
+        ? of(true)
+        : customerOnboardingRequired$(customerRoles),
+    ),
   );
 };
