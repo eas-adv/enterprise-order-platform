@@ -4,6 +4,8 @@ import {
   withAppInitializerAuthCheck,
 } from 'angular-auth-oidc-client';
 import { environment } from '../../../environments/environment';
+import { AbstractSecurityStorage } from 'angular-auth-oidc-client';
+import { HybridOidcSecurityStorage } from './hybrid-oidc-security-storage';
 
 const customerRedirectUrl = `${window.location.origin}/`;
 const customerSignupRedirectUrl = `${window.location.origin}/auth/customer/verification-return`;
@@ -45,4 +47,8 @@ export const authProviders = [
     },
     withAppInitializerAuthCheck(),
   ),
+  {
+    provide: AbstractSecurityStorage,
+    useClass: HybridOidcSecurityStorage,
+  },
 ];
