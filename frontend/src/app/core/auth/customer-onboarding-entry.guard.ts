@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { combineLatest, catchError, map, of, switchMap, take } from 'rxjs';
-import { AuthService, STAFF_ROLES, AppRole } from './auth.service';
+import { AuthService, STAFF_ROLES, type AppRole } from './auth.service';
 import { CustomersApiClient } from '../api';
 
 export const customerOnboardingEntryGuard: CanActivateFn = (route) => {
