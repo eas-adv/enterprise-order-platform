@@ -52,6 +52,7 @@ export const routes: Routes = [
       ),
     data: {
       roles: ['CUSTOMER'],
+      identity: 'customer',
       pageTitle: 'Cadastro de cliente',
       pageDescription: 'Solicitação e acompanhamento do cadastro vinculado à sua conta autenticada.',
     },
@@ -66,6 +67,7 @@ export const routes: Routes = [
       ),
     data: {
       roles: ['CUSTOMER'],
+      identity: 'customer',
       pageTitle: 'Meu perfil',
       pageDescription: 'Consulte e atualize os dados cadastrais vinculados à sua conta.',
     },
@@ -80,6 +82,7 @@ export const routes: Routes = [
       ),
     data: {
       roles: APPLICATION_ROLES,
+      identity: 'either',
       pageTitle: 'Catálogo',
       pageDescription: 'Consulta de produtos ativos e disponibilidade atual.',
     },
@@ -92,6 +95,7 @@ export const routes: Routes = [
       import('./features/inventory/inventory-page').then((module) => module.InventoryPage),
     data: {
       roles: APPLICATION_ROLES,
+      identity: 'either',
       pageTitle: 'Estoque',
       pageDescription: 'Área de consulta de saldos e movimentações autorizadas de estoque.',
     },
@@ -106,6 +110,7 @@ export const routes: Routes = [
       ),
     data: {
       roles: ['CUSTOMER', 'FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
+      identity: 'either',
       pageTitle: 'Pedidos',
       pageDescription: 'Área de acompanhamento e gestão dos pedidos comerciais.',
     },
@@ -120,6 +125,7 @@ export const routes: Routes = [
       ),
     data: {
       roles: ['CUSTOMER'],
+      identity: 'customer',
       pageTitle: 'Meus pedidos',
       pageDescription: 'Consulte o histórico e os detalhes dos pedidos vinculados à sua conta.',
     },
@@ -132,6 +138,7 @@ export const routes: Routes = [
       import('./features/processing/processing-page').then((module) => module.ProcessingPage),
     data: {
       roles: ['FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
+      identity: 'staff',
       pageTitle: 'Processamento',
       pageDescription: 'Área de execução e conclusão das operações de atendimento dos pedidos.',
     },
@@ -146,6 +153,7 @@ export const routes: Routes = [
       ),
     data: {
       roles: ['ADMINISTRATOR'],
+      identity: 'staff',
       pageTitle: 'Administração do catálogo',
       pageDescription: 'Cadastro, atualização e controle do ciclo de vida dos produtos.',
     },
@@ -160,6 +168,7 @@ export const routes: Routes = [
       ),
     data: {
       roles: ['ADMINISTRATOR'],
+      identity: 'staff',
       pageTitle: 'Administração de clientes',
       pageDescription: 'Área administrativa para revisão de cadastros, decisões de ciclo de vida e histórico de auditoria.',
     },
