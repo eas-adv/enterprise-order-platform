@@ -3,7 +3,9 @@ import { OidcSecurityService } from 'angular-auth-oidc-client';
 import { combineLatest, map, shareReplay, take } from 'rxjs';
 
 export const CUSTOMER_OIDC_CONFIG_ID = 'customer';
-export const CUSTOMER_SIGNUP_OIDC_CONFIG_ID = 'customer-signup';
+// Signup uses the same customer OIDC client and transaction store, with a
+// per-authorization redirect to the email-verification handoff route.
+export const CUSTOMER_SIGNUP_OIDC_CONFIG_ID = CUSTOMER_OIDC_CONFIG_ID;
 export const STAFF_OIDC_CONFIG_ID = 'staff';
 
 export const CUSTOMER_ROLES = ['CUSTOMER'] as const;
@@ -138,8 +140,9 @@ export class AuthService {
   }
 
   signUpCustomer(): void {
-    this.oidc.authorize(CUSTOMER_SIGNUP_OIDC_CONFIG_ID, {
+    this.oidc.authorize(CUSTOMER_OIDC_CONFIG_ID, {
       customParams: { prompt: 'create' },
+      redirectUrl: `${window.location.origin}/auth/customer/verification-return`,
     });
   }
 
