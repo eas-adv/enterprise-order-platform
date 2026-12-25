@@ -1,20 +1,14 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { forkJoin, of, throwError } from 'rxjs';
-import { catchError, filter, finalize, map, switchMap, take } from 'rxjs/operators';
+import { filter, take } from 'rxjs';
+import { finalize } from 'rxjs/operators';
 import { AuthService, type AuthIdentity } from '../../core/auth/auth.service';
 import {
-  CatalogApiClient,
   InventoryApiClient,
-  ProductResponse,
   StockAdjustmentReason,
+  InventoryProductSnapshot,
   StockBalanceSnapshot,
 } from '../../core/api';
 import { mapApiError } from '../../core/http/api-error';
-
-interface InventoryRow {
-  readonly balance: StockBalanceSnapshot;
-  readonly product: ProductResponse | null;
-}
 
 const ADJUSTMENT_REASONS: readonly { value: StockAdjustmentReason; label: string }[] = [
   { value: 'RECEIPT', label: 'Recebimento' },
@@ -46,16 +40,16 @@ const ADJUSTMENT_REASONS: readonly { value: StockAdjustmentReason; label: string
         <p class="state" role="status">Nenhum saldo de estoque cadastrado.</p>
       } @else {
         <div class="rows">
-          @for (row of rows; track row.balance.productId) {
+          @for (row of rows; track row.productId) {
             <article class="stock-row">
               <div class="product">
-                <strong>{{ row.product?.description ?? 'Produto sem acesso ao cadastro' }}</strong>
-                <span>{{ row.product?.sku ?? row.balance.productId }}</span>
+                <strong>{{ row.description }}</strong>
+                <span>{{ row.sku }}</span>
               </div>
               <dl class="quantities">
-                <div><dt>Físico</dt><dd>{{ row.balance.onHand }}</dd></div>
-                <div><dt>Reservado</dt><dd>{{ row.balance.reserved }}</dd></div>
-                <div><dt>Disponível</dt><dd>{{ row.balance.available }}</dd></div>
+                <div><dt>Físico</dt><dd>{{ row.onHand }}</dd></div>
+                <div><dt>Reservado</dt><dd>{{ row.reserved }}</dd></div>
+                <div><dt>Disponível</dt><dd>{{ row.available }}</dd></div>
               </dl>
               @if (canManage) {
                 <button type="button" class="secondary" (click)="selectProduct(row)">Movimentar</button>
@@ -76,7 +70,7 @@ const ADJUSTMENT_REASONS: readonly { value: StockAdjustmentReason; label: string
     @if (canManage && selectedRow; as selected) {
       <section class="panel" aria-labelledby="movement-title">
         <div class="panel-heading">
-          <div><h2 id="movement-title">Movimentar estoque</h2><p>{{ selected.product?.sku ?? selected.balance.productId }} · {{ selected.product?.description ?? 'Produto' }}</p></div>
+          <div><h2 id="movement-title">Movimentar estoque</h2><p>{{ selected.sku }} · {{ selected.description }}</p></div>
           <button type="button" class="secondary" (click)="selectedRow = null">Fechar</button>
         </div>
         @if (feedback) { <p role="status" class="feedback">{{ feedback }}</p> }
@@ -152,18 +146,17 @@ const ADJUSTMENT_REASONS: readonly { value: StockAdjustmentReason; label: string
 export class InventoryPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly inventoryApi = inject(InventoryApiClient);
-  private readonly catalogApi = inject(CatalogApiClient);
   private readonly changeDetector = inject(ChangeDetectorRef);
 
   readonly adjustmentReasons = ADJUSTMENT_REASONS;
-  rows: InventoryRow[] = [];
+  rows: InventoryProductSnapshot[] = [];
   page = 0;
   totalPages = 0;
   loading = true;
   error = '';
   canManage = false;
   identity: AuthIdentity = 'staff';
-  selectedRow: InventoryRow | null = null;
+  selectedRow: InventoryProductSnapshot | null = null;
   openingQuantity = '';
   openingNote = '';
   adjustmentDelta = '';
@@ -200,37 +193,33 @@ export class InventoryPage implements OnInit {
     if (!Number.isSafeInteger(page) || page < 0) return;
     this.loading = true;
     this.error = '';
-    this.inventoryApi.list({ page, size: 20, sortBy: 'sku', direction: 'ASC' }, this.identity).pipe(
-      switchMap((response) => {
-        this.page = response.page;
-        this.totalPages = response.totalPages;
-        if (response.content.length === 0) return of([] as InventoryRow[]);
-        return forkJoin(response.content.map((balance) =>
-          this.catalogApi.get(balance.productId, this.identity).pipe(
-            catchError((error: unknown) => (error as { status?: number }).status === 404 ? of(null) : throwError(() => error)),
-          ),
-        )).pipe(
-          map((products) => response.content.map((balance, index) => ({ balance, product: products[index] }))),
-        );
-      }),
-      catchError((error: unknown) => {
-        this.error = mapApiError(error).message;
-        return of([] as InventoryRow[]);
-      }),
+    this.inventoryApi.list({
+      page, size: 20, sortBy: 'sku', direction: 'ASC',
+      ...(this.canManage ? { includeInactive: true } : {}),
+    }, this.identity).pipe(
       finalize(() => {
         this.loading = false;
         this.changeDetector.markForCheck();
       }),
-    ).subscribe((rows) => {
-      this.rows = rows;
-      if (this.selectedRow) {
-        this.selectedRow = this.rows.find((row) => row.balance.productId === this.selectedRow?.balance.productId) ?? null;
-      }
-      this.changeDetector.markForCheck();
+    ).subscribe({
+      next: (response) => {
+        this.page = response.page;
+        this.totalPages = response.totalPages;
+        this.rows = response.content;
+        if (this.selectedRow) {
+          this.selectedRow = this.rows.find((row) => row.productId === this.selectedRow?.productId) ?? null;
+        }
+        this.changeDetector.markForCheck();
+      },
+      error: (error: unknown) => {
+        this.error = mapApiError(error).message;
+        this.rows = [];
+        this.changeDetector.markForCheck();
+      },
     });
   }
 
-  selectProduct(row: InventoryRow): void {
+  selectProduct(row: InventoryProductSnapshot): void {
     this.selectedRow = row;
     this.openingQuantity = '';
     this.openingNote = '';
@@ -247,7 +236,7 @@ export class InventoryPage implements OnInit {
     this.saving = true;
     this.movementError = '';
     this.feedback = '';
-    this.inventoryApi.openBalance(this.selectedRow.balance.productId, {
+    this.inventoryApi.openBalance(this.selectedRow.productId, {
       quantity: Number(this.openingQuantity),
       note: this.openingNote.trim() || null,
     }, 'staff').subscribe({
@@ -262,7 +251,7 @@ export class InventoryPage implements OnInit {
     this.saving = true;
     this.movementError = '';
     this.feedback = '';
-    this.inventoryApi.adjust(this.selectedRow.balance.productId, {
+    this.inventoryApi.adjust(this.selectedRow.productId, {
       delta: Number(this.adjustmentDelta),
       reasonCode: this.adjustmentReason,
       note: this.adjustmentNote.trim() || null,
@@ -284,11 +273,13 @@ export class InventoryPage implements OnInit {
     this.saving = false;
     this.feedback = message;
     this.selectedRow = {
-      balance,
-      product: this.selectedRow?.product ?? null,
+      ...balance,
+      sku: this.selectedRow?.sku ?? '',
+      description: this.selectedRow?.description ?? '',
+      status: this.selectedRow?.status ?? 'ACTIVE',
     };
-    this.rows = this.rows.map((row) => row.balance.productId === balance.productId
-      ? { ...row, balance }
+    this.rows = this.rows.map((row) => row.productId === balance.productId
+      ? { ...row, ...balance }
       : row);
     this.changeDetector.markForCheck();
   }
