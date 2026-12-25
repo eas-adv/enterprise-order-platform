@@ -220,6 +220,11 @@ class KeycloakEndToEndIntegrationTest {
                         + loginResponse.statusCode() + "; response=" + loginResponse.body());
 
         String location = loginResponse.headers().firstValue("Location").orElse("");
+        String verificationEvidence = (location + " " + loginResponse.body()).toLowerCase();
+        assertTrue(verificationEvidence.contains("verify")
+                        || verificationEvidence.contains("email"),
+                "Keycloak must present its email-verification required action for the unverified customer");
+
         if (!location.isBlank()) {
             URI destination = action.resolve(location);
             Map<String, String> callback = queryParameters(destination);
