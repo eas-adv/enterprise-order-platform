@@ -17,8 +17,8 @@ This is a status index. ADRs are the canonical records of context, decision, con
 | [0009](../adr/0009-synchronous-module-communication-in-mvp.md) | Synchronous contracts; no broker/cache in MVP | Accepted |
 | [0010](../adr/0010-testing-and-architecture-verification.md) | JUnit 5, Mockito, Testcontainers PostgreSQL 19, ArchUnit | Accepted |
 | [0011](../adr/0011-local-runtime-and-workspace-topology.md) | Host-native backend/frontend; Compose PostgreSQL + Keycloak; separate Keycloak DB | Accepted |
-| [0012](../architecture/adr/0012-customer-identity-provisioning.md) | Self-service Keycloak identity registration, resumable EOP customer onboarding, and administrator approval lifecycle | Accepted — implementation pending |
-| [0013](../architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md) | Separate customer and staff identities into two realms in one Keycloak installation; issuer-specific API trust and roles | Accepted — implementation pending |
+| [0012](../architecture/adr/0012-customer-identity-provisioning.md) | Self-service Keycloak identity registration, resumable EOP customer onboarding, and administrator approval lifecycle | Accepted — implementation present; live acceptance partially verified in Stage 06 |
+| [0013](../architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md) | Separate customer and staff identities into two realms in one Keycloak installation; issuer-specific API trust and roles | Accepted — implementation present; live token/negative acceptance partially verified in Stage 06 |
 
 ## Stage 05 design decisions — closed
 
