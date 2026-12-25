@@ -44,7 +44,7 @@ const ADJUSTMENT_REASONS: readonly { value: StockAdjustmentReason; label: string
             <article class="stock-row">
               <div class="product">
                 <strong>{{ row.description }}</strong>
-                <span>{{ row.sku }}</span>
+                <span>{{ row.sku }} · {{ row.status === 'ACTIVE' ? 'Ativo' : 'Inativo' }}</span>
               </div>
               <dl class="quantities">
                 <div><dt>Físico</dt><dd>{{ row.onHand }}</dd></div>
