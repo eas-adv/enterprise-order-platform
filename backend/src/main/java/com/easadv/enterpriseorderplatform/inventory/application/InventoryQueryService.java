@@ -1,7 +1,7 @@
 package com.easadv.enterpriseorderplatform.inventory.application;
 
 import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryDirectory;
-import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductIdPage;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryProductPage;
 import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductPageRequest;
 import com.easadv.enterpriseorderplatform.inventory.domain.StockBalance;
 import org.springframework.stereotype.Service;
