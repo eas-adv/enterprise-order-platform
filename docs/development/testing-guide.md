@@ -19,7 +19,7 @@ Use one of these supported patterns consistently:
 
 Apply the rule to every asynchronous branch, including nested requests, empty results, errors, detail/evidence loads, pagination, filters, and mutation outcomes. Keep loading, success, empty, and error states mutually coherent. Do not use arbitrary timers or sleeps to force rendering.
 
-Component tests must include delayed emissions (for example, RxJS `Subject`) and assert the rendered DOM after the response arrives without calling `fixture.detectChanges()` after that emission. This verifies that the component itself notified Angular. Cover the page's principal asynchronous read and mutation paths, including nested requests where present.
+For every new or materially updated asynchronous page, component tests must include delayed emissions (for example, RxJS `Subject`) and assert the rendered DOM after the response arrives without calling `fixture.detectChanges()` after that emission. This verifies that the component itself notified Angular. Cover the principal asynchronous read and mutation paths, including nested requests where present.
 
 ## Critical scenarios
 Final-unit contention; all-or-nothing multi-item reservation; cancellation/processing races; completion races; concurrent idempotency duplicates; same-key/different-payload conflict; adjustment below reserved; cross-customer access denial; full rollback on placement failure.
