@@ -34,6 +34,7 @@ export interface CatalogPageQuery extends PageWindow {
 export interface InventoryPageQuery extends PageWindow {
   sortBy?: ProductSortField;
   direction?: ProductSortDirection;
+  includeInactive?: boolean;
 }
 
 export type CustomerQueueSortField = 'createdAt' | 'commercialName' | 'status';
@@ -92,9 +93,15 @@ export function catalogPageParams(query: CatalogPageQuery = {}): HttpParams {
 }
 
 export function inventoryPageParams(query: InventoryPageQuery = {}): HttpParams {
-  return appendPageWindow(new HttpParams(), query)
+  let params = appendPageWindow(new HttpParams(), query)
     .set('sortBy', query.sortBy ?? 'sku')
     .set('direction', query.direction ?? 'ASC');
+
+  if (query.includeInactive === true) {
+    params = params.set('includeInactive', true);
+  }
+
+  return params;
 }
 
 export function orderPageParams(query: OrderPageQuery = {}): HttpParams {
