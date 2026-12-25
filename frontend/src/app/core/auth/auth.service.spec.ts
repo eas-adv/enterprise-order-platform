@@ -255,4 +255,21 @@ describe('AuthService', () => {
     TestBed.inject(AuthService).signOut();
     expect(logoff).toHaveBeenCalledWith(STAFF_OIDC_CONFIG_ID);
   });
+
+  it('logs out from both realms when both independent sessions are active', () => {
+    const state = {
+      isAuthenticated: false,
+      allConfigsAuthenticated: [
+        { configId: CUSTOMER_OIDC_CONFIG_ID, isAuthenticated: true },
+        { configId: STAFF_OIDC_CONFIG_ID, isAuthenticated: true },
+      ],
+    };
+    const { logoff } = configureAuth({ state });
+
+    TestBed.inject(AuthService).signOut();
+
+    expect(logoff).toHaveBeenCalledTimes(2);
+    expect(logoff).toHaveBeenNthCalledWith(1, CUSTOMER_OIDC_CONFIG_ID);
+    expect(logoff).toHaveBeenNthCalledWith(2, STAFF_OIDC_CONFIG_ID);
+  });
 });
