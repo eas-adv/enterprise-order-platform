@@ -134,11 +134,13 @@ describe('AuthService', () => {
     expect(authorize).toHaveBeenCalledWith(CUSTOMER_OIDC_CONFIG_ID);
   });
 
-  it('requests native registration only from the customer realm', () => {
+  it('starts customer signup on the customer realm with a dedicated verification callback', () => {
     const { authorize } = configureAuth();
     TestBed.inject(AuthService).signUpCustomer();
-    expect(authorize).toHaveBeenCalledWith(CUSTOMER_SIGNUP_OIDC_CONFIG_ID, {
+    expect(CUSTOMER_SIGNUP_OIDC_CONFIG_ID).toBe(CUSTOMER_OIDC_CONFIG_ID);
+    expect(authorize).toHaveBeenCalledWith(CUSTOMER_OIDC_CONFIG_ID, {
       customParams: { prompt: 'create' },
+      redirectUrl: `${window.location.origin}/auth/customer/verification-return`,
     });
   });
 
@@ -148,11 +150,12 @@ describe('AuthService', () => {
     expect(authorize).toHaveBeenCalledWith(STAFF_OIDC_CONFIG_ID);
   });
 
-  it('uses the customer signup config for the backwards-compatible signUp entry point', () => {
+  it('uses the customer realm for the backwards-compatible signUp entry point', () => {
     const { authorize } = configureAuth();
     TestBed.inject(AuthService).signUp();
-    expect(authorize).toHaveBeenCalledWith(CUSTOMER_SIGNUP_OIDC_CONFIG_ID, {
+    expect(authorize).toHaveBeenCalledWith(CUSTOMER_OIDC_CONFIG_ID, {
       customParams: { prompt: 'create' },
+      redirectUrl: `${window.location.origin}/auth/customer/verification-return`,
     });
   });
 
@@ -168,14 +171,12 @@ describe('AuthService', () => {
   });
 
   it('treats either authenticated realm as an authenticated application session', () => {
-    const { state } = {
-      state: {
-        isAuthenticated: false,
-        allConfigsAuthenticated: [
-          { configId: CUSTOMER_OIDC_CONFIG_ID, isAuthenticated: true },
-          { configId: STAFF_OIDC_CONFIG_ID, isAuthenticated: false },
-        ],
-      },
+    const state = {
+      isAuthenticated: false,
+      allConfigsAuthenticated: [
+        { configId: CUSTOMER_OIDC_CONFIG_ID, isAuthenticated: true },
+        { configId: STAFF_OIDC_CONFIG_ID, isAuthenticated: false },
+      ],
     };
     configureAuth({ state });
     const auth = TestBed.inject(AuthService);
