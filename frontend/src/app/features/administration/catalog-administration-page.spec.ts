@@ -105,7 +105,7 @@ describe('CatalogAdministrationPage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.textContent).toContain('The server could not complete the request.');
+    expect(fixture.nativeElement.textContent).toContain('The API could not be reached. Check your connection and try again.');
     expect(fixture.nativeElement.querySelector('[role="alert"]')).toBeTruthy();
   });
 });
