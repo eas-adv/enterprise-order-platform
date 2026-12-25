@@ -260,7 +260,7 @@ The exact role matrix in Security Architecture and the backend method authorizat
 
 - Steps 01–02 are planning/contract work and must be closed before frontend implementation.
 - Steps 03–04 create the executable frontend foundation.
-- Step 05 signin/session/logout behavior is accepted; the public signup/verified-email/restricted-role extension remains pending. Step 06 role-aware route/navigation foundations are accepted.
+- Steps 05–06 source implementation is present and automated OIDC/role tests pass; customer/staff signin and customer Signup were observed live. Remaining security acceptance is limited to verified-email and duplicate-identifier behavior, issuer/role claim and storage inspection, cross-realm negative checks, and the missing live role sessions listed in the current matrix.
 - Step 07 establishes the shared API behavior before feature pages consume backend services.
 - Steps 08–11 may be implemented as separate vertical slices after their shared dependencies are stable. Keep the documented order unless an explicit dependency review justifies a change.
 - Step 12 is the Stage 6 acceptance run; it does not replace the broader Stage 7 integration and quality work.
@@ -390,15 +390,15 @@ ADR 0012 has been replaced. The previous administrator-driven Keycloak identity 
 - Do not auto-link by email, username, CPF, CNPJ or profile similarity. Do not create public account-existence endpoints.
 - An unlinked Keycloak identity is a valid resumable state. No Saga, compensation, cleanup job, provisioning operation table or reconciliation scheduler is required.
 
-Historical note for the state recorded on 2026-12-20: the manual-subject page/API then in use and their test evidence did not validate the approved target. Those HTTP routes have since been removed and the manual-subject Angular page has been replaced by the administrator review UI. The complete approved Signup/onboarding/admin browser journey remains In Progress until implementation and end-to-end evidence are complete.
+Historical note for the state recorded on 2026-12-20: the manual-subject page/API then in use and their test evidence did not validate the approved target. Those HTTP routes have since been removed and the manual-subject Angular page has been replaced by the administrator review UI. At the time of this dated entry, implementation and full end-to-end evidence were incomplete. Current source now contains the approved Signup/onboarding/admin UI and APIs; end-to-end acceptance remains In Progress for the specific gaps in the current matrix.
 
 See [ADR 0012](../architecture/adr/0012-customer-identity-provisioning.md), [API Contracts](../architecture/api-contracts.md), [Security Architecture](../architecture/security-architecture.md) and the [frontend API inventory](../api/frontend-integration-contract.md).
 
 
 ## 2026-12-21 — Customer onboarding and approval contract consolidation
 
-- **Status:** ADR 0012 remains the approved target. The administrator review/approval API is implemented and backend-validated; authenticated customer onboarding endpoints are published in source and await local Java 25 validation. Angular must consume only published, validated backend endpoints.
-- **Source revision:** GitHub `main`, customer-administration validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`.
+- **Historical status at this entry (2026-12-21):** ADR 0012 remained the approved target. At that time, the administrator API had been validated and authenticated onboarding endpoints still awaited local Java 25 validation. This dated status was superseded by the 2026-12-25 current-source reconciliation below.
+- **Source revision at the time:** GitHub `main`, customer-administration validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`.
 - **Canonical contract:** [Customer Onboarding and Approval API Contract](../api/customer-onboarding-and-approval-contract.md), aligned with ADR 0012.
 
 ### Source audit at the time of this dated entry
