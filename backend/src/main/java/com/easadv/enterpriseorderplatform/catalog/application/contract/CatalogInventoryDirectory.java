@@ -9,5 +9,5 @@ import java.util.UUID;
 public interface CatalogInventoryDirectory {
     boolean exists(UUID productId);
 
-    CatalogProductIdPage listProductIds(CatalogProductPageRequest request);
+    CatalogInventoryProductPage listProducts(CatalogProductPageRequest request, boolean includeInactive);
 }
