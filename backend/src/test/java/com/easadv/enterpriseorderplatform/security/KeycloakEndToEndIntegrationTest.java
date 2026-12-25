@@ -200,6 +200,34 @@ class KeycloakEndToEndIntegrationTest {
         assertEquals(403, customerDeniedBusinessAdmin.statusCode(),
                 "A real CUSTOMER token must be denied by the business customer-administration endpoint");
 
+        UUID protectedCustomerId = UUID.randomUUID();
+        HttpResponse<String> customerDeniedAdminDetail = backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/admin/customers/" + protectedCustomerId))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, customerDeniedAdminDetail.statusCode(),
+                "A customer-realm token must not read administrator customer details");
+
+        HttpResponse<String> customerDeniedDecisionHistory = backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/admin/customers/" + protectedCustomerId + "/decisions"))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, customerDeniedDecisionHistory.statusCode(),
+                "A customer-realm token must not read administrator lifecycle history");
+
+        for (String action : List.of("approval", "rejection", "suspension", "reactivation")) {
+            HttpResponse<String> deniedMutation = postAdminLifecycleMutation(backend, accessToken, action);
+            assertEquals(403, deniedMutation.statusCode(),
+                    "A customer-realm token carrying a forged ADMINISTRATOR claim must be denied from "
+                            + action + "; response=" + deniedMutation.body());
+        }
+
         HttpResponse<String> unauthenticated = backend.send(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
                                 + "/api/security-e2e/principal"))
@@ -207,6 +235,18 @@ class KeycloakEndToEndIntegrationTest {
                         .build(),
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(401, unauthenticated.statusCode());
+    }
+
+    private HttpResponse<String> postAdminLifecycleMutation(
+            HttpClient backend, String accessToken, String action) throws Exception {
+        return backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/admin/customers/" + UUID.randomUUID() + "/" + action))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString("{\"reason\":\"forbidden cross-realm mutation\"}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
     }
 
     @Test
