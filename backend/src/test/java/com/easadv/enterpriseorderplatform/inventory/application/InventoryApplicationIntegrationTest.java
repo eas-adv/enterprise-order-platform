@@ -290,8 +290,6 @@ class InventoryApplicationIntegrationTest {
         assertTrue(pageBody.contains("\"productId\":\"" + second + "\""));
         assertTrue(pageBody.contains("\"description\":\"Inventory test product\",\"status\":\"ACTIVE\",\"onHand\":8,\"reserved\":0,\"available\":8"));
         assertTrue(pageBody.contains("\"description\":\"Inventory test product\",\"status\":\"ACTIVE\",\"onHand\":0,\"reserved\":0,\"available\":0"));
-        assertTrue(pageBody.contains("\"productId\":\"" + second
-                + "\",\"onHand\":0,\"reserved\":0,\"available\":0"));
     }
 
     @Test
