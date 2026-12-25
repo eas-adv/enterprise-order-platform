@@ -90,7 +90,7 @@ describe('InventoryPage', () => {
     fixture.componentInstance.openingQuantity = '15';
     fixture.componentInstance.submitOpening(new Event('submit'));
     expect(inventory.openBalance).toHaveBeenCalledWith('product-1', { quantity: 15, note: null }, 'staff');
-    expect(fixture.componentInstance.selectedRow?.balance.onHand).toBe(12);
+    expect(fixture.componentInstance.selectedRow?.onHand).toBe(12);
     expect(fixture.componentInstance.feedback).toContain('Saldo inicial');
   });
 
@@ -106,6 +106,7 @@ describe('InventoryPage', () => {
     const fixture = TestBed.createComponent(InventoryPage);
     fixture.detectChanges();
     expect(fixture.componentInstance.canManage).toBe(false);
+    expect(inventory.list).toHaveBeenCalledWith({ page: 0, size: 20, sortBy: 'sku', direction: 'ASC' }, 'customer');
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Movimentar');
   });
 });
