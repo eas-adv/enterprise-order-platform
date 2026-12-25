@@ -70,7 +70,9 @@
                 </div>
             </div>
         </form>
-        <@validator.templates/>
-        <@validator.script field="password"/>
+        <#if passwordRequired??>
+            <@validator.templates/>
+            <@validator.script field="password"/>
+        </#if>
     </#if>
 </@layout.registrationLayout>
