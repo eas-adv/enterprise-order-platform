@@ -134,7 +134,7 @@ describe('CustomerProfilePage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    const typeInput = fixture.nativeElement.querySelector<HTMLInputElement>('#customer-type');
+    const typeInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#customer-type');
     expect(typeInput?.readOnly).toBe(true);
     expect(typeInput?.value).toBe('Pessoa física');
     expect(fixture.nativeElement.querySelector('[formControlName="type"]')).toBeNull();
@@ -173,8 +173,8 @@ describe('CustomerProfilePage', () => {
     fixture.componentInstance.saveProfile();
     fixture.detectChanges();
 
-    const email = fixture.nativeElement.querySelector<HTMLInputElement>('#email');
-    const saveButton = fixture.nativeElement.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const email = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#email');
+    const saveButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[type="submit"]');
     expect(fixture.componentInstance.state).toBe('saving');
     expect(email?.disabled).toBe(true);
     expect(saveButton?.disabled).toBe(true);
