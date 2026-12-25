@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { forkJoin, of, throwError } from 'rxjs';
 import { catchError, filter, finalize, map, switchMap, take } from 'rxjs/operators';
 import { AuthService, type AuthIdentity } from '../../core/auth/auth.service';
@@ -153,6 +153,7 @@ export class InventoryPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly inventoryApi = inject(InventoryApiClient);
   private readonly catalogApi = inject(CatalogApiClient);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   readonly adjustmentReasons = ADJUSTMENT_REASONS;
   rows: InventoryRow[] = [];
@@ -216,12 +217,16 @@ export class InventoryPage implements OnInit {
         this.error = mapApiError(error).message;
         return of([] as InventoryRow[]);
       }),
-      finalize(() => { this.loading = false; }),
+      finalize(() => {
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      }),
     ).subscribe((rows) => {
       this.rows = rows;
       if (this.selectedRow) {
         this.selectedRow = this.rows.find((row) => row.balance.productId === this.selectedRow?.balance.productId) ?? null;
       }
+      this.changeDetector.markForCheck();
     });
   }
 
@@ -285,10 +290,12 @@ export class InventoryPage implements OnInit {
     this.rows = this.rows.map((row) => row.balance.productId === balance.productId
       ? { ...row, balance }
       : row);
+    this.changeDetector.markForCheck();
   }
 
   private movementFailed(error: unknown): void {
     this.saving = false;
     this.movementError = mapApiError(error).message;
+    this.changeDetector.markForCheck();
   }
 }
