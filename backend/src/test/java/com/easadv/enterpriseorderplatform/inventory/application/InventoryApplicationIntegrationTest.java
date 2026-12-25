@@ -315,6 +315,7 @@ class InventoryApplicationIntegrationTest {
                                 .authorities(new SimpleGrantedAuthority("ROLE_INVENTORY_OPERATOR"))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
+        assertTrue(operatorBody.contains(inactive.toString()));
         assertTrue(operatorBody.contains("\"status\":\"INACTIVE\""));
         assertTrue(operatorBody.contains("\\"status\\":\\"INACTIVE\\""));
     }
