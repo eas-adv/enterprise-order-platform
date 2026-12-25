@@ -49,7 +49,7 @@ describe('CustomerCatalogPage', () => {
     TestBed.configureTestingModule({
       imports: [CustomerCatalogPage],
       providers: [
-        { provide: AuthService, useValue: { roles$: of(['CUSTOMER']) } },
+        { provide: AuthService, useValue: { customerRoles$: of(['CUSTOMER']), staffRoles$: of([]) } },
         { provide: CatalogApiClient, useValue: catalogApi },
         { provide: InventoryApiClient, useValue: inventoryApi },
       ],
@@ -86,7 +86,7 @@ describe('CustomerCatalogPage', () => {
     TestBed.configureTestingModule({
       imports: [CustomerCatalogPage],
       providers: [
-        { provide: AuthService, useValue: { roles$: of(['INVENTORY_OPERATOR']) } },
+        { provide: AuthService, useValue: { customerRoles$: of([]), staffRoles$: of(['INVENTORY_OPERATOR']) } },
         { provide: CatalogApiClient, useValue: catalogApi },
         { provide: InventoryApiClient, useValue: inventoryApi },
       ],
