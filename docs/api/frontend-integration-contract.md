@@ -3,7 +3,7 @@
 - **Review date:** 2026-12-21.
 - **Source revision:** GitHub `main` customer-administration backend validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`.
 - **Purpose:** source-backed inventory of implemented endpoints plus approved target contracts for the Stage 06 Angular client. This document is not a substitute for generated OpenAPI.
-- **Status:** existing Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from source. The ADR 0012 administrator queue/detail/decision/history endpoints are implemented and backend-validated. Authenticated customer onboarding endpoints are published in source and await the documented local backend validation evidence. Reconcile generated OpenAPI against the implemented onboarding endpoints after validation. The target administrator Angular UI is published and awaits local automated validation and live browser evidence.
+- **Status (reconciled 2026-12-25):** Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from current source. ADR 0012 administrator queue/detail/decision/history and authenticated customer onboarding endpoints are implemented and included in the user's successful backend `./mvnw -B clean verify` at commit `4a204f50edaa03635b4bfaf3b1efc0aaa5919d64` (214 tests, zero failures/errors/skips). Angular API clients and feature pages are implemented; current frontend validation passed 165 tests/24 files, production build and zero-vulnerability npm audit. This contract is an implementation inventory, not evidence of complete live browser acceptance; see the Stage 06 acceptance matrix for remaining role-specific workflows.
 
 ## 1. Global transport and security contract
 
@@ -69,7 +69,7 @@ The previous `POST /api/customers` manual-subject provisioning and `PATCH /api/c
 
 **CustomerResponse** contains `id`, `type`, `commercialName`, `fullName`, `legalName`, `tradeName`, `taxIdentifier`, `email`, `phone`, `status`, `createdAt`, and `updatedAt`. The tax identifier is returned by this API; do not place it in logs, telemetry, browser persistence, or error diagnostics.
 
-Customer self-service onboarding endpoints are published in source and await local backend validation; the administrator queue/detail endpoints are implemented under `/api/admin/customers`; see section 2.1.1. The legacy `POST /api/customers` and `PATCH /api/customers/{customerId}/status` HTTP routes have been removed and must not be reintroduced.
+Customer self-service onboarding endpoints and administrator queue/detail/decision/history endpoints are implemented and included in the validated backend source at the current Stage 06 baseline; see section 2.1.1. The legacy `POST /api/customers` and `PATCH /api/customers/{customerId}/status` HTTP routes have been removed and must not be reintroduced.
 
 ### 2.2 Catalog
 
@@ -206,7 +206,7 @@ The exact target endpoint paths, request/response DTOs, authorization, lifecycle
 
 That contract is the implementation baseline for ADR 0012. It replaces the earlier statement that target paths and DTOs were still undecided. The former `POST /api/customers` administrator-supplied `identitySubject` flow and `PATCH /api/customers/{customerId}/status` ACTIVE/INACTIVE flow have been removed from the HTTP surface; neither satisfies the approved target.
 
-The administrator endpoints are implemented and backend-validated. The authenticated onboarding endpoints are published in source and await the recorded local Java 25 validation evidence; Angular integration must use the published API contract. Reconcile generated OpenAPI after backend validation. The public Signup journey remains a mandatory approved requirement; the Keycloak CUSTOMER-only role-isolation compatibility issue is an implementation/acceptance gate, not a change to product scope.
+The administrator and authenticated onboarding endpoints are implemented and backend-validated in the current source baseline. The frontend integrates the published API contracts. Public Signup remains mandatory; live acceptance still needs the outstanding CUSTOMER-only role-isolation, email-verification, token/storage and cross-realm evidence. Do not reinterpret those acceptance gaps as missing endpoint implementation.
 
 
 ## Approved Home, Signup, Signin and onboarding journey (ADR 0012)
