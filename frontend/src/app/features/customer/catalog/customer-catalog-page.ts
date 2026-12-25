@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { Component, OnInit, inject } from '@angular/core';
-import { take } from 'rxjs';
+import { combineLatest, filter, take } from 'rxjs';
 import { mapApiError } from '../../../core/http/api-error';
 import {
   CatalogApiClient,
@@ -134,8 +134,13 @@ export class CustomerCatalogPage implements OnInit {
   totalPages = 0;
 
   ngOnInit(): void {
-    this.auth.roles$.pipe(take(1)).subscribe((roles) => {
-      this.identity = roles.includes('CUSTOMER') ? 'customer' : 'staff';
+    combineLatest([this.auth.customerRoles$, this.auth.staffRoles$]).pipe(
+      filter(([customerRoles, staffRoles]) =>
+        customerRoles.length > 0 || staffRoles.length > 0,
+      ),
+      take(1),
+    ).subscribe(([customerRoles]) => {
+      this.identity = customerRoles.includes('CUSTOMER') ? 'customer' : 'staff';
       this.loadProducts(0);
     });
   }
