@@ -11,6 +11,15 @@ This directory contains local-only infrastructure configuration. Docker Compose 
 
 Both images use explicit version tags. PostgreSQL data is persisted in `postgres_data`. PostgreSQL 18+ uses a version-specific data directory under `/var/lib/postgresql`; do not use the pre-18 `/var/lib/postgresql/data` mount for this image.
 
+
+## Customer Keycloak registration theme
+
+The customer realm export selects the versioned `eop-customer` login theme. Compose mounts `infrastructure/docker/keycloak/themes` read-only at `/opt/keycloak/themes`; the theme extends the official Keycloak 26.8.3 `keycloak.v2` login theme and changes only customer registration feedback for duplicate username/email errors. Those two field errors are suppressed together and replaced by one non-enumerating message with Sign in and password-recovery links. Other profile validation errors remain field-specific.
+
+The theme files are source-controlled. **The realm import is not a runtime reconciliation mechanism for an already-existing realm.** After updating the local checkout, recreate only the Keycloak container so the read-only theme mount is present, then select `eop-customer` as the customer realm's Login theme in the Keycloak Admin Console if the existing realm does not already use it. Do not delete realms, users, PostgreSQL volumes, or run `docker compose down -v`. The staff realm must retain its existing login theme.
+
+Validate duplicate username, duplicate email, both duplicates, and ordinary invalid-field submissions in the browser before marking the registration-feedback acceptance criterion complete. The generic message is a presentation control; Keycloak's uniqueness enforcement remains authoritative.
+
 ## Database isolation
 
 The initialization script creates two logical databases and separate login roles:
