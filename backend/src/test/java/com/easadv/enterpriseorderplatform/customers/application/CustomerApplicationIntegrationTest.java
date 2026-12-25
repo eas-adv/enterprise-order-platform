@@ -614,7 +614,7 @@ class CustomerApplicationIntegrationTest {
                 .andExpect(jsonPath("$.id").value(customer.id().toString()))
                 .andExpect(jsonPath("$.type").value("INDIVIDUAL"))
                 .andExpect(jsonPath("$.fullName").value("Ana Silva"))
-                .andExpect(jsonPath("$.taxIdentifier").value("52998224725"))
+                .andExpect(jsonPath("$.taxIdentifier").value(validCpf("482615739")))
                 .andExpect(jsonPath("$.email").value("ana@example.com"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"));
     }
