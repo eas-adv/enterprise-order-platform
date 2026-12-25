@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of } from 'rxjs';
+import { of, Subject } from 'rxjs';
 import { OrdersApiClient, ProcessingApiClient } from '../../core/api';
 import { ProcessingPage } from './processing-page';
 
@@ -42,6 +42,33 @@ describe('ProcessingPage', () => {
     fixture.componentInstance.showDetails('order-1');
     expect(orders.get).toHaveBeenCalledWith('order-1', 'staff');
     expect(fixture.componentInstance.selectedOrder?.customerCommercialName).toBe('Cliente teste');
+  });
+
+  it('renders the queue when the API response arrives asynchronously', async () => {
+    const response = new Subject<{
+      content: typeof order[];
+      page: number;
+      size: number;
+      totalElements: number;
+      totalPages: number;
+    }>();
+    orders.list.mockReturnValue(response.asObservable());
+
+    const fixture = TestBed.createComponent(ProcessingPage);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Carregando pedidos...');
+
+    response.next({
+      content: [order],
+      page: 0,
+      size: 20,
+      totalElements: 1,
+      totalPages: 1,
+    });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Pedido order-1');
+    expect(fixture.nativeElement.textContent).not.toContain('Carregando pedidos...');
   });
 
   it('starts only a confirmed order and refreshes its state', () => {
