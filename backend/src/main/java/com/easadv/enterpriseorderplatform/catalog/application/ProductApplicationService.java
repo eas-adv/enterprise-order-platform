@@ -2,7 +2,8 @@ package com.easadv.enterpriseorderplatform.catalog.application;
 
 import com.easadv.enterpriseorderplatform.audit.application.AuditEvent;
 import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryDirectory;
-import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductIdPage;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryProduct;
+import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogInventoryProductPage;
 import com.easadv.enterpriseorderplatform.catalog.application.contract.CatalogProductPageRequest;
 import com.easadv.enterpriseorderplatform.audit.application.AuditRecorder;
 import com.easadv.enterpriseorderplatform.catalog.domain.Product;
