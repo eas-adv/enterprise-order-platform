@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import {
   CancelOrderRequest,
   FulfillmentCompletionResponse,
@@ -242,6 +242,7 @@ type ListState = 'loading' | 'ready' | 'error';
 export class CustomerOrderHistoryPage implements OnInit {
   private readonly ordersApi = inject(OrdersApiClient);
   private readonly processingApi = inject(ProcessingApiClient);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   orders: OrderSummaryResponse[] = [];
   pageNumber = 0;
@@ -279,10 +280,12 @@ export class CustomerOrderHistoryPage implements OnInit {
         this.pageNumber = response.page;
         this.totalPages = response.totalPages;
         this.state = 'ready';
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.listError = mapApiError(error).message;
         this.state = 'error';
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -303,10 +306,12 @@ export class CustomerOrderHistoryPage implements OnInit {
           this.completionError = '';
           this.completionLoading = false;
         }
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.detailsError = mapApiError(error).message;
         this.detailsLoading = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -319,6 +324,7 @@ export class CustomerOrderHistoryPage implements OnInit {
       next: (evidence) => {
         this.completion = evidence;
         this.completionLoading = false;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.completionError = mapApiError(error).message;
@@ -363,6 +369,7 @@ export class CustomerOrderHistoryPage implements OnInit {
         this.cancellationOrderId = null;
         this.cancellationNote = '';
         this.cancellationSuccess = 'Pedido cancelado. A disponibilidade do estoque será atualizada pelo servidor.';
+        this.changeDetector.markForCheck();
         this.loadOrders(this.pageNumber);
         if (this.selectedOrderId === orderId) {
           this.showDetails(orderId);
@@ -371,6 +378,7 @@ export class CustomerOrderHistoryPage implements OnInit {
       error: (error: unknown) => {
         this.cancellingOrderId = null;
         this.cancellationError = mapApiError(error).message;
+        this.changeDetector.markForCheck();
       },
     });
   }
