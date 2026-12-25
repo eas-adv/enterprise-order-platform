@@ -286,8 +286,10 @@ class InventoryApplicationIntegrationTest {
                 .getResponse()
                 .getContentAsString();
 
-        assertTrue(pageBody.contains("\"productId\":\"" + first
-                + "\",\"onHand\":8,\"reserved\":0,\"available\":8"));
+        assertTrue(pageBody.contains("\"productId\":\"" + first + "\""));
+        assertTrue(pageBody.contains("\"productId\":\"" + second + "\""));
+        assertTrue(pageBody.contains("\"description\":\"Inventory test product\",\"status\":\"ACTIVE\",\"onHand\":8,\"reserved\":0,\"available\":8"));
+        assertTrue(pageBody.contains("\"description\":\"Inventory test product\",\"status\":\"ACTIVE\",\"onHand\":0,\"reserved\":0,\"available\":0"));
         assertTrue(pageBody.contains("\"productId\":\"" + second
                 + "\",\"onHand\":0,\"reserved\":0,\"available\":0"));
     }
@@ -315,7 +317,7 @@ class InventoryApplicationIntegrationTest {
                                 .authorities(new SimpleGrantedAuthority("ROLE_INVENTORY_OPERATOR"))))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
-        assertTrue(operatorBody.contains(inactive.toString()));
+        assertTrue(operatorBody.contains("\"status\":\"INACTIVE\""));
         assertTrue(operatorBody.contains("\\"status\\":\\"INACTIVE\\""));
     }
 
