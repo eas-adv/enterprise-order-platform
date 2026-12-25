@@ -1,6 +1,6 @@
 import { AsyncPipe, CurrencyPipe, registerLocaleData } from '@angular/common';
 import localePt from '@angular/common/locales/pt';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { combineLatest, filter, forkJoin, take } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -311,6 +311,7 @@ export class CustomerOrdersPage implements OnInit {
   private readonly catalogApi = inject(CatalogApiClient);
   private readonly inventoryApi = inject(InventoryApiClient);
   private readonly ordersApi = inject(OrdersApiClient);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   readonly form = this.formBuilder.nonNullable.group({
     fulfillmentMethod: ['CUSTOMER_COLLECTION' as FulfillmentMethod, Validators.required],
@@ -360,6 +361,7 @@ export class CustomerOrdersPage implements OnInit {
       } else {
         this.loadingProducts = false;
       }
+      this.changeDetector.markForCheck();
     });
   }
 
@@ -374,6 +376,7 @@ export class CustomerOrdersPage implements OnInit {
         if (pageResponse.content.length === 0) {
           this.products = [];
           this.loadingProducts = false;
+          this.changeDetector.markForCheck();
           return;
         }
         // Match stock snapshots by product ID. Inventory pages are not aligned
@@ -389,22 +392,26 @@ export class CustomerOrdersPage implements OnInit {
               if (!balance) {
                 this.catalogError = 'A disponibilidade de um produto não pôde ser associada ao catálogo. Atualize a página e tente novamente.';
                 this.loadingProducts = false;
+                this.changeDetector.markForCheck();
                 return;
               }
               joined.push({ product, balance });
             }
             this.products = joined;
             this.loadingProducts = false;
+            this.changeDetector.markForCheck();
           },
           error: (error: unknown) => {
             this.catalogError = mapApiError(error).message;
             this.loadingProducts = false;
+            this.changeDetector.markForCheck();
           },
         });
       },
       error: (error: unknown) => {
         this.catalogError = mapApiError(error).message;
         this.loadingProducts = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
@@ -487,10 +494,12 @@ export class CustomerOrdersPage implements OnInit {
         this.cart = [];
         this.pendingSubmission = null;
         this.submitting = false;
+        this.changeDetector.markForCheck();
       },
       error: (error: unknown) => {
         this.errorMessage = mapApiError(error).message;
         this.submitting = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
