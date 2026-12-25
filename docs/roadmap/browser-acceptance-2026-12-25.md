@@ -101,3 +101,17 @@ The user-run `KeycloakEndToEndIntegrationTest` completed with 3 tests, 0 failure
 - `keycloak-live-staff-token-retest-20261225-144455.log`
 
 **Acceptance boundary:** the live matrix establishes the tested real-token endpoint/role combinations. It does not establish every endpoint, deliberately forged role claims, unknown issuers, wrong audiences, invalid signatures, expired tokens, every browser callback/logout edge case, or production security readiness. No runtime or persistent Keycloak state was changed.
+
+
+## Subsequent customer registration UX acceptance — 2026-12-25
+
+The user continued the manual browser checks against the customer-only Keycloak 26.8.3 registration theme. The following results are based on the exact rendered page content reported by the user; no credentials, email addresses, tokens or account secrets were collected.
+
+1. **Simultaneous duplicate username and email:** the page displayed the generic message, "We could not complete registration with the information provided. If you already have an account, sign in or recover access." No field-specific duplicate message appeared. The Username, Email, First name and Last name fields remained available. The password-recovery link and one standard Back to Login link were present.
+2. **Username-only duplicate:** the same generic message appeared without disclosing that the username was already registered. The registration form and navigation links remained available.
+3. **Email-only duplicate:** the same generic message appeared without disclosing that the email was already associated with an account. The registration form and navigation links remained available.
+4. **Empty required fields:** submitting the empty form displayed the ordinary field-level validation messages: "Please specify username.", "Please specify email.", and "Please specify this field." for both First name and Last name. Thus, the generic anti-enumeration feedback did not suppress ordinary required-field validation.
+5. **Forgot Password? navigation:** following the link opened "Forgot Your Password?" in realm `enterprise-order-platform-customers`, client `enterprise-order-platform-customers-web`. The page offered a Username or email field and explained that reset instructions would be sent. The form was not submitted and no reset was initiated.
+6. **Back to Login navigation:** following the link opened "Sign in to your account" in the same customer realm/client, with Username or email and Password fields, plus Forgot Password? and New user? Register links. No login was performed.
+
+**Acceptance interpretation:** the customer registration UX is browser-verified for both-duplicate, username-only and email-only cases; non-enumerating feedback is consistent across all three. Ordinary required-field validation and the recovery/sign-in navigation destinations are also verified. These results supersede the earlier statements in this report that duplicate feedback and recovery/login navigation had not yet been exercised. They do not close ST-06-05: callback/session-isolation edge cases and live INVENTORY_OPERATOR/FULFILLMENT_OPERATOR sessions remain outstanding. Onboarding interruption/resumption/retry/outage, complete lifecycle negative authorization, remaining Stage 06 business workflows, and integrated browser/accessibility/responsive regression also remain open. Stage 06 is not closed.
