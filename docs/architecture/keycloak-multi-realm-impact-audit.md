@@ -144,3 +144,17 @@ The first two-realm application integration increment is now present on `main`; 
 - Spring Security now resolves only the two fixed issuers through an explicit issuer-to-authentication-manager allowlist. Each decoder has its own JWK Set URI, issuer validator, API audience validator and role allowlist. The customer converter grants CUSTOMER only; the staff converter grants staff roles only.
 - Local/test profiles now expose separate customer and staff issuer, JWK Set and audience properties. The configured defaults match the two already-provisioned local realms and clients.
 - Added unit coverage for realm-specific role filtering, untrusted issuer rejection, API identity context and customer/staff entry-point selection. Full Maven/Angular validation and live Keycloak-to-API acceptance remain outstanding.
+
+## 6. Runtime and browser acceptance update — 2026-12-25
+
+The implementation has advanced beyond the 2026-12-24 source-audit status above. The following evidence is now available:
+
+- Angular source contains distinct `customer` and `staff` OIDC configurations. Customer Signup reuses the customer configuration and overrides its authorization redirect to `/auth/customer/verification-return`; customer Signin uses the root callback; staff Signin uses `/auth/staff/callback`.
+- Spring Security source resolves only the two configured issuers through a fixed issuer-to-authentication-manager allowlist. Each issuer has a dedicated JWK Set URI, issuer/audience validation and role allowlist. Customer authority is restricted to CUSTOMER; staff authority is restricted to staff roles.
+- The user-run frontend validation on `main` commit `9958d3cb4b2e192e9092cd2dc445933975490544` passed 152 tests across 22 files, production build, dependency audit (0 vulnerabilities) and `git diff --check`.
+- User-observed live browser flows succeeded for staff signin, customer signin, public customer signup, authenticated onboarding to `PENDING_APPROVAL`, and staff administrator approval, suspension and reactivation. The decision history retained all three events.
+- No duplicate OIDC configuration warning or browser-console error was reported during the described flows.
+
+This is positive browser/runtime evidence and supersedes the earlier statement that all live acceptance remained pending. It does not close the required security matrix: wrong-issuer and cross-realm denial, exact token claim inspection, verified-email enforcement, duplicate-registration behavior, logout/session-isolation edge cases, and full dual-realm Testcontainers integration remain to be verified. The browser report is [here](../roadmap/browser-acceptance-2026-12-25.md).
+
+No GitHub Actions workflow was triggered.
