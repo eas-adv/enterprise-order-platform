@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { CatalogApiClient, InventoryApiClient, ProductResponse, InventoryProductSnapshot } from '../../../core/api';
 import { PageResponse } from '../../../core/http/page-query';
 import { AuthService } from '../../../core/auth/auth.service';
@@ -76,6 +76,28 @@ describe('CustomerCatalogPage', () => {
     expect(element.textContent).toContain('9');
     expect(element.textContent).toContain('Sem disponibilidade no momento');
     expect(element.textContent).toContain('Página 1 de 2');
+  });
+
+  it('renders catalog and stock data when asynchronous responses arrive', async () => {
+    const catalogResponse = new Subject<PageResponse<ProductResponse>>();
+    const inventoryResponse = new Subject<PageResponse<InventoryProductSnapshot>>();
+    catalogApi.list.mockReturnValue(catalogResponse.asObservable());
+    inventoryApi.list.mockReturnValue(inventoryResponse.asObservable());
+
+    const fixture = TestBed.createComponent(CustomerCatalogPage);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Carregando produtos e disponibilidade...');
+
+    catalogResponse.next(page(products));
+    expect(inventoryApi.list).toHaveBeenCalledTimes(1);
+    inventoryResponse.next(stockPage([
+      balance('product-1', 'SKU-001', 'Produto um', 12, 3),
+      balance('product-2', 'SKU-002', 'Produto dois', 8, 8),
+    ]));
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Produto um');
+    expect(fixture.nativeElement.textContent).not.toContain('Carregando produtos e disponibilidade...');
   });
 
   it('uses the staff identity when the shared catalog is opened by a staff member', async () => {
