@@ -95,4 +95,19 @@ The public customer journey is mandatory: the Angular public Home exposes **Sign
 
 The backend validates the access token and derives `(iss, sub)`; it never trusts identity fields supplied by Angular. It persists the commercial customer, Identity-owned principal link and audit fact in one PostgreSQL transaction, initially `PENDING_APPROVAL`. `NOT_STARTED` means the authenticated identity has no EOP customer yet and is a valid resumable state. There is no distributed ACID transaction, Saga, compensation or automatic deletion across Keycloak and PostgreSQL.
 
-Self-registration must receive only `CUSTOMER`, without granting staff roles, global default roles, or broad backend Keycloak administration privileges. The unresolved provider/runtime compatibility is an implementation gate for secure role assignment and release acceptance; it does not cancel, replace or downgrade the approved public Signup requirement. Never silently substitute administrator-created identities or a manual-subject workflow. See [ADR 0012](adr/0012-customer-identity-provisioning.md) and [Customer Onboarding and Approval API Contract](../api/customer-onboarding-and-approval-contract.md).
+Self-registration must receive only `CUSTOMER`, without granting staff roles, global default roles, or broad backend Keycloak administration privileges. The approved customer-only realm now assigns CUSTOMER through its effective default composite role; the staff realm's default role excludes CUSTOMER. The 2026-12-25 runtime inspection confirmed public registration and email verification enabled in the customer realm and registration disabled in the staff realm. This is safe only while realm membership remains segregated as defined by [ADR 0013](adr/0013-keycloak-customer-and-staff-realm-separation.md). Never silently substitute administrator-created identities or a manual-subject workflow. See [Customer Onboarding and Approval API Contract](../api/customer-onboarding-and-approval-contract.md).
+
+## Dual-realm live authorization verification — 2026-12-25
+
+The local Keycloak 26.8.3 runtime inspection confirmed the effective customer/staff realm policies, segregated identities and roles, and both public OIDC client configurations. The user then exercised the backend with real access tokens from the already-authenticated browser sessions:
+
+| Principal | API request | HTTP result |
+|---|---|---:|
+| CUSTOMER | `GET /api/customers/me/onboarding` | 200 |
+| CUSTOMER | `GET /api/admin/customers` | 403 |
+| ADMINISTRATOR | `GET /api/admin/customers` | 200 |
+| ADMINISTRATOR | `GET /api/customers/me/onboarding` | 403 |
+
+The customer and staff tokens had the expected realm-specific issuer, API audience, web client and role claims. The backend's acceptance of the tokens exercised the configured JWT signature/JWKS, issuer, time-claim and audience validation. The corresponding dual-realm `KeycloakEndToEndIntegrationTest` also passed (3 tests, no failures, errors or skips).
+
+These results establish the tested real-token authorization combinations only. They do not replace explicit negative tests for forged cross-realm role claims, unknown issuers, wrong audiences, invalid signatures, expired tokens, or broader endpoint coverage. They are local development evidence, not a production penetration test or security certification. Detailed logs and scope are recorded in [2026-12-25 browser and runtime acceptance evidence](../roadmap/browser-acceptance-2026-12-25.md).
