@@ -185,7 +185,11 @@ describe('CustomerProfilePage', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.state).toBe('ready');
-    expect(email?.matches(':disabled')).toBe(false);
+
+    const restoredFields = (fixture.nativeElement as HTMLElement).querySelector<HTMLFieldSetElement>('.profile-fields');
+    const restoredEmail = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#email');
+    expect(restoredFields?.disabled).toBe(false);
+    expect(restoredEmail?.matches(':disabled')).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Seus dados cadastrais foram atualizados.');
   });
 
