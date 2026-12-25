@@ -188,6 +188,7 @@ describe('CustomerProfilePage', () => {
 
     const restoredFields = (fixture.nativeElement as HTMLElement).querySelector<HTMLFieldSetElement>('.profile-fields');
     const restoredEmail = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#email');
+    expect(restoredFields?.hasAttribute('disabled')).toBe(false);
     expect(restoredFields?.disabled).toBe(false);
     expect(restoredEmail?.matches(':disabled')).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Seus dados cadastrais foram atualizados.');
