@@ -2,6 +2,7 @@
   "realm": "enterprise-order-platform-customers",
   "enabled": true,
   "displayName": "Enterprise Order Platform Customers",
+  "loginTheme": "eop-customer",
   "registrationAllowed": true,
   "verifyEmail": true,
   "resetPasswordAllowed": true,
