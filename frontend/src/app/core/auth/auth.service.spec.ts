@@ -189,7 +189,7 @@ describe('AuthService', () => {
     expect(authenticated).toBe(true);
   });
 
-  it('does not mix customer and staff roles even if UserInfo contains unexpected roles', () => {
+  it('keeps customer and staff roles isolated to their own authenticated OIDC configurations', () => {
     const state = {
       isAuthenticated: false,
       allConfigsAuthenticated: [
@@ -222,12 +222,49 @@ describe('AuthService', () => {
       },
     });
 
-    let roles: string[] = [];
-    TestBed.inject(AuthService).roles$.subscribe((value) => {
-      roles = value;
+    const auth = TestBed.inject(AuthService);
+    let customerRoles: string[] = [];
+    let staffRoles: string[] = [];
+    auth.customerRoles$.subscribe((value) => (customerRoles = value));
+    auth.staffRoles$.subscribe((value) => (staffRoles = value));
+
+    expect(customerRoles).toEqual(['CUSTOMER']);
+    expect(staffRoles).toEqual(['INVENTORY_OPERATOR']);
+  });
+
+  it('does not expose roles from a configuration that is not authenticated', () => {
+    const state = {
+      isAuthenticated: false,
+      allConfigsAuthenticated: [
+        { configId: CUSTOMER_OIDC_CONFIG_ID, isAuthenticated: false },
+        { configId: STAFF_OIDC_CONFIG_ID, isAuthenticated: true },
+      ],
+    };
+    configureAuth({
+      state,
+      userData: {
+        userData: null,
+        allUserData: [
+          {
+            configId: CUSTOMER_OIDC_CONFIG_ID,
+            userData: { realm_access: { roles: ['CUSTOMER'] } },
+          },
+          {
+            configId: STAFF_OIDC_CONFIG_ID,
+            userData: { realm_access: { roles: ['ADMINISTRATOR'] } },
+          },
+        ],
+      },
     });
 
-    expect(roles).toEqual(['CUSTOMER', 'INVENTORY_OPERATOR']);
+    const auth = TestBed.inject(AuthService);
+    let customerRoles: string[] = ['unexpected'];
+    let staffRoles: string[] = [];
+    auth.customerRoles$.subscribe((value) => (customerRoles = value));
+    auth.staffRoles$.subscribe((value) => (staffRoles = value));
+
+    expect(customerRoles).toEqual([]);
+    expect(staffRoles).toEqual(['ADMINISTRATOR']);
   });
 
   it('logs out from the customer realm when only the customer session is active', () => {
