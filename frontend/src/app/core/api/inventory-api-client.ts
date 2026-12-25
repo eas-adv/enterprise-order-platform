@@ -3,6 +3,7 @@ import { Observable } from 'rxjs';
 import {
   OpeningBalanceRequest,
   StockAdjustmentRequest,
+  InventoryProductSnapshot,
   StockBalanceSnapshot,
 } from './api-contracts';
 import { ApiHttpClient } from '../http/api-http-client';
@@ -13,8 +14,8 @@ import type { AuthIdentity } from '../auth/auth.service';
 export class InventoryApiClient {
   private readonly api = inject(ApiHttpClient);
 
-  list(query: InventoryPageQuery = {}, identity: AuthIdentity = 'staff'): Observable<PageResponse<StockBalanceSnapshot>> {
-    return this.api.get<PageResponse<StockBalanceSnapshot>>(
+  list(query: InventoryPageQuery = {}, identity: AuthIdentity = 'staff'): Observable<PageResponse<InventoryProductSnapshot>> {
+    return this.api.get<PageResponse<InventoryProductSnapshot>>(
       '/api/inventory/products',
       identity,
       inventoryPageParams(query),
