@@ -534,30 +534,14 @@ class KeycloakEndToEndIntegrationTest {
                 throw new IllegalStateException("Keycloak test realm fixture is missing");
             }
             String base = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-            base = base.replace("""
-                    "name": "CUSTOMER"
-                          }
-                        ]
-                      },
-                    """, """
-                    "name": "CUSTOMER"
-                          },
-                          {
-                            "name": "ADMINISTRATOR"
-                          }
-                        ]
-                      },
-                    """);
-            base = base.replace("""
-                    "roles": [
-                            "CUSTOMER"
-                          ]
-                    """, """
-                    "roles": [
-                            "CUSTOMER",
-                            "ADMINISTRATOR"
-                          ]
-                    """);
+            base = base.replace("\"name\": \"CUSTOMER\"\n      }\n    ]",
+                    "\"name\": \"CUSTOMER\"\n      },\n      {\n        \"name\": \"ADMINISTRATOR\"\n      }\n    ]");
+            base = base.replace("\"CUSTOMER\"\n      ]",
+                    "\"CUSTOMER\",\n        \"ADMINISTRATOR\"\n      ]");
+            if (!base.contains("\"name\": \"ADMINISTRATOR\"")
+                    || !base.contains("\"ADMINISTRATOR\"\n      ]")) {
+                throw new IllegalStateException("Cross-realm customer test role could not be added to the isolated realm");
+            }
             int closingBrace = base.lastIndexOf('}');
             if (closingBrace < 0) {
                 throw new IllegalStateException("Keycloak test realm fixture is malformed");
@@ -621,21 +605,14 @@ class KeycloakEndToEndIntegrationTest {
                 throw new IllegalStateException("Keycloak staff test realm fixture is missing");
             }
             String base = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-            base = base.replace("""
-                    { "name": "FULFILLMENT_OPERATOR" }
-                        ]
-                      }
-                    """, """
-                    { "name": "FULFILLMENT_OPERATOR" },
-                          { "name": "CUSTOMER" }
-                        ]
-                      }
-                    """);
-            base = base.replace("""
-                    "FULFILLMENT_OPERATOR"]
-                    """, """
-                    "FULFILLMENT_OPERATOR", "CUSTOMER"]
-                    """);
+            base = base.replace("{ \"name\": \"FULFILLMENT_OPERATOR\" }\n      ]",
+                    "{ \"name\": \"FULFILLMENT_OPERATOR\" },\n        { \"name\": \"CUSTOMER\" }\n      ]");
+            base = base.replace("\"FULFILLMENT_OPERATOR\"]",
+                    "\"FULFILLMENT_OPERATOR\", \"CUSTOMER\"]");
+            if (!base.contains("\"name\": \"CUSTOMER\"")
+                    || !base.contains("\"FULFILLMENT_OPERATOR\", \"CUSTOMER\"")) {
+                throw new IllegalStateException("Cross-realm staff test role could not be added to the isolated realm");
+            }
             int closingBrace = base.lastIndexOf('}');
             if (closingBrace < 0) {
                 throw new IllegalStateException("Keycloak staff test realm fixture is malformed");
