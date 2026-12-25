@@ -79,8 +79,5 @@
         "CUSTOMER"
       ]
     }
-  ],
-  "defaultRoles": [
-    "CUSTOMER"
   ]
 }
