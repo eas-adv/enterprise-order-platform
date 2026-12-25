@@ -18,7 +18,6 @@
             <#if duplicateIdentifierError>
                 <div id="kc-registration-duplicate-error" class="${properties.kcAlertClass!}" role="alert" aria-live="assertive">
                     <span>${msg("duplicateRegistrationGenericMessage")}</span>
-                    <span> <a href="${url.loginUrl}">${msg("backToLogin")}</a></span>
                     <#if realm.resetPasswordAllowed>
                         <span> · <a href="${url.loginResetCredentialsUrl}">${msg("doForgotPassword")}</a></span>
                     </#if>
