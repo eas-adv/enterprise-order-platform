@@ -1,13 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { of, Subject, throwError } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { CatalogApiClient, InventoryApiClient } from '../../core/api';
+import { InventoryApiClient } from '../../core/api';
 import { InventoryPage } from './inventory-page';
 
 describe('InventoryPage', () => {
   const balances = {
     content: [
-      { productId: 'product-1', onHand: 12, reserved: 2, available: 10 },
+      { productId: 'product-1', sku: 'SKU-1', description: 'Produto teste', status: 'ACTIVE' as const, onHand: 12, reserved: 2, available: 10 },
     ],
     page: 0, size: 20, totalElements: 1, totalPages: 1,
   };
@@ -16,7 +16,6 @@ describe('InventoryPage', () => {
     page: 0, size: 20, totalElements: 0, totalPages: 0,
   };
   let inventory: { list: ReturnType<typeof vi.fn>; openBalance: ReturnType<typeof vi.fn>; adjust: ReturnType<typeof vi.fn> };
-  let catalog: { get: ReturnType<typeof vi.fn> };
 
   beforeEach(() => {
     inventory = {
@@ -24,25 +23,19 @@ describe('InventoryPage', () => {
       openBalance: vi.fn().mockReturnValue(of(balances.content[0])),
       adjust: vi.fn().mockReturnValue(of({ productId: 'product-1', onHand: 10, reserved: 2, available: 8 })),
     };
-    catalog = { get: vi.fn().mockReturnValue(of({
-      id: 'product-1', sku: 'SKU-1', description: 'Produto teste', price: '10.00',
-      currency: 'BRL', status: 'ACTIVE', createdAt: '', updatedAt: '',
-    })) };
     TestBed.configureTestingModule({
       imports: [InventoryPage],
       providers: [
         { provide: AuthService, useValue: { roles$: of(['INVENTORY_OPERATOR']) } },
         { provide: InventoryApiClient, useValue: inventory },
-        { provide: CatalogApiClient, useValue: catalog },
       ],
     });
   });
 
-  it('loads stock balances and enriches visible rows by product ID', () => {
+  it('loads product metadata and stock balances in one paginated response', () => {
     const fixture = TestBed.createComponent(InventoryPage);
     fixture.detectChanges();
-    expect(inventory.list).toHaveBeenCalledWith({ page: 0, size: 20, sortBy: 'sku', direction: 'ASC' }, 'staff');
-    expect(catalog.get).toHaveBeenCalledWith('product-1', 'staff');
+    expect(inventory.list).toHaveBeenCalledWith({ page: 0, size: 20, sortBy: 'sku', direction: 'ASC', includeInactive: true }, 'staff');
     expect(fixture.nativeElement.textContent).toContain('Produto teste');
     expect(fixture.nativeElement.textContent).toContain('Disponível');
   });
@@ -57,7 +50,6 @@ describe('InventoryPage', () => {
     expect(fixture.componentInstance.loading).toBe(false);
     expect(fixture.componentInstance.error).toBe('');
     expect(fixture.componentInstance.rows).toEqual([]);
-    expect(catalog.get).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Nenhum saldo de estoque cadastrado.');
     expect(fixture.nativeElement.textContent).not.toContain('Carregando saldos...');
   });
@@ -78,7 +70,6 @@ describe('InventoryPage', () => {
     expect(fixture.componentInstance.loading).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Nenhum saldo de estoque cadastrado.');
     expect(fixture.nativeElement.textContent).not.toContain('Carregando saldos...');
-    expect(catalog.get).not.toHaveBeenCalled();
   });
 
   it('validates the sign of adjustments before calling the API', () => {
@@ -110,7 +101,6 @@ describe('InventoryPage', () => {
       providers: [
         { provide: AuthService, useValue: { roles$: of(['CUSTOMER']) } },
         { provide: InventoryApiClient, useValue: inventory },
-        { provide: CatalogApiClient, useValue: catalog },
       ],
     });
     const fixture = TestBed.createComponent(InventoryPage);
