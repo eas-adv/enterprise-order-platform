@@ -1,5 +1,6 @@
 package com.easadv.enterpriseorderplatform.security;
 
+import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -16,6 +17,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.junit.jupiter.Container;
@@ -78,6 +80,16 @@ class KeycloakEndToEndIntegrationTest {
     private static final String BOOTSTRAP_PASSWORD = UUID.randomUUID().toString().replace("-", "")
             + UUID.randomUUID().toString().replace("-", "");
 
+    private static final Network TEST_NETWORK = Network.newNetwork();
+
+    @Container
+    private static final GenericContainer<?> MAILPIT =
+            new GenericContainer<>(DockerImageName.parse("axllent/mailpit:v1.35.1"))
+                    .withNetwork(TEST_NETWORK)
+                    .withNetworkAliases("mailpit")
+                    .withExposedPorts(1025, 8025)
+                    .waitingFor(Wait.forListeningPort());
+
     @Container
     private static final PostgreSQLContainer POSTGRES =
             new PostgreSQLContainer("postgres:19.0-alpine3.25")
@@ -87,6 +99,11 @@ class KeycloakEndToEndIntegrationTest {
 
     @Container
     private static final GenericContainer<?> KEYCLOAK = createKeycloakContainer();
+
+    @AfterAll
+    static void closeTestNetwork() {
+        TEST_NETWORK.close();
+    }
 
     @DynamicPropertySource
     static void configureRuntime(DynamicPropertyRegistry registry) {
@@ -455,6 +472,7 @@ class KeycloakEndToEndIntegrationTest {
                 .withEnv("KC_HEALTH_ENABLED", "true")
                 .withEnv("KC_HTTP_ENABLED", "true")
                 .withEnv("KC_HOSTNAME_STRICT", "false")
+                .withNetwork(TEST_NETWORK)
                 .withExposedPorts(8080, 9000)
                 .withCopyToContainer(Transferable.of(customerRealm, 0444),
                         "/opt/keycloak/data/import/enterprise-order-platform-customers-realm.json")
@@ -476,6 +494,16 @@ class KeycloakEndToEndIntegrationTest {
             if (closingBrace < 0) {
                 throw new IllegalStateException("Keycloak test realm fixture is malformed");
             }
+            String smtpServer = """
+                    "smtpServer": {
+                      "host": "mailpit",
+                      "port": "1025",
+                      "from": "no-reply@enterprise-order-platform.invalid",
+                      "auth": "false",
+                      "ssl": "false",
+                      "starttls": "false"
+                    }
+                    """;
             String users = """
                     "users": [
                       {
@@ -512,7 +540,7 @@ class KeycloakEndToEndIntegrationTest {
                     """.formatted(
                     TEST_USER_ID, TEST_USERNAME, TEST_PASSWORD,
                     UNVERIFIED_TEST_USER_ID, UNVERIFIED_TEST_USERNAME, UNVERIFIED_TEST_PASSWORD);
-            return base.substring(0, closingBrace) + ",\n" + users + "\n}";
+            return base.substring(0, closingBrace) + ",\n" + smtpServer + ",\n" + users + "\n}";
         } catch (Exception exception) {
             throw new ExceptionInInitializerError(exception);
         }
