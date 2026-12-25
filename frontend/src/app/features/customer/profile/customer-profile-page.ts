@@ -47,7 +47,7 @@ type ViewState = 'loading' | 'ready' | 'saving' | 'load-error';
         </div>
 
         <form [formGroup]="form" (ngSubmit)="saveProfile()" novalidate>
-          <fieldset class="profile-fields" [disabled]="state === 'saving'">
+          <fieldset class="profile-fields" [attr.disabled]="state === 'saving' ? '' : null">
             <div class="form-grid">
             <div class="field">
               <label for="customer-type">Tipo de cadastro</label>
