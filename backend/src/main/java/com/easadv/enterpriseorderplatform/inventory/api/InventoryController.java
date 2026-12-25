@@ -36,14 +36,22 @@ public class InventoryController {
         return queries.getAvailability(productId);
     }
 
-    @Operation(summary = "List stock balances", description = "Any authenticated role. Returns stock snapshots for catalog products, including inactive products; product metadata is not included.")
+    @Operation(summary = "List stock balances", description = "Any authenticated role may read active product stock. INACTIVE products and their metadata are included only for INVENTORY_OPERATOR and ADMINISTRATOR.")
     @GetMapping
     public InventoryProductPage list(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "sku") String sortBy,
-            @RequestParam(defaultValue = "ASC") String direction) {
-        return queries.list(page, size, sortBy, direction);
+            @RequestParam(defaultValue = "ASC") String direction,
+            @RequestParam(defaultValue = "false") boolean includeInactive,
+            Authentication authentication) {
+        boolean canViewInactive = authentication.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_INVENTORY_OPERATOR")
+                        || authority.getAuthority().equals("ROLE_ADMINISTRATOR"));
+        if (includeInactive && !canViewInactive) {
+            throw new AccessDeniedException("Only inventory operators and administrators may include inactive products");
+        }
+        return queries.list(page, size, sortBy, direction, includeInactive);
     }
 
     @Operation(summary = "Open stock balance", description = "INVENTORY_OPERATOR or ADMINISTRATOR. Creates the one-time positive opening balance before other stock movements.")
