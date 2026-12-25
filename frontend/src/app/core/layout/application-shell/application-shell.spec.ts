@@ -7,27 +7,32 @@ import { ApplicationShell } from './application-shell';
 describe('ApplicationShell navigation permissions', () => {
   const scenarios: {
     label: string;
-    roles: AppRole[];
+    customerRoles: AppRole[];
+    staffRoles: AppRole[];
     visible: string[];
   }[] = [
     {
       label: 'CUSTOMER',
-      roles: ['CUSTOMER'],
-      visible: ['/cadastro', '/perfil', '/catalogo', '/estoque', '/pedidos'],
+      customerRoles: ['CUSTOMER'],
+      staffRoles: [],
+      visible: ['/cadastro', '/perfil', '/catalogo', '/estoque', '/pedidos', '/meus-pedidos'],
     },
     {
       label: 'INVENTORY_OPERATOR',
-      roles: ['INVENTORY_OPERATOR'],
+      customerRoles: [],
+      staffRoles: ['INVENTORY_OPERATOR'],
       visible: ['/catalogo', '/estoque'],
     },
     {
       label: 'FULFILLMENT_OPERATOR',
-      roles: ['FULFILLMENT_OPERATOR'],
+      customerRoles: [],
+      staffRoles: ['FULFILLMENT_OPERATOR'],
       visible: ['/catalogo', '/estoque', '/pedidos', '/processamento'],
     },
     {
       label: 'ADMINISTRATOR',
-      roles: ['ADMINISTRATOR'],
+      customerRoles: [],
+      staffRoles: ['ADMINISTRATOR'],
       visible: [
         '/catalogo',
         '/estoque',
@@ -39,7 +44,8 @@ describe('ApplicationShell navigation permissions', () => {
     },
     {
       label: 'sem papel',
-      roles: [],
+      customerRoles: [],
+      staffRoles: [],
       visible: [],
     },
   ];
@@ -53,10 +59,11 @@ describe('ApplicationShell navigation permissions', () => {
           {
             provide: AuthService,
             useValue: {
-              roles$: of(scenario.roles),
+              customerRoles$: of(scenario.customerRoles),
+              staffRoles$: of(scenario.staffRoles),
               isAuthenticated$: of({
-                isAuthenticated: true,
-                allConfigsAuthenticated: true,
+                isAuthenticated: scenario.customerRoles.length + scenario.staffRoles.length > 0,
+                allConfigsAuthenticated: [],
               }),
               signIn: vi.fn(),
               signOut: vi.fn(),
@@ -71,7 +78,6 @@ describe('ApplicationShell navigation permissions', () => {
       fixture.detectChanges();
 
       const element = fixture.nativeElement as HTMLElement;
-
       expect(element.querySelector('a[routerLink="/"]')).toBeTruthy();
 
       const protectedPaths = [
@@ -80,6 +86,7 @@ describe('ApplicationShell navigation permissions', () => {
         '/catalogo',
         '/estoque',
         '/pedidos',
+        '/meus-pedidos',
         '/processamento',
         '/administracao/clientes',
         '/administracao/catalogo',
@@ -87,7 +94,6 @@ describe('ApplicationShell navigation permissions', () => {
 
       for (const path of protectedPaths) {
         const link = element.querySelector(`a[routerLink="${path}"]`);
-
         if (scenario.visible.includes(path)) {
           expect(link).toBeTruthy();
         } else {
