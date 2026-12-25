@@ -46,7 +46,7 @@ describe('ProcessingPage', () => {
 
   it('renders the queue when the API response arrives asynchronously', async () => {
     const response = new Subject<{
-      content: typeof order[];
+      content: (typeof order)[];
       page: number;
       size: number;
       totalElements: number;
