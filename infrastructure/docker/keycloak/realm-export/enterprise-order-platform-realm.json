@@ -7,9 +7,6 @@
   "roles": {
     "realm": [
       {
-        "name": "CUSTOMER"
-      },
-      {
         "name": "INVENTORY_OPERATOR"
       },
       {
@@ -86,7 +83,6 @@
       "roles": [
         "ADMINISTRATOR",
         "INVENTORY_OPERATOR",
-        "CUSTOMER",
         "FULFILLMENT_OPERATOR"
       ]
     }
