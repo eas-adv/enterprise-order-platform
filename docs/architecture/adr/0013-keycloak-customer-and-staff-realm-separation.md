@@ -75,14 +75,24 @@ Two independent Keycloak installations, independent Keycloak databases, separate
 
 ## Application integration direction
 
-- Implemented on `main`: Angular exposes separate customer and staff entry points and OIDC configurations with explicit IDs `customer` and `staff`. Customer Signup sends `prompt=create` only to the customer issuer; staff Signin targets the staff issuer. The customer callback uses the already-registered root URL; the staff callback uses `/auth/staff/callback`, allowed by the existing local staff-client wildcard redirect URI. The library's multi-config callback processing correlates the OIDC state with the matching configuration.
+- Implemented on `main`: Angular exposes separate customer and staff entry points and OIDC configurations with explicit IDs `customer` and `staff`. Customer Signup sends `prompt=create` only to the customer issuer and overrides the authorization redirect to `/auth/customer/verification-return`; normal customer Signin uses the root URL; staff Signin targets the staff issuer and returns through `/auth/staff/callback`. The customer Signup callback override reuses the customer configuration and OIDC transaction store rather than registering a duplicate configuration. Callback processing correlates OIDC state with the matching configuration.
 - Implemented on `main`: API clients attach an explicit `customer` or `staff` identity context. The bearer interceptor fails closed when the context is absent and never chooses the first configuration implicitly.
 - Implemented on `main`: Spring Security uses a fixed issuer-to-authentication-manager allowlist. Each issuer has its own JWK Set URI, issuer validation, audience validation and role converter. CUSTOMER is granted only for the customer issuer; staff roles only for the staff issuer.
 - The identity mapping schema already identifies principals by issuer and subject. Preserve that model; do not collapse subjects across realms or treat equal subject strings as the same identity.
 - API error behavior remains fail-closed and must not disclose identity existence.
 
-The implementation uses the pinned `angular-auth-oidc-client` 22.0.3 multi-configuration API and Spring Security's `JwtIssuerAuthenticationManagerResolver`. Automated local compilation/tests and live Keycloak-to-API acceptance remain pending; this implementation record does not claim they have passed.
+The implementation uses the pinned `angular-auth-oidc-client` 22.0.3 multi-configuration API and Spring Security's `JwtIssuerAuthenticationManagerResolver`. The 2026-12-25 frontend validation and positive live browser/API paths are recorded below; the required negative security and full dual-realm integration checks remain outstanding.
 
+## Implementation evidence update — 2026-12-25
+
+- The user-run frontend validation on GitHub main commit `9958d3cb4b2e192e9092cd2dc445933975490544` passed 152 tests across 22 files, Angular production build, dependency audit with zero vulnerabilities, and `git diff --check`.
+- The user reported successful browser signin through both staff and customer entry points, with role-appropriate navigation and no duplicate OIDC configuration warning.
+- The user completed public customer registration and authenticated EOP onboarding; the application displayed `PENDING_APPROVAL`.
+- The user then completed staff ADMINISTRATOR review/approval, suspension and reactivation. The detail view showed the expected states and retained the three decision events with actor/time.
+- Source inspection confirms Spring Security uses a fixed two-issuer authentication-manager allowlist, issuer-specific JWK Set URI/audience validation and issuer-specific role allowlists. Angular uses explicit customer/staff API identity contexts and role extraction scoped to the corresponding authenticated configuration.
+- These observations are positive acceptance evidence only. They do not establish wrong-issuer/cross-realm denial, exact live token claims, verified-email enforcement, duplicate-registration feedback, all callback/logout/session-isolation cases, or the complete dual-realm Testcontainers matrix. Those remain required verification items.
+
+See [2026-12-25 browser acceptance evidence](../../roadmap/browser-acceptance-2026-12-25.md) and [Phase 1 impact audit](../keycloak-multi-realm-impact-audit.md).
 ## Migration and rollout safeguards
 
 1. Inventory current realm users, service accounts, role mappings, clients, redirect URIs, and any existing EOP identity links before changing or removing roles. Do not assume the realm contains no users merely because the committed export omits users.
