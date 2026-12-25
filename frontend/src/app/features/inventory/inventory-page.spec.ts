@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { CatalogApiClient, InventoryApiClient } from '../../core/api';
 import { InventoryPage } from './inventory-page';
@@ -10,6 +10,10 @@ describe('InventoryPage', () => {
       { productId: 'product-1', onHand: 12, reserved: 2, available: 10 },
     ],
     page: 0, size: 20, totalElements: 1, totalPages: 1,
+  };
+  const emptyBalances = {
+    content: [] as typeof balances.content,
+    page: 0, size: 20, totalElements: 0, totalPages: 0,
   };
   let inventory: { list: ReturnType<typeof vi.fn>; openBalance: ReturnType<typeof vi.fn>; adjust: ReturnType<typeof vi.fn> };
   let catalog: { get: ReturnType<typeof vi.fn> };
@@ -56,6 +60,25 @@ describe('InventoryPage', () => {
     expect(catalog.get).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).toContain('Nenhum saldo de estoque cadastrado.');
     expect(fixture.nativeElement.textContent).not.toContain('Carregando saldos...');
+  });
+
+
+  it('updates the empty state after an asynchronous inventory response', async () => {
+    const response = new Subject<typeof emptyBalances>();
+    inventory.list.mockReturnValue(response.asObservable());
+    const fixture = TestBed.createComponent(InventoryPage);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).toContain('Carregando saldos...');
+
+    response.next(emptyBalances);
+    response.complete();
+    await fixture.whenStable();
+
+    expect(fixture.componentInstance.loading).toBe(false);
+    expect(fixture.nativeElement.textContent).toContain('Nenhum saldo de estoque cadastrado.');
+    expect(fixture.nativeElement.textContent).not.toContain('Carregando saldos...');
+    expect(catalog.get).not.toHaveBeenCalled();
   });
 
   it('validates the sign of adjustments before calling the API', () => {
