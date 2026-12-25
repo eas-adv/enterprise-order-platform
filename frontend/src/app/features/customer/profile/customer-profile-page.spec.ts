@@ -175,7 +175,7 @@ describe('CustomerProfilePage', () => {
 
     const email = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#email');
     const saveButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[type="submit"]');
-    expect(fixture.componentInstance.state).toBe('saving');
+    expect(fixture.componentInstance.state()).toBe('saving');
     expect(email?.matches(':disabled')).toBe(true);
     expect(saveButton?.disabled).toBe(true);
 
@@ -184,7 +184,7 @@ describe('CustomerProfilePage', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.state).toBe('ready');
+    expect(fixture.componentInstance.state()).toBe('ready');
 
     const restoredFields = (fixture.nativeElement as HTMLElement).querySelector<HTMLFieldSetElement>('.profile-fields');
     const restoredEmail = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#email');
