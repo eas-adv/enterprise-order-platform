@@ -24,6 +24,8 @@
 
 ## Automated validation context
 
-The latest user-run frontend validation on commit `9958d3cb4b2e192e9092cd2dc445933975490544` passed 152 tests across 22 files, Angular production build, `npm audit --audit-level=low` with zero vulnerabilities, and `git diff --check`; the local checkout was clean and synchronized to `origin/main`. This is frontend validation evidence, not a fresh backend `./mvnw -B clean verify` run or a full integrated test matrix. See the execution log entry for 2026-12-25.
+The manual browser observations above were reported against the application before the subsequent catalog/inventory and frontend validation increments; they must not be interpreted as browser acceptance of features not exercised in that run.
+
+**Subsequent automated validation (2026-12-25):** at GitHub `main` commit `4a204f50edaa03635b4bfaf3b1efc0aaa5919d64`, the user ran backend `./mvnw -B clean verify` (214 tests, zero failures/errors/skips, BUILD SUCCESS), focused `ModuleBoundaryTest` (14/14), and frontend `npm ci`, 165 tests across 24 files, Angular production build and `npm audit --audit-level=low` (zero vulnerabilities). `git diff --check` passed; local `main` was synchronized and clean. Logs: `step-09-backend-verify-20261225-112501.log`, `step-09-module-boundary-20261225-112359.log` and `step-09-inventory-catalog-frontend-20261225-112945.log`. These automated results do not extend the manual browser scope above and do not constitute the integrated Stage 06 acceptance matrix.
 
 No GitHub Actions workflow was triggered.
