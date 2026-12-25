@@ -1,7 +1,7 @@
 # Frontend API Integration Contract Inventory
 
-- **Review date:** 2026-12-21.
-- **Source revision:** GitHub `main` customer-administration backend validation commit `1f5367d710bf3aa1ba7dc88d547e38a48ffcd624`.
+- **Review date:** 2026-12-25.
+- **Source revision:** GitHub `main` implementation and local-validation baseline `4a204f50edaa03635b4bfaf3b1efc0aaa5919d64`.
 - **Purpose:** source-backed inventory of implemented endpoints plus approved target contracts for the Stage 06 Angular client. This document is not a substitute for generated OpenAPI.
 - **Status (reconciled 2026-12-25):** Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from current source. ADR 0012 administrator queue/detail/decision/history and authenticated customer onboarding endpoints are implemented and included in the user's successful backend `./mvnw -B clean verify` at commit `4a204f50edaa03635b4bfaf3b1efc0aaa5919d64` (214 tests, zero failures/errors/skips). Angular API clients and feature pages are implemented; current frontend validation passed 165 tests/24 files, production build and zero-vulnerability npm audit. This contract is an implementation inventory, not evidence of complete live browser acceptance; see the Stage 06 acceptance matrix for remaining role-specific workflows.
 
