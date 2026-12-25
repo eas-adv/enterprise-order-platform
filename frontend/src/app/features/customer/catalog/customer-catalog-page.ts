@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { combineLatest, filter, take } from 'rxjs';
 import { mapApiError } from '../../../core/http/api-error';
 import {
@@ -123,6 +123,7 @@ export class CustomerCatalogPage implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly catalogApi = inject(CatalogApiClient);
   private readonly inventoryApi = inject(InventoryApiClient);
+  private readonly changeDetector = inject(ChangeDetectorRef);
 
   private identity: AuthIdentity = 'customer';
 
@@ -142,6 +143,7 @@ export class CustomerCatalogPage implements OnInit {
     ).subscribe(([customerRoles]) => {
       this.identity = customerRoles.includes('CUSTOMER') ? 'customer' : 'staff';
       this.loadProducts(0);
+      this.changeDetector.markForCheck();
     });
   }
 
@@ -161,6 +163,7 @@ export class CustomerCatalogPage implements OnInit {
         if (response.content.length === 0) {
           this.items = [];
           this.loading = false;
+          this.changeDetector.markForCheck();
           return;
         }
 
@@ -177,22 +180,26 @@ export class CustomerCatalogPage implements OnInit {
               if (!balance) {
                 this.errorMessage = 'A disponibilidade de um produto não pôde ser associada ao catálogo. Tente novamente.';
                 this.loading = false;
+                this.changeDetector.markForCheck();
                 return;
               }
               joined.push({ product, balance });
             }
             this.items = joined;
             this.loading = false;
+            this.changeDetector.markForCheck();
           },
           error: (error: unknown) => {
             this.errorMessage = mapApiError(error).message;
             this.loading = false;
+            this.changeDetector.markForCheck();
           },
         });
       },
       error: (error: unknown) => {
         this.errorMessage = mapApiError(error).message;
         this.loading = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
