@@ -1,6 +1,6 @@
 import { HttpHeaders, HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import {
   CatalogApiClient,
@@ -102,6 +102,33 @@ describe('CustomerOrdersPage', () => {
     const addButtons = element.querySelectorAll<HTMLButtonElement>('.product-row .small-primary');
     expect(addButtons[0]?.disabled).toBe(false);
     expect(addButtons[1]?.disabled).toBe(true);
+  });
+
+  it('renders products after an asynchronous catalog response', async () => {
+    const response = new Subject<{
+      content: ProductResponse[];
+      page: number;
+      size: number;
+      totalElements: number;
+      totalPages: number;
+    }>();
+    catalogApi.list.mockReturnValue(response.asObservable());
+
+    const fixture = TestBed.createComponent(CustomerOrdersPage);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Carregando produtos...');
+
+    response.next({
+      content: products,
+      page: 0,
+      size: 20,
+      totalElements: 2,
+      totalPages: 1,
+    });
+    await fixture.whenStable();
+
+    expect(fixture.nativeElement.textContent).toContain('Produto um');
+    expect(fixture.nativeElement.textContent).not.toContain('Carregando produtos...');
   });
 
   it('paginates product selection while retaining the existing cart', async () => {
