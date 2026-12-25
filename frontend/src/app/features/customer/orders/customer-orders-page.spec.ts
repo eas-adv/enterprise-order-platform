@@ -116,7 +116,7 @@ describe('CustomerOrdersPage', () => {
 
     const fixture = TestBed.createComponent(CustomerOrdersPage);
     fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Carregando produtos...');
+    expect(fixture.nativeElement.textContent).toContain('Carregando catálogo e disponibilidade...');
 
     response.next({
       content: products,
