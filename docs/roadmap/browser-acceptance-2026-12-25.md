@@ -45,3 +45,59 @@ The user also ran the frontend validation at this commit: `npm ci --no-audit --n
 
 **Acceptance interpretation:** native OIDC session storage, same-tab reload persistence, absence of localStorage persistence, and logout behavior are now verified by user-reported browser evidence. This does not close ST-06-05 or the two-realm acceptance as a whole. Duplicate-registration feedback, live verified-email registration enforcement, exact live token claims, cross-realm negative API authorization, callback/session isolation edge cases, and live INVENTORY_OPERATOR/FULFILLMENT_OPERATOR sessions remain open. The browser result does not claim a production security assessment.
 
+## Subsequent effective Keycloak runtime and live API authorization audit — 2026-12-25
+
+This read-only audit was performed after the browser and native session-storage checks above. It used the running local Keycloak and backend; no realm, client, user, credential, database, volume, or application configuration was changed.
+
+### Effective runtime configuration
+
+- The customer realm was enabled, with public registration and email verification enabled. Its effective default composite role included CUSTOMER.
+- The staff realm was enabled, with public registration disabled. Its default composite role excluded CUSTOMER; the staff application roles were ADMINISTRATOR, INVENTORY_OPERATOR, and FULFILLMENT_OPERATOR.
+- The inspected customer identities were segregated in the customer realm and had CUSTOMER. The inspected admin, fulfillment, and inventory identities were in the staff realm and had only their respective staff roles.
+- Both public OIDC clients passed all 12 scripted checks, including Authorization Code/Standard Flow, PKCE S256, no Implicit Flow, no Direct Access Grants, no service accounts, localhost redirect/web origin, and their own API audience mapper.
+- The versioned realm exports set Authorization Services disabled. The corresponding runtime authorization-resource endpoints returned HTTP 404, consistent with no Authorization Services resource server being configured.
+
+### Actual Keycloak-issued token claims
+
+The two already-authenticated browser sessions supplied current access tokens. Their decoded identity-bound claims matched the intended trust boundaries:
+
+| Claim | Customer session | Staff session |
+|---|---|---|
+| Issuer | Customer realm | Staff realm |
+| Audience | Customer API | Staff API |
+| Authorized party | Customer web client | Staff web client |
+| Realm role | CUSTOMER | ADMINISTRATOR |
+
+The customer token also reported `email_verified: true`. Bearer tokens and personal profile claims are deliberately excluded from this report.
+
+### Live API authorization matrix
+
+The real tokens were sent to the running Spring Boot backend. All four requests produced the expected status:
+
+| Principal | Endpoint | Expected | Actual |
+|---|---|---:|---:|
+| CUSTOMER | `GET /api/customers/me/onboarding` | 200 | 200 |
+| CUSTOMER | `GET /api/admin/customers` | 403 | 403 |
+| ADMINISTRATOR | `GET /api/admin/customers` | 200 | 200 |
+| ADMINISTRATOR | `GET /api/customers/me/onboarding` | 403 | 403 |
+
+The administrative endpoint returned an empty page (`totalElements: 0`), consistent with the queue state at the time. Successful backend acceptance of both bearer tokens also exercised the configured JWT issuer, signature/JWKS, time-claim, and audience validation.
+
+The initial combined run had a transcription error in the staff token and returned 401 for its two staff requests; those results were not treated as authorization evidence. The staff token was then retested using the exact original token, and both expected results (200 and 403) passed.
+
+### Automated dual-realm integration
+
+The user-run `KeycloakEndToEndIntegrationTest` completed with 3 tests, 0 failures, 0 errors, and 0 skipped. It uses Keycloak-issued tokens from both realms and verifies the positive and cross-realm-denial endpoint paths. Log: `cross-realm-business-endpoints-20261225-141113.log`.
+
+### Evidence logs
+
+- `keycloak-effective-realm-inspection-20261225-141642.log`
+- `keycloak-default-roles-inspection-20261225-141748.log`
+- `keycloak-oidc-clients-complete-inspection-20261225-142027.log`
+- `keycloak-authorization-services-audit-20261225-142116.log`
+- `keycloak-current-realm-identities-20261225-142242.log`
+- `cross-realm-business-endpoints-20261225-141113.log`
+- `keycloak-live-cross-realm-authorization-20261225-144413.log`
+- `keycloak-live-staff-token-retest-20261225-144455.log`
+
+**Acceptance boundary:** the live matrix establishes the tested real-token endpoint/role combinations. It does not establish every endpoint, deliberately forged role claims, unknown issuers, wrong audiences, invalid signatures, expired tokens, every browser callback/logout edge case, or production security readiness. No runtime or persistent Keycloak state was changed.
