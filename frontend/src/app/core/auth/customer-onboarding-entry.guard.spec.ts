@@ -7,12 +7,12 @@ import { customerOnboardingEntryGuard } from './customer-onboarding-entry.guard'
 
 describe('customerOnboardingEntryGuard', () => {
   let onboarding: ReturnType<typeof vi.fn>;
-  let roles: string[];
-  let staffAuthenticated: boolean;
+  let customerRoles: string[];
+  let staffRoles: string[];
 
   beforeEach(() => {
-    roles = ['CUSTOMER'];
-    staffAuthenticated = false;
+    customerRoles = ['CUSTOMER'];
+    staffRoles = [];
     onboarding = vi.fn().mockReturnValue(of({
       state: 'NOT_STARTED',
       customer: null,
@@ -23,8 +23,8 @@ describe('customerOnboardingEntryGuard', () => {
         {
           provide: AuthService,
           useValue: {
-            roles$: of(roles),
-            staffIsAuthenticated$: of(staffAuthenticated),
+            customerRoles$: of(customerRoles),
+            staffRoles$: of(staffRoles),
           },
         },
         { provide: CustomersApiClient, useValue: { getOnboardingState: onboarding } },
@@ -32,72 +32,42 @@ describe('customerOnboardingEntryGuard', () => {
     });
   });
 
-  function execute(routeRoles?: string[]) {
+  function execute(identity?: 'customer' | 'staff' | 'either') {
     const route = {
-      data: routeRoles ? { roles: routeRoles } : {},
+      data: identity ? { identity } : {},
     } as unknown as ActivatedRouteSnapshot;
     return TestBed.runInInjectionContext(() =>
       customerOnboardingEntryGuard(route, {} as never),
     );
   }
 
-  async function resolveGuard(routeRoles?: string[]): Promise<unknown> {
-    return firstValueFrom(execute(routeRoles) as import('rxjs').Observable<boolean | import('@angular/router').UrlTree>);
+  async function resolveGuard(identity?: 'customer' | 'staff' | 'either'): Promise<unknown> {
+    return firstValueFrom(
+      execute(identity) as import('rxjs').Observable<boolean | import('@angular/router').UrlTree>,
+    );
   }
 
   it('redirects a customer without a registration to the onboarding page', async () => {
-    expect(await resolveGuard()).toEqual(TestBed.inject(Router).parseUrl('/cadastro'));
+    expect(await resolveGuard('customer')).toEqual(
+      TestBed.inject(Router).parseUrl('/cadastro'),
+    );
   });
 
   it('redirects a customer with a pending request to the onboarding status page', async () => {
     onboarding.mockReturnValue(of({ state: 'PENDING_APPROVAL', customer: null }));
-    expect(await resolveGuard()).toEqual(TestBed.inject(Router).parseUrl('/cadastro'));
+    expect(await resolveGuard('customer')).toEqual(
+      TestBed.inject(Router).parseUrl('/cadastro'),
+    );
   });
 
   it('allows an active customer to enter the application', async () => {
     onboarding.mockReturnValue(of({ state: 'ACTIVE', customer: null }));
-    expect(await resolveGuard()).toBe(true);
+    expect(await resolveGuard('customer')).toBe(true);
   });
 
-  it('does not call the onboarding API for a non-customer role', async () => {
-    roles = ['ADMINISTRATOR'];
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        {
-          provide: AuthService,
-          useValue: { roles$: of(roles), staffIsAuthenticated$: of(false) },
-        },
-        { provide: CustomersApiClient, useValue: { getOnboardingState: onboarding } },
-      ],
-    });
-    expect(await resolveGuard()).toBe(true);
-    expect(onboarding).not.toHaveBeenCalled();
-  });
-
-  it('allows staff to enter the home page without customer onboarding redirection', async () => {
-    roles = ['FULFILLMENT_OPERATOR'];
-    staffAuthenticated = true;
-    TestBed.resetTestingModule();
-    TestBed.configureTestingModule({
-      providers: [
-        provideRouter([]),
-        {
-          provide: AuthService,
-          useValue: { roles$: of(roles), staffIsAuthenticated$: of(true) },
-        },
-        { provide: CustomersApiClient, useValue: { getOnboardingState: onboarding } },
-      ],
-    });
-
-    expect(await resolveGuard()).toBe(true);
-    expect(onboarding).not.toHaveBeenCalled();
-  });
-
-  it('prioritizes an authenticated staff session on routes shared with staff', async () => {
-    roles = ['CUSTOMER', 'FULFILLMENT_OPERATOR'];
-    staffAuthenticated = true;
+  it('does not call the onboarding API for a non-customer identity', async () => {
+    customerRoles = [];
+    staffRoles = ['ADMINISTRATOR'];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -105,25 +75,21 @@ describe('customerOnboardingEntryGuard', () => {
         {
           provide: AuthService,
           useValue: {
-            roles$: of(roles),
-            staffIsAuthenticated$: of(true),
+            customerRoles$: of(customerRoles),
+            staffRoles$: of(staffRoles),
           },
         },
         { provide: CustomersApiClient, useValue: { getOnboardingState: onboarding } },
       ],
     });
 
-    expect(await resolveGuard([
-      'CUSTOMER',
-      'FULFILLMENT_OPERATOR',
-      'ADMINISTRATOR',
-    ])).toBe(true);
+    expect(await resolveGuard('staff')).toBe(true);
     expect(onboarding).not.toHaveBeenCalled();
   });
 
-  it('continues enforcing onboarding on customer-only routes even when staff is also authenticated', async () => {
-    roles = ['CUSTOMER', 'FULFILLMENT_OPERATOR'];
-    staffAuthenticated = true;
+  it('allows staff to enter a shared route without customer onboarding', async () => {
+    customerRoles = [];
+    staffRoles = ['FULFILLMENT_OPERATOR'];
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
@@ -131,20 +97,53 @@ describe('customerOnboardingEntryGuard', () => {
         {
           provide: AuthService,
           useValue: {
-            roles$: of(roles),
-            staffIsAuthenticated$: of(true),
+            customerRoles$: of(customerRoles),
+            staffRoles$: of(staffRoles),
           },
         },
         { provide: CustomersApiClient, useValue: { getOnboardingState: onboarding } },
       ],
     });
 
-    expect(await resolveGuard(['CUSTOMER'])).toEqual(TestBed.inject(Router).parseUrl('/cadastro'));
+    expect(await resolveGuard('either')).toBe(true);
+    expect(onboarding).not.toHaveBeenCalled();
+  });
+
+  it('checks onboarding for the customer identity on a shared route', async () => {
+    customerRoles = ['CUSTOMER'];
+    staffRoles = [];
+    expect(await resolveGuard('either')).toEqual(
+      TestBed.inject(Router).parseUrl('/cadastro'),
+    );
     expect(onboarding).toHaveBeenCalledTimes(1);
   });
 
   it('routes to onboarding when the initial status request fails so the page can show retry feedback', async () => {
     onboarding.mockReturnValue(throwError(() => new Error('offline')));
-    expect(await resolveGuard()).toEqual(TestBed.inject(Router).parseUrl('/cadastro'));
+    expect(await resolveGuard('customer')).toEqual(
+      TestBed.inject(Router).parseUrl('/cadastro'),
+    );
+  });
+
+  it('does not enforce onboarding for an unauthenticated public home visit', async () => {
+    customerRoles = [];
+    staffRoles = [];
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [
+        provideRouter([]),
+        {
+          provide: AuthService,
+          useValue: {
+            customerRoles$: of(customerRoles),
+            staffRoles$: of(staffRoles),
+          },
+        },
+        { provide: CustomersApiClient, useValue: { getOnboardingState: onboarding } },
+      ],
+    });
+
+    expect(await resolveGuard()).toBe(true);
+    expect(onboarding).not.toHaveBeenCalled();
   });
 });
