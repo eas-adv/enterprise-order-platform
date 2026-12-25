@@ -81,7 +81,7 @@ Two independent Keycloak installations, independent Keycloak databases, separate
 - The identity mapping schema already identifies principals by issuer and subject. Preserve that model; do not collapse subjects across realms or treat equal subject strings as the same identity.
 - API error behavior remains fail-closed and must not disclose identity existence.
 
-The implementation uses the pinned `angular-auth-oidc-client` 22.0.3 multi-configuration API and Spring Security's `JwtIssuerAuthenticationManagerResolver`. The 2026-12-25 frontend validation, effective Keycloak runtime inspection, dual-realm Testcontainers test, and positive/negative live API authorization checks are recorded below. Additional forged-claim, unknown-issuer, wrong-audience, invalid-signature, expiry, and browser edge-case checks remain separate verification items.
+The implementation uses the pinned `angular-auth-oidc-client` 22.0.3 multi-configuration API and Spring Security's `JwtIssuerAuthenticationManagerResolver`. The 2026-12-25 frontend validation, effective Keycloak runtime inspection, dual-realm Testcontainers tests, and positive/negative live API authorization checks are recorded below. Forged opposite-realm role claims are now covered by a passing Keycloak-issued-token integration test. Unknown-issuer, wrong-audience, invalid-signature and expiry rejection have dedicated automated coverage; remaining browser callback/session-isolation and broader endpoint checks are tracked separately.
 
 ## Implementation evidence update — 2026-12-25
 
@@ -105,7 +105,7 @@ The following additional evidence was collected against the running local Keyclo
 - **Evidence logs:** `keycloak-effective-realm-inspection-20261225-141642.log`, `keycloak-default-roles-inspection-20261225-141748.log`, `keycloak-oidc-clients-complete-inspection-20261225-142027.log`, `keycloak-authorization-services-audit-20261225-142116.log`, `keycloak-current-realm-identities-20261225-142242.log`, `cross-realm-business-endpoints-20261225-141113.log`, `keycloak-live-cross-realm-authorization-20261225-144413.log`, and `keycloak-live-staff-token-retest-20261225-144455.log`.
 - **Automated dual-realm integration:** the user also ran `KeycloakEndToEndIntegrationTest` with 3 tests, 0 failures, 0 errors, and 0 skipped. The test uses Keycloak-issued tokens from both realms and verifies the corresponding positive and cross-realm-denial endpoint paths. Log: `cross-realm-business-endpoints-20261225-141113.log`.
 
-**Acceptance boundary:** the live four-request matrix proves the tested endpoint/role combinations for the unmodified real tokens. It does not prove rejection of deliberately forged cross-realm role claims, unknown issuers, wrong audiences, invalid signatures, expired tokens, every API endpoint, all callback/logout combinations, or production security readiness. No Keycloak realm, user, credential, database, volume, or application runtime configuration was changed during this read-only audit.
+**Acceptance boundary:** the live four-request matrix proves the tested endpoint/role combinations for the unmodified real tokens. The additional automated test described below separately proves that opposite-realm role claims embedded in valid Keycloak-issued tokens are filtered and do not authorize the opposite business endpoint. Dedicated automated tests cover unknown issuers, wrong audiences, invalid signatures and expired tokens. This evidence does not cover every API endpoint, every administrator lifecycle mutation, all callback/logout combinations, or production security readiness. No live Keycloak realm, user, credential, database, volume, or application runtime configuration was changed.
 ## Migration and rollout safeguards
 
 1. Inventory current realm users, service accounts, role mappings, clients, redirect URIs, and any existing EOP identity links before changing or removing roles. Do not assume the realm contains no users merely because the committed export omits users.
@@ -124,8 +124,8 @@ The following additional evidence was collected against the running local Keyclo
 - A staff-realm identity receives only its assigned staff role(s) and never CUSTOMER.
 - The backend accepts customer tokens only for customer-authorized operations and staff tokens only for staff-authorized operations. **Verified:** the four positive/negative live endpoint combinations and corresponding dual-realm Testcontainers integration paths described above.
 - Unknown issuer, wrong audience, invalid signature, expired token, and malformed claims must be rejected. **Explicit negative-token test evidence remains outstanding.**
-- Customer onboarding rejects a staff-realm token even if its claims are manipulated to include CUSTOMER. **A forged-role-claim test remains outstanding.**
-- Administrative endpoints reject customer-realm tokens even if their claims are manipulated to include ADMINISTRATOR. **A forged-role-claim test remains outstanding.**
+- Customer onboarding rejects a staff-realm token even when the valid staff-realm token contains an additional CUSTOMER role claim. **Verified by the 2026-12-25 Testcontainers integration test:** the token maps only to staff authorities and receives HTTP 403 from the customer onboarding endpoint.
+- The administrator customer queue rejects a customer-realm token even when the valid customer-realm token contains an additional ADMINISTRATOR role claim. **Verified by the 2026-12-25 Testcontainers integration test:** the token maps only to CUSTOMER and receives HTTP 403 from `GET /api/admin/customers`. Negative authorization of every administrator lifecycle mutation route remains part of broader endpoint coverage.
 - Existing `(iss, sub)` identity mapping and ACTIVE-only commercial eligibility remain enforced.
 - Browser tests prove distinct customer Signup/Signin and staff Signin flows, callbacks, logout, and route access without cross-session confusion.
 - Testcontainers integration uses both realms and real Keycloak-issued tokens. No real customer account is created during early infrastructure or role-assignment experiments.
@@ -148,3 +148,12 @@ The following additional evidence was collected against the running local Keyclo
 ## Revisit conditions
 
 Revisit the single-installation deployment if a documented threat model, compliance obligation, availability target, or operational requirement demands independent Keycloak processes, databases, networks, or administrative control planes. Do not introduce a second installation solely to claim stronger security without defining and validating the additional isolation boundary.
+
+
+## Forged cross-realm role-claim verification — 2026-12-25
+
+The user synchronized GitHub `main` to `b3f2b3185b4a9dca5929a6cd58253aedf0f069f0` and ran `./mvnw -B -Dtest=KeycloakEndToEndIntegrationTest test` from `backend/` with JDK 25. The test passed: 3 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`; final validation marker `VALIDATION=PASS`.
+
+The test adds an opposite-realm application role to each ephemeral Keycloak fixture and exposes it in the issued token. A customer-realm token containing CUSTOMER and ADMINISTRATOR receives only `ROLE_CUSTOMER`; it succeeds on customer onboarding and receives 403 from the administrator queue. A staff-realm token containing ADMINISTRATOR and CUSTOMER receives only `ROLE_ADMINISTRATOR`; it succeeds on the administrator queue and receives 403 from customer onboarding. This demonstrates issuer-scoped role conversion against valid tokens issued by the real Keycloak 26.8.3 Testcontainers instance, not merely a unit-test JWT mock.
+
+The added role assignments are confined to ephemeral Testcontainers realm imports. No live realm, real user, credential, database, volume, runtime setting or production source was changed. This evidence does not claim denial across every administrator mutation endpoint or complete browser/production security acceptance. Log: `~/.local/state/enterprise-order-platform/validation/cross-realm-forged-roles-20261225-154318.log`.
