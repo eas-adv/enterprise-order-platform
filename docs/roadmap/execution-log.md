@@ -766,3 +766,12 @@ This log records actual repository changes and validation evidence for the eight
 - **Presentation cleanup:** the duplicate Back to Login link inside the generic alert was removed; the standard footer Back to Login link remains, and the password-recovery link remains in the alert when enabled. GitHub main commit: 713c78851443a1acd42e7a04601e0ee2c3c3be36. This visual-only change has not yet been synchronized, rolled out to the local Keycloak container, or browser-confirmed. No staff theme, realm configuration, user, credential, PostgreSQL data, or application source was changed.
 - **Acceptance impact:** duplicate-feedback browser evidence is positive for the combined-duplicate case, but ST-06-05 remains Partially verified pending individual duplicate cases, ordinary validation-error behavior, callback/session-isolation and live role-session checks. Stage 06 remains open; no overall frontend or security closure is claimed.
 - **CI policy:** no GitHub Actions workflow was triggered.
+
+
+## 2026-12-25 — Stage 05 closure synchronization reconfirmed
+
+- **Purpose:** reconcile the Stage 05 plan and acceptance matrix with the already-recorded Stage 5.7 formal closure and the user's subsequent repository synchronization.
+- **Historical technical acceptance retained:** the JDK 25.0.5.1 `./mvnw -B clean verify` from 2026-12-17 passed with **179 tests, 0 failures, 0 errors, 0 skipped; BUILD SUCCESS; exit code 0**. The complete Flyway V1–V8 chain, PostgreSQL 19 and Keycloak 26.8.3 Testcontainers, transactional/concurrency, security/ownership/audit and module-isolation evidence remain the technical acceptance basis. This documentation reconciliation does not rerun or misdate that test.
+- **Formal closure:** Stage 05 was already formally closed in the Stage 5.7 record after local synchronization at `28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a`. On 2026-12-25, the user subsequently confirmed local branch `main`, clean working tree and `HEAD == origin/main == 39d5a43bfddd494e6a03100fe1b7405c04899eae`; this later clean synchronization reconfirms the repository is current and supersedes the older synchronization checkpoint as the latest repository state.
+- **Documentation impact:** Stage 05 plan and ST-05-07 acceptance status now consistently say **Completed / Verified**. Stage 06 remains independently in progress; no Stage 06 acceptance criterion is closed by this Stage 05 reconciliation.
+- **CI policy:** no GitHub Actions workflow was triggered.
