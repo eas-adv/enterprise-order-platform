@@ -2,7 +2,7 @@
 
 A portfolio-grade order-management MVP built with Java, Spring Boot, Angular, and PostgreSQL. The project prioritizes business correctness, explicit module boundaries, transactional integrity, security fundamentals, automated verification, and reproducible local development. It is not represented as production-ready.
 
-> **Project status (2026-12-20):** Backend MVP Stage 05 is formally closed. The Angular 22 application, browser OIDC signin, role-aware navigation and shared API integration are implemented; customer/staff workflows and live browser/API acceptance remain in progress. The approved customer journey is a public Angular Home with Signup and Signin, Keycloak native self-registration/authentication, complementary EOP commercial-profile completion, resumable PostgreSQL account creation and administrator approval (ADR 0012). The legacy manual-subject page/API have been replaced/removed in source; the complete public self-service journey and its live browser acceptance remain in progress.
+> **Project status (2026-12-25):** Backend MVP Stage 05 is formally closed. The Angular 22 application, customer/staff OIDC entry points, role-aware navigation, shared API integration, public customer signup, authenticated customer onboarding and administrator customer lifecycle UI are implemented. User-run frontend validation on `main` commit `9958d3c` passed 152 tests across 22 files, production build and dependency audit (0 vulnerabilities). A live browser run exercised staff signin, customer signin, public customer registration, onboarding to `PENDING_APPROVAL`, administrator approval, suspension and reactivation with visible decision history. Stage 06 remains in progress: email-verification/duplicate-signup behavior, token-level and cross-realm negative authorization, onboarding resumption/retry, remaining catalog/order/inventory/fulfillment workflows, and integrated quality/handoff checks remain open. See [Stage 06](docs/roadmap/stage-06-frontend.md), [Acceptance Matrix](docs/roadmap/acceptance-matrix.md), and [2026-12-25 browser evidence](docs/roadmap/browser-acceptance-2026-12-25.md).
 
 ## Product vision
 
@@ -16,7 +16,7 @@ Provide a reliable platform for managing customers, products, inventory, and ord
 | Maven Wrapper | Wrapper implementation 3.3.4; Maven distribution 3.10.3 | Committed under backend/.mvn and backend/mvnw* |
 | Frontend | Node.js 24.x, Angular 22, TypeScript 6.0.x, supported RxJS 7.x | Workspace, lockfile, OIDC signin and shared API integration implemented; Stage 06 workflows in progress |
 | Database | PostgreSQL 19 | Compose infrastructure and backend persistence implemented |
-| Identity | Keycloak 26.8.3, OIDC | One installation with customer and staff realms is the accepted target (ADR 0013); current source remains single-realm/single-issuer until the implementation increment is validated |
+| Identity | Keycloak 26.8.3, OIDC | One installation with customer and staff realms is the accepted target (ADR 0013); Angular customer/staff entry points and the live positive browser flows were exercised on 2026-12-25. Token-level issuer/role isolation and cross-realm negative acceptance remain open |
 | Migrations | Flyway, one global version sequence | V1–V8 implemented and exercised in Stage 5.7 verification |
 | Backend tests | JUnit 5, Mockito, Testcontainers, ArchUnit | 179 tests passed in consolidated local verification |
 | Frontend tests | Angular 22-supported tooling, Vitest 5 and jsdom | Implemented and locally validated for current frontend increments |
@@ -85,4 +85,4 @@ The eight-stage roadmap and current status are maintained in [Implementation pla
 License to be selected before external reuse or distribution.
 
 
-The accepted identity target separates public customer self-registration from staff authentication using two realms in the existing Keycloak installation. See [ADR 0013](docs/architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md) and the [Phase 1 impact audit](docs/architecture/keycloak-multi-realm-impact-audit.md). This architecture is documented but not yet implemented; the current application still uses one issuer.
+The accepted identity target separates public customer self-registration from staff authentication using two realms in the existing Keycloak installation. Positive customer/staff browser flows were exercised on 2026-12-25; this does not by itself prove every token-level or negative security criterion. See [ADR 0013](docs/architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md), the [Phase 1 impact audit](docs/architecture/keycloak-multi-realm-impact-audit.md), and the [browser acceptance report](docs/roadmap/browser-acceptance-2026-12-25.md).
