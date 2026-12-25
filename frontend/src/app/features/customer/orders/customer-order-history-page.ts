@@ -329,6 +329,7 @@ export class CustomerOrderHistoryPage implements OnInit {
       error: (error: unknown) => {
         this.completionError = mapApiError(error).message;
         this.completionLoading = false;
+        this.changeDetector.markForCheck();
       },
     });
   }
