@@ -317,7 +317,6 @@ class InventoryApplicationIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertTrue(operatorBody.contains(inactive.toString()));
         assertTrue(operatorBody.contains("\"status\":\"INACTIVE\""));
-        assertTrue(operatorBody.contains("\\"status\\":\\"INACTIVE\\""));
     }
 
     @Test
