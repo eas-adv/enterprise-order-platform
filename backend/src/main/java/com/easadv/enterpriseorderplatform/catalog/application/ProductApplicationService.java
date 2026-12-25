@@ -82,7 +82,7 @@ public class ProductApplicationService implements ProductDirectory, CatalogInven
                 request.page(), request.size(), request.sortBy(), request.direction()));
         return new CatalogInventoryProductPage(page.content().stream()
                 .map(product -> new CatalogInventoryProduct(product.id(), product.sku(),
-                        product.description(), product.status()))
+                        product.description(), product.status().name()))
                 .toList(), page.page(), page.size(), page.totalElements(), page.totalPages());
     }
 
