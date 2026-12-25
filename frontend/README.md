@@ -2,9 +2,32 @@
 
 Angular browser application for the Enterprise Order Platform.
 
-The Angular workspace, responsive application shell, Portuguese navigation, OIDC login/logout integration, role-aware routing and shared typed API integration are implemented. Browser authentication uses Keycloak Authorization Code + PKCE through `angular-auth-oidc-client`; the accepted OIDC session uses the library's tab-scoped `sessionStorage` behavior. Steps 01–04 and 06–07 are accepted; Step 05 signin is accepted while the approved public signup extension remains pending. Step 08 (customer experience) remains in progress: customer profile self-service, active product/availability browsing, order placement, order history/details, customer-requested cancellation and customer completion-evidence presentation are implemented on `main`; live CUSTOMER API/browser workflows remain pending. The existing Step 10 administrator manual-subject provisioning/status page is a transitional implementation, not the approved target. Its 110-test/build/audit evidence at `36e7ebe700a8b2334d29b6f6a7da3181af9ab5cc` is historical and does not validate the new workflow. The approved target adds public Keycloak signup/signin, resumable authenticated customer-profile completion, and an ADMINISTRATOR-only paginated review/approval experience. Signup, onboarding APIs, customer review endpoints and approval UI remain pending implementation and acceptance. Steps 09 and 11 remain pending.
+## Current delivery status — 2026-12-25
 
-The authoritative scope, architecture, execution sequence and acceptance criteria are documented in the [Stage 06 — Angular Frontend plan](../docs/roadmap/stage-06-frontend.md).
+The frontend is implemented across the customer, inventory, administration and fulfillment workflows. The current source baseline is GitHub `main` commit `4a204f50edaa03635b4bfaf3b1efc0aaa5919d64`.
+
+Implemented route-level experiences include:
+
+- Public Home, customer Signup/Signin and staff Signin using separate Keycloak customer/staff OIDC configurations.
+- Authenticated customer onboarding and verification return.
+- Customer profile self-service.
+- Active product catalog and stock availability.
+- Customer order placement, order history/details, cancellation and own completion-evidence presentation.
+- Inventory balance listing, opening balance and authorized adjustments, including role-restricted inactive-product metadata.
+- Administrator customer review queue, detail, approval/rejection, suspension/reactivation and decision history.
+- Administrator catalog product creation, editing and activation/deactivation.
+- Staff processing queue, order details, start processing, fulfillment completion and completion-evidence read.
+
+The current implementation and validation status is not the same as complete browser acceptance. User-run local evidence at the current commit:
+
+- Backend `./mvnw -B clean verify`: 214 tests, zero failures/errors/skips, BUILD SUCCESS.
+- Focused `ModuleBoundaryTest`: 14/14 passed.
+- Frontend: `npm ci`; 24 Vitest files / 165 tests passed; production build passed; `npm audit --audit-level=low` reported zero vulnerabilities.
+- `git diff --check` passed; local `main` was synchronized with `origin/main` and clean.
+
+Live browser evidence already exists for customer/staff signin, public customer signup and onboarding to `PENDING_APPROVAL`, plus administrator approval, suspension and reactivation with decision history. Remaining browser/security acceptance includes verified-email and duplicate-identifier behavior; token/issuer/role and browser-storage inspection; negative cross-realm checks; customer profile/catalog/order workflows and onboarding resumption; catalog/inventory role workflows; administrator rejection and queue edge cases; live fulfillment; and the integrated accessibility/responsive regression. Stage 06 is not formally closed.
+
+The authoritative scope and remaining acceptance criteria are in the [Stage 06 plan](../docs/roadmap/stage-06-frontend.md), [Acceptance Matrix](../docs/roadmap/acceptance-matrix.md), [execution log](../docs/roadmap/execution-log.md), and [browser evidence](../docs/roadmap/browser-acceptance-2026-12-25.md).
 
 ## Technology baseline
 
@@ -22,130 +45,88 @@ The authoritative scope, architecture, execution sequence and acceptance criteri
 | jsdom | 31.3.0 |
 | angular-auth-oidc-client | 22.0.3 |
 
-Exact direct dependency versions are declared in `package.json`. The committed `package-lock.json` records the complete resolved dependency graph.
+Exact direct dependency versions are declared in `package.json`; `package-lock.json` records the resolved dependency graph.
 
-## Requirements
+## Requirements and installation
 
-Use the project-scoped Node.js version declared in `.nvmrc`.
+Use the project-scoped Node.js version from `.nvmrc`. Run from this directory:
 
 ```bash
 nvm install
 nvm use
 node --version
 npm --version
-```
-
-Expected runtime:
-- Node.js `v24.23.0`
-- npm `11.21.3`
-
-Do not change the machine-wide Node.js or Java defaults.
-
-## Installation
-
-Run commands from this directory:
-
-```bash
 npm ci
 ```
 
-Use `npm ci` for reproducible installations. Do not use a different package manager.
+Expected runtime: Node.js `v24.23.0`, npm `11.21.3`. Do not change machine-wide Node.js or Java defaults. Use `npm ci` for reproducible installs; do not use another package manager.
 
-## Development server
+## Development and production
 
 ```bash
 npm start
-```
-
-The development server is available at `http://localhost:4200`.
-
-## Production build
-
-```bash
 npm run build
 ```
 
-## Development build
+The development server is available at `http://localhost:4200`. The production API origin and OIDC authorities remain unset until approved deployment endpoints are supplied; production deployment is not enabled by the local-development configuration.
+
+## Tests and dependency audit
 
 ```bash
-npm run watch
+npx ng test --watch=false
+npm audit --audit-level=low
 ```
 
-## Tests
+The workspace uses Angular's supported unit-test builder with Vitest and jsdom. Do not use `npm test -- --run`; this workspace's test builder uses the Angular CLI command above.
 
-```bash
-npm test -- --no-watch --no-progress
-```
-
-The workspace uses Angular's supported unit-test builder with Vitest and jsdom.
-
-The latest accepted authentication/authorization increment (commit `c03f886`) passed 37 Vitest tests across 5 files; the production build and `git diff --check` also passed. Browser checks confirmed CUSTOMER navigation, denial of unauthenticated access to `/processamento`, logout behavior and session restoration after F5. Automated role-guard tests cover all four application roles; live browser role coverage is explicitly limited to CUSTOMER and unauthenticated flows. These tests do not establish shared API-client or business-workflow coverage.
-
-## Dependency security audit
-
-```bash
-npm audit
-```
-
-Review dependency advisories before introducing or upgrading packages.
-
-## Architecture guidelines
+## Architecture
 
 - Angular standalone components and strict TypeScript/template checking.
-- Feature-oriented application organization.
-- Angular-native state for the initial implementation.
+- Feature-oriented route-level organization and Angular-native state.
 - Vitest with jsdom for unit/component tests.
-- No server-side rendering, global state framework or visual component framework in this stage.
-- The frontend runs natively on Ubuntu, outside Docker.
-- Docker Compose is reserved for PostgreSQL and Keycloak; do not introduce a containerized frontend runtime.
+- No server-side rendering, global state framework or visual component framework.
+- Frontend runs natively on Ubuntu, outside Docker. Docker Compose is reserved for PostgreSQL, Keycloak and supporting local services.
+- Interface language: Brazilian Portuguese (`pt-BR`). Source code, identifiers and documentation remain in English.
+- The shell provides responsive navigation, skip link, main-content landmark and route outlet. Role-filtered navigation and route guards are usability controls only; backend authorization is authoritative.
 
-## Application architecture
-
-The source tree separates:
-- `core/`: application-wide layout and technical composition.
-- `shared/`: reusable presentation primitives and neutral placeholder pages.
-- `features/`: route-level business areas, introduced as implementation progresses.
+Source organization:
+- `core/`: application-wide layout, authentication, API clients and HTTP composition.
+- `shared/`: reusable presentation primitives and neutral placeholder page.
+- `features/`: customer, inventory, administration, processing and public-home experiences.
 - `environments/`: typed, non-secret environment configuration.
 - `styles/`: global visual foundations and design tokens.
 
-The application shell provides a responsive navigation frame, a skip link, a main-content landmark and route outlet. Navigation entries are filtered by allowlisted roles obtained from the OIDC library's UserInfo (`userData$`) result. Route guards and menu filtering are UX controls only; the backend remains the authoritative authorization boundary.
+## Browser authentication and authorization
 
-Feature route placeholders explicitly state that their workflows are not yet enabled. They do not call the backend, display fabricated business data or imply that an operation is available.
+The Angular client uses `angular-auth-oidc-client` 22.0.3 with Authorization Code Flow + PKCE S256. Customer Signup/Signin uses the customer realm `enterprise-order-platform-customers` and client `enterprise-order-platform-customers-web`; staff Signin uses the staff realm `enterprise-order-platform` and client `enterprise-order-platform-web`. Customer and staff configurations use distinct callbacks and identity contexts. Refresh-token use and silent renewal are disabled. The library's tab-scoped `sessionStorage` behavior preserves same-tab session restoration; `localStorage` is not the approved token store. Never log or expose tokens.
 
-The interface language is Brazilian Portuguese (`pt-BR`). Source code, identifiers and repository documentation remain in English.
+Application roles are allowlisted from the OIDC UserInfo `userData$` result and `realm_access.roles`: `CUSTOMER`, `INVENTORY_OPERATOR`, `FULFILLMENT_OPERATOR`, `ADMINISTRATOR`.
 
-### Environment configuration
+Current route policy:
+- Public: `/`, `/auth/customer/verification-return`, `/auth/staff/callback`, `/acesso-negado`, unknown-route page.
+- CUSTOMER: `/cadastro`, `/perfil`, `/meus-pedidos`.
+- All four application roles: `/catalogo`, `/estoque`.
+- CUSTOMER, FULFILLMENT_OPERATOR, ADMINISTRATOR: `/pedidos`.
+- FULFILLMENT_OPERATOR, ADMINISTRATOR: `/processamento`.
+- ADMINISTRATOR: `/administracao/clientes`, `/administracao/catalogo`.
 
-Development uses `http://localhost:8080` as the API origin, matching the backend's local default. Production configuration deliberately leaves the API origin empty until a deployment origin is approved. No secrets or tokens belong in these files. The environment value is only a configuration foundation; the shared HTTP client is Step 07.
+Route guards and menu filtering are not security boundaries. The backend validates issuer, audience, role, ownership and business transitions.
 
-## Browser authentication and authorization — Steps 05–06
+## Customer onboarding and administration — ADR 0012/0013
 
-The browser client is `enterprise-order-platform-web`, a public Keycloak client using Authorization Code Flow with PKCE S256. The Angular integration uses `angular-auth-oidc-client` 22.0.3. The accepted implementation relies on the library's default tab-scoped `sessionStorage` behavior for the OIDC session, which preserves authentication across a same-tab reload (F5) without using `localStorage`. This supersedes the earlier custom `HybridSecurityStorage` experiment and its memory-only-token policy; the custom adapter is not part of the current implementation. Refresh-token use and silent renewal are disabled. Because same-origin JavaScript can access `sessionStorage`, XSS prevention remains a required security control; never log or expose tokens.
+The public Home offers customer Signup and Signin plus staff Signin. Customer Signup invokes Keycloak native registration; after OIDC callback, the authenticated customer completes the EOP commercial profile. The backend derives issuer and subject from the validated token and creates the PostgreSQL customer/identity link in one database transaction with initial status `PENDING_APPROVAL`. An authenticated identity with no linked EOP customer is a valid resumable onboarding state. Keycloak and PostgreSQL are independent systems; no distributed transaction, Saga, provisioning through Keycloak Admin REST or manual subject entry is part of the target.
 
-The OIDC client uses the public Keycloak client `enterprise-order-platform-web`, issuer `http://localhost:8081/realms/enterprise-order-platform`, scopes `openid profile email`, Authorization Code + PKCE S256, no client secret and no Direct Access Grants. The committed realm export includes the built-in `basic` default client scope and the standard OIDC subject mapper.
+The ADMINISTRATOR customer area provides a paginated review queue, details, approve/reject, suspend/reactivate and decision history. Customer Signup must receive only CUSTOMER; no realm-wide default CUSTOMER role or broad backend `Users.manage` permission is approved.
 
-The `AuthService` derives allowlisted application roles (`CUSTOMER`, `INVENTORY_OPERATOR`, `FULFILLMENT_OPERATOR`, `ADMINISTRATOR`) from the OIDC library's UserInfo `userData$` result and `realm_access.roles`. Current route policy:
-- `/perfil`: CUSTOMER.
-- `/catalogo` and `/estoque`: all four application roles.
-- `/pedidos`: CUSTOMER, FULFILLMENT_OPERATOR, ADMINISTRATOR.
-- `/processamento`: FULFILLMENT_OPERATOR, ADMINISTRATOR.
-- `/administracao/clientes`: ADMINISTRATOR.
-- `/` and `/acesso-negado`: public.
+## Scope boundaries
 
-The latest accepted increment passed 37 frontend tests across 5 files, production build and `git diff --check`. Browser validation confirmed CUSTOMER navigation (Início, Meu perfil, Catálogo, Estoque and Pedidos; no Processamento), logout to the unauthenticated landing state, denial of unauthenticated `/processamento` with redirect to `/acesso-negado`, and preservation of the authenticated session after F5. Other role-specific browser sessions have not been claimed; automated guard tests cover all four roles. No GitHub Actions workflow was triggered.
+The frontend must not imply capabilities absent from the approved API: no customer directory/search beyond the review queue, no stock movement-history screen, no proof-file upload (only optional opaque proof reference), no payment, freight, returns, partial fulfillment, multiple warehouses or notification-delivery UI. Production identity/deployment configuration and production operational controls are separate readiness work.
 
-The production OIDC authority and API origin remain unset pending approved deployment endpoints. Production deployment is blocked until both are configured.
+## Validation log references
 
-## Customer onboarding and administration — approved target architecture
+User-run validation logs for the current commit are stored locally under `~/.local/state/enterprise-order-platform/validation/`:
+- `step-09-backend-verify-20261225-112501.log`
+- `step-09-module-boundary-20261225-112359.log`
+- `step-09-inventory-catalog-frontend-20261225-112945.log`
 
-[ADR 0012 — Self-Service Identity Registration and Customer Account Approval](../docs/architecture/adr/0012-customer-identity-provisioning.md) defines the target.
-
-- The public home page offers Create account and Sign in.
-- Create account redirects to Keycloak's native registration flow; Sign in uses OIDC Authorization Code + PKCE. Keycloak owns credentials, configured identity-identifier uniqueness, email verification and authentication.
-- After authentication, the customer completes the EOP commercial profile. Angular sends the access token as a bearer token; the backend derives issuer+subject from the validated token.
-- If no customer is linked, profile completion creates the customer and Identity mapping in one PostgreSQL transaction with PENDING_APPROVAL status. The user can resume after interruption by signing in again.
-- An unlinked identity is valid and does not require cleanup. The backend does not provision Keycloak users through Admin REST, and the flow has no Saga/reconciliation scheduler.
-- `/administracao/clientes` remains ADMINISTRATOR-only but becomes a paginated review queue with details, approve/reject, suspend/reactivate and audit. Target backend endpoints are not yet implemented.
-- The Keycloak registration flow must assign only CUSTOMER using a restricted Keycloak 26.8.3 mechanism. This is an implementation gate; no global CUSTOMER default or backend Users.manage privilege is permitted.
-
-The current manual-subject page/API remain transitional until replaced. Do not represent their historical validation as evidence for the approved target.
+No GitHub Actions workflow was triggered for these validations.
