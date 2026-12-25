@@ -605,7 +605,7 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void customerCanReadOwnProfileThroughAuthenticatedEndpoint() throws Exception {
-        var customer = service.provision(profile("529.982.247-25"), "profile-get-own", admin());
+        var customer = service.provision(profile(validCpf("482615739")), "profile-get-own", admin());
 
         mockMvc.perform(get("/api/customers/me")
                         .with(jwt().jwt(token -> token.claim("iss", CUSTOMER_ISSUER).subject("profile-get-own"))
@@ -621,11 +621,11 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void customerCanUpdateOwnProfileAndTheChangeIsAudited() throws Exception {
-        var customer = service.provision(profile("11144477735"), "profile-put-own", admin());
+        var customer = service.provision(profile(validCpf("193847562")), "profile-put-own", admin());
         String body = """
-                {"type":"INDIVIDUAL","fullName":"Updated Ana Silva","taxIdentifier":"11144477735",
+                {"type":"INDIVIDUAL","fullName":"Updated Ana Silva","taxIdentifier":"%s",
                  "email":"UPDATED@example.com","phone":"+5511888888888"}
-                """;
+                """.formatted(validCpf("193847562"));
 
         mockMvc.perform(put("/api/customers/me")
                         .with(jwt().jwt(token -> token.claim("iss", CUSTOMER_ISSUER).subject("profile-put-own"))
@@ -654,11 +654,11 @@ class CustomerApplicationIntegrationTest {
 
     @Test
     void customerCannotChangeOwnCustomerTypeThroughProfileEndpoint() throws Exception {
-        service.provision(profile("39053344705"), "profile-type-immutable", admin());
+        service.provision(profile(validCpf("572638419")), "profile-type-immutable", admin());
         String body = """
-                {"type":"LEGAL_ENTITY","legalName":"Unexpected Company","taxIdentifier":"39053344705",
+                {"type":"LEGAL_ENTITY","legalName":"Unexpected Company","taxIdentifier":"%s",
                  "email":"company@example.com","phone":"+5511999999999"}
-                """;
+                """.formatted(validCpf("572638419"));
 
         mockMvc.perform(put("/api/customers/me")
                         .with(jwt().jwt(token -> token.claim("iss", CUSTOMER_ISSUER).subject("profile-type-immutable"))
