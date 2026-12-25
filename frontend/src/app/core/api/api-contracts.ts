@@ -98,6 +98,12 @@ export interface ProductResponse {
   updatedAt: string;
 }
 
+export interface InventoryProductSnapshot extends StockBalanceSnapshot {
+  sku: string;
+  description: string;
+  status: ProductStatus;
+}
+
 export interface StockBalanceSnapshot {
   productId: string;
   onHand: number;
