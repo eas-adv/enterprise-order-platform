@@ -26,7 +26,7 @@ describe('InventoryPage', () => {
     TestBed.configureTestingModule({
       imports: [InventoryPage],
       providers: [
-        { provide: AuthService, useValue: { roles$: of(['INVENTORY_OPERATOR']) } },
+        { provide: AuthService, useValue: { customerRoles$: of([]), staffRoles$: of(['INVENTORY_OPERATOR']) } },
         { provide: InventoryApiClient, useValue: inventory },
       ],
     });
@@ -99,7 +99,7 @@ describe('InventoryPage', () => {
     TestBed.configureTestingModule({
       imports: [InventoryPage],
       providers: [
-        { provide: AuthService, useValue: { roles$: of(['CUSTOMER']) } },
+        { provide: AuthService, useValue: { customerRoles$: of(['CUSTOMER']), staffRoles$: of([]) } },
         { provide: InventoryApiClient, useValue: inventory },
       ],
     });
