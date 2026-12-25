@@ -17,18 +17,10 @@ export const authProviders = [
           configId: 'customer',
           authority: environment.oidcCustomerAuthority,
           redirectUrl: customerRedirectUrl,
-          postLogoutRedirectUri: customerRedirectUrl,
-          clientId: 'enterprise-order-platform-customers-web',
-          scope: 'openid profile email',
-          responseType: 'code',
-          silentRenew: false,
-          useRefreshToken: false,
-          logLevel: LogLevel.Warn,
-        },
-        {
-          configId: 'customer-signup',
-          authority: environment.oidcCustomerAuthority,
-          redirectUrl: customerSignupRedirectUrl,
+          // Signup overrides redirectUrl per authorization request. Callback
+          // detection must therefore rely on the OIDC transaction state rather
+          // than comparing against this config's default redirect URL.
+          checkRedirectUrlWhenCheckingIfIsCallback: false,
           postLogoutRedirectUri: customerRedirectUrl,
           clientId: 'enterprise-order-platform-customers-web',
           scope: 'openid profile email',
