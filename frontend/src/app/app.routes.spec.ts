@@ -14,7 +14,8 @@ describe('Application routes', () => {
         {
           provide: AuthService,
           useValue: {
-            roles$: of(['CUSTOMER']),
+            customerRoles$: of(['CUSTOMER']),
+            staffRoles$: of([]),
           },
         },
       ],
@@ -58,9 +59,22 @@ describe('Application routes', () => {
       'administracao/catalogo': ['ADMINISTRATOR'],
     };
 
+    const expectedIdentities: Record<string, string> = {
+      cadastro: 'customer',
+      perfil: 'customer',
+      catalogo: 'either',
+      estoque: 'either',
+      pedidos: 'either',
+      'meus-pedidos': 'customer',
+      processamento: 'staff',
+      'administracao/clientes': 'staff',
+      'administracao/catalogo': 'staff',
+    };
+
     for (const [path, roles] of Object.entries(expectedRoles)) {
       const route = routes.find((item) => item.path === path);
       expect(route?.data?.['roles']).toEqual(roles);
+      expect(route?.data?.['identity']).toBe(expectedIdentities[path]);
     }
   });
 
