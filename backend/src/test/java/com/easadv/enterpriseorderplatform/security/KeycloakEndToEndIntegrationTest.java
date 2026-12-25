@@ -216,7 +216,7 @@ class KeycloakEndToEndIntegrationTest {
 
         HttpResponse<String> loginPage = getFollowingRedirects(keycloak, authorizationUri);
         assertEquals(200, loginPage.statusCode(), loginPage.body());
-        Matcher actionMatcher = Pattern.compile("action=[\\"']([^\\"']+)[\\"']")
+        Matcher actionMatcher = Pattern.compile("action=[\"']([^\"']+)[\"']")
                 .matcher(loginPage.body());
         assertTrue(actionMatcher.find(), "Keycloak login form action must be present");
 
