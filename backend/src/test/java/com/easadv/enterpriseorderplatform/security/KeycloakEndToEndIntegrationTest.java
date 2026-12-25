@@ -605,8 +605,8 @@ class KeycloakEndToEndIntegrationTest {
                 throw new IllegalStateException("Keycloak staff test realm fixture is missing");
             }
             String base = new String(input.readAllBytes(), StandardCharsets.UTF_8);
-            base = base.replace("{ \"name\": \"FULFILLMENT_OPERATOR\" }\n      ]",
-                    "{ \"name\": \"FULFILLMENT_OPERATOR\" },\n        { \"name\": \"CUSTOMER\" }\n      ]");
+            base = base.replace("{ \"name\": \"FULFILLMENT_OPERATOR\" }",
+                    "{ \"name\": \"FULFILLMENT_OPERATOR\" }, { \"name\": \"CUSTOMER\" }");
             base = base.replace("\"FULFILLMENT_OPERATOR\"]",
                     "\"FULFILLMENT_OPERATOR\", \"CUSTOMER\"]");
             if (!base.contains("\"name\": \"CUSTOMER\"")
