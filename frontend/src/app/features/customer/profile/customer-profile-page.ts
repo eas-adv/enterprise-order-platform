@@ -16,12 +16,12 @@ type ViewState = 'loading' | 'ready' | 'saving' | 'load-error';
       <p>Consulte e mantenha atualizados os dados cadastrais vinculados à sua conta.</p>
     </section>
 
-    @if (state === 'loading') {
+    @if (state() === 'loading') {
       <section class="state-card" role="status" aria-live="polite">
         <span class="spinner" aria-hidden="true"></span>
         <p>Carregando seu perfil...</p>
       </section>
-    } @else if (state === 'load-error') {
+    } @else if (state() === 'load-error') {
       <section class="state-card error-card" role="alert">
         <h2>Não foi possível carregar seu perfil</h2>
         <p>{{ errorMessage }}</p>
@@ -129,8 +129,8 @@ type ViewState = 'loading' | 'ready' | 'saving' | 'load-error';
 
           <div class="form-actions">
             <span class="updated-at">Última atualização: {{ profile?.updatedAt | date:'dd/MM/yyyy HH:mm' }}</span>
-            <button class="primary-button" type="submit" [disabled]="state === 'saving' || form.invalid">
-              @if (state === 'saving') { Salvando... } @else { Salvar alterações }
+            <button class="primary-button" type="submit" [disabled]="state() === 'saving' || form.invalid">
+              @if (state() === 'saving') { Salvando... } @else { Salvar alterações }
             </button>
             </div>
           </fieldset>
@@ -237,7 +237,7 @@ export class CustomerProfilePage implements OnInit {
   }
 
   saveProfile(): void {
-    if (this.state === 'saving' || !this.profile) return;
+    if (this.state() === 'saving' || !this.profile) return;
 
     for (const control of [
       this.form.controls.fullName,
