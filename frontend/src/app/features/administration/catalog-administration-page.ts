@@ -189,7 +189,7 @@ export class CatalogAdministrationPage implements OnInit {
       ? this.api.update(this.editingProduct.id, request)
       : this.api.create(request);
     operation.subscribe({
-      next: (product) => {
+      next: () => {
         this.saving = false;
         this.successMessage = this.editingProduct ? 'Produto atualizado.' : 'Produto cadastrado.';
         this.resetForm();
