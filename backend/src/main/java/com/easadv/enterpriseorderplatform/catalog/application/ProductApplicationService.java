@@ -75,11 +75,14 @@ public class ProductApplicationService implements ProductDirectory, CatalogInven
 
     @Override
     @Transactional(readOnly = true)
-    public CatalogProductIdPage listProductIds(CatalogProductPageRequest request) {
-        ProductPage page = products.findPage(null, new ProductPageRequest(
+    public CatalogInventoryProductPage listProducts(CatalogProductPageRequest request, boolean includeInactive) {
+        ProductStatus status = includeInactive ? null : ProductStatus.ACTIVE;
+        ProductPage page = products.findPage(status, new ProductPageRequest(
                 request.page(), request.size(), request.sortBy(), request.direction()));
-        return new CatalogProductIdPage(page.content().stream().map(Product::id).toList(),
-                page.page(), page.size(), page.totalElements(), page.totalPages());
+        return new CatalogInventoryProductPage(page.content().stream()
+                .map(product -> new CatalogInventoryProduct(product.id(), product.sku(),
+                        product.description(), product.status()))
+                .toList(), page.page(), page.size(), page.totalElements(), page.totalPages());
     }
 
     @Override
