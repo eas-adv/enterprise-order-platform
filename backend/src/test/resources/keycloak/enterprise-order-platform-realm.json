@@ -3,7 +3,7 @@
   "enabled": true,
   "displayName": "Enterprise Order Platform Customers",
   "registrationAllowed": true,
-  "verifyEmail": false,
+  "verifyEmail": true,
   "resetPasswordAllowed": true,
   "roles": {
     "realm": [
