@@ -47,7 +47,8 @@ type ViewState = 'loading' | 'ready' | 'saving' | 'load-error';
         </div>
 
         <form [formGroup]="form" (ngSubmit)="saveProfile()" novalidate>
-          <div class="form-grid">
+          <fieldset class="profile-fields" [disabled]="state === 'saving'">
+            <div class="form-grid">
             <div class="field">
               <label for="customer-type">Tipo de cadastro</label>
               <input id="customer-type" [value]="form.controls.type.value === 'INDIVIDUAL' ? 'Pessoa física' : 'Pessoa jurídica'" readonly />
@@ -131,7 +132,8 @@ type ViewState = 'loading' | 'ready' | 'saving' | 'load-error';
             <button class="primary-button" type="submit" [disabled]="state === 'saving' || form.invalid">
               @if (state === 'saving') { Salvando... } @else { Salvar alterações }
             </button>
-          </div>
+            </div>
+          </fieldset>
         </form>
       </section>
     }
@@ -148,6 +150,8 @@ type ViewState = 'loading' | 'ready' | 'saving' | 'load-error';
     .card-heading p { font-size: .85rem; }
     .status { flex: 0 0 auto; padding: .35rem .65rem; border-radius: 99px; color: #176b48; background: #e8f6ef; font-size: .7rem; font-weight: 700; }
     .status.inactive { color: #80551a; background: #fff4dc; }
+    .profile-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+    .profile-fields:disabled { opacity: .75; }
     .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.15rem 1.25rem; }
     .field { display: grid; align-content: start; gap: .4rem; min-width: 0; }
     .full-width { grid-column: 1 / -1; }
