@@ -21,7 +21,7 @@
             <span class="navigation-heading section-heading">OPERAÇÃO</span>
           }
 
-          @if (customerRoles.includes('CUSTOMER')) {
+          @if (staffRoles.length === 0 && customerRoles.includes('CUSTOMER')) {
             <a routerLink="/cadastro" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">♧</span><span>Cadastro</span></a>
             <a routerLink="/perfil" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">◎</span><span>Meu perfil</span></a>
           }
@@ -31,12 +31,12 @@
             <a routerLink="/estoque" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▤</span><span>Estoque</span></a>
           }
 
-          @if (customerRoles.includes('CUSTOMER') ||
+          @if ((staffRoles.length === 0 && customerRoles.includes('CUSTOMER')) ||
                staffRoles.includes('FULFILLMENT_OPERATOR') ||
                staffRoles.includes('ADMINISTRATOR')) {
             <a routerLink="/pedidos" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▧</span><span>Pedidos</span></a>
           }
-          @if (customerRoles.includes('CUSTOMER')) {
+          @if (staffRoles.length === 0 && customerRoles.includes('CUSTOMER')) {
             <a routerLink="/meus-pedidos" routerLinkActive="active"><span class="nav-icon" aria-hidden="true">▤</span><span>Meus pedidos</span></a>
           }
 
