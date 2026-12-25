@@ -178,6 +178,26 @@ class KeycloakEndToEndIntegrationTest {
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(200, customerAccepted.statusCode(), customerAccepted.body());
 
+        HttpResponse<String> customerOnboarding = backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/customers/me/onboarding"))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, customerOnboarding.statusCode(),
+                "A real CUSTOMER token must access its own business onboarding endpoint");
+
+        HttpResponse<String> customerDeniedBusinessAdmin = backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/admin/customers"))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, customerDeniedBusinessAdmin.statusCode(),
+                "A real CUSTOMER token must be denied by the business customer-administration endpoint");
+
         HttpResponse<String> unauthenticated = backend.send(
                 HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
                                 + "/api/security-e2e/principal"))
@@ -299,6 +319,26 @@ class KeycloakEndToEndIntegrationTest {
                         .GET().build(),
                 HttpResponse.BodyHandlers.ofString());
         assertEquals(403, customerDenied.statusCode());
+
+        HttpResponse<String> staffAdminQueue = backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/admin/customers"))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, staffAdminQueue.statusCode(),
+                "A real ADMINISTRATOR token must access the business customer-administration endpoint");
+
+        HttpResponse<String> staffDeniedCustomerOnboarding = backend.send(
+                HttpRequest.newBuilder(URI.create("http://localhost:" + backendPort
+                                + "/api/customers/me/onboarding"))
+                        .header("Authorization", "Bearer " + accessToken)
+                        .GET()
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(403, staffDeniedCustomerOnboarding.statusCode(),
+                "A real ADMINISTRATOR token must be denied by the CUSTOMER-only business onboarding endpoint");
     }
 
     private String obtainAuthorizationCodePkceToken(
