@@ -176,7 +176,7 @@ describe('CustomerProfilePage', () => {
     const email = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#email');
     const saveButton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[type="submit"]');
     expect(fixture.componentInstance.state).toBe('saving');
-    expect(email?.disabled).toBe(true);
+    expect(email?.matches(':disabled')).toBe(true);
     expect(saveButton?.disabled).toBe(true);
 
     updateResult.next(profile);
@@ -185,7 +185,7 @@ describe('CustomerProfilePage', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.state).toBe('ready');
-    expect(email?.disabled).toBe(false);
+    expect(email?.matches(':disabled')).toBe(false);
     expect(fixture.nativeElement.textContent).toContain('Seus dados cadastrais foram atualizados.');
   });
 
