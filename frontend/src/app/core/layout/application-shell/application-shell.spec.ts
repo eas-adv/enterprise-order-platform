@@ -82,6 +82,7 @@ describe('ApplicationShell navigation permissions', () => {
         '/pedidos',
         '/processamento',
         '/administracao/clientes',
+        '/administracao/catalogo',
       ];
 
       for (const path of protectedPaths) {
