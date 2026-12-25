@@ -1,5 +1,5 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { filter, take } from 'rxjs';
+import { combineLatest, filter, take } from 'rxjs';
 import { finalize } from 'rxjs/operators';
 import { AuthService, type AuthIdentity } from '../../core/auth/auth.service';
 import {
@@ -180,11 +180,15 @@ export class InventoryPage implements OnInit {
   }
 
   ngOnInit(): void {
-    this.auth.roles$.pipe(filter((roles) => roles.length > 0), take(1)).subscribe((roles) => {
-      this.identity = roles.some((role) => ['INVENTORY_OPERATOR', 'FULFILLMENT_OPERATOR', 'ADMINISTRATOR'].includes(role))
-        ? 'staff'
-        : 'customer';
-      this.canManage = roles.includes('INVENTORY_OPERATOR') || roles.includes('ADMINISTRATOR');
+    combineLatest([this.auth.customerRoles$, this.auth.staffRoles$]).pipe(
+      filter(([customerRoles, staffRoles]) =>
+        customerRoles.length > 0 || staffRoles.length > 0,
+      ),
+      take(1),
+    ).subscribe(([customerRoles, staffRoles]) => {
+      this.identity = customerRoles.includes('CUSTOMER') ? 'customer' : 'staff';
+      this.canManage = staffRoles.includes('INVENTORY_OPERATOR') ||
+        staffRoles.includes('ADMINISTRATOR');
       this.loadProducts(0);
     });
   }
