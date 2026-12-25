@@ -260,8 +260,8 @@ class InventoryApplicationIntegrationTest {
     }
     @Test
     void inventoryProductListIsAuthenticatedPaginatedAndIncludesZeroBalances() throws Exception {
-        long existingProducts = catalogInventory.listProductIds(
-                new CatalogProductPageRequest(0, 100, "sku", "ASC")).totalElements();
+        long existingProducts = catalogInventory.listProducts(
+                new CatalogProductPageRequest(0, 100, "sku", "ASC"), false).totalElements();
         UUID first = product();
         UUID second = product();
         inventory.openBalance(first, 8, null);
@@ -290,6 +290,33 @@ class InventoryApplicationIntegrationTest {
                 + "\",\"onHand\":8,\"reserved\":0,\"available\":8"));
         assertTrue(pageBody.contains("\"productId\":\"" + second
                 + "\",\"onHand\":0,\"reserved\":0,\"available\":0"));
+    }
+
+    @Test
+    void inactiveProductMetadataIsVisibleOnlyToInventoryOperatorsAndAdministrators() throws Exception {
+        UUID inactive = product();
+        products.changeStatus(inactive, com.easadv.enterpriseorderplatform.catalog.domain.ProductStatus.INACTIVE,
+                new com.easadv.enterpriseorderplatform.catalog.application.ProductActor(ISSUER, "catalog-admin"));
+
+        mockMvc.perform(get("/api/inventory/products?includeInactive=true")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-inactive"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isForbidden());
+
+        String customerBody = mockMvc.perform(get("/api/inventory/products")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("customer-active-only"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_CUSTOMER"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertFalse(customerBody.contains(inactive.toString()));
+
+        String operatorBody = mockMvc.perform(get("/api/inventory/products?includeInactive=true")
+                        .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("inventory-inactive"))
+                                .authorities(new SimpleGrantedAuthority("ROLE_INVENTORY_OPERATOR"))))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertTrue(operatorBody.contains(inactive.toString()));
+        assertTrue(operatorBody.contains("\\"status\\":\\"INACTIVE\\""));
     }
 
     @Test
