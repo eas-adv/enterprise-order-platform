@@ -5,80 +5,94 @@ import { AuthService } from './auth.service';
 import { roleGuard } from './role.guard';
 
 describe('roleGuard', () => {
-  let roles: string[];
+  let customerRoles: string[];
+  let staffRoles: string[];
 
-  const evaluate = async (requiredRoles: string[]) => {
+  const evaluate = async (
+    requiredRoles: string[],
+    identity: 'customer' | 'staff' | 'either' = 'customer',
+  ) => {
     const route = {
-      data: { roles: requiredRoles },
+      data: { roles: requiredRoles, identity },
     } as unknown as ActivatedRouteSnapshot;
-
     const state = { url: '/recurso-protegido' } as RouterStateSnapshot;
-
     const result = TestBed.runInInjectionContext(() => roleGuard(route, state));
-
     return isObservable(result) ? firstValueFrom(result) : Promise.resolve(result);
   };
 
   beforeEach(() => {
-    roles = [];
-
+    customerRoles = [];
+    staffRoles = [];
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
         {
           provide: AuthService,
           useFactory: () => ({
-            roles$: of(roles),
+            customerRoles$: of(customerRoles),
+            staffRoles$: of(staffRoles),
           }),
         },
       ],
     });
   });
 
-  it.each([
-    ['CUSTOMER'],
-    ['INVENTORY_OPERATOR'],
-    ['FULFILLMENT_OPERATOR'],
-    ['ADMINISTRATOR'],
-  ])('should allow the matching role %s', async (role) => {
-    roles = [role];
-
-    expect(await evaluate([role])).toBe(true);
+  it('allows CUSTOMER only from the customer identity', async () => {
+    customerRoles = ['CUSTOMER'];
+    expect(await evaluate(['CUSTOMER'], 'customer')).toBe(true);
   });
 
-  it.each([
-    ['CUSTOMER', 'INVENTORY_OPERATOR'],
-    ['CUSTOMER', 'FULFILLMENT_OPERATOR'],
-    ['CUSTOMER', 'ADMINISTRATOR'],
-    ['INVENTORY_OPERATOR', 'CUSTOMER'],
-    ['INVENTORY_OPERATOR', 'FULFILLMENT_OPERATOR'],
-    ['INVENTORY_OPERATOR', 'ADMINISTRATOR'],
-    ['FULFILLMENT_OPERATOR', 'CUSTOMER'],
-    ['FULFILLMENT_OPERATOR', 'INVENTORY_OPERATOR'],
-    ['FULFILLMENT_OPERATOR', 'ADMINISTRATOR'],
-    ['ADMINISTRATOR', 'CUSTOMER'],
-    ['ADMINISTRATOR', 'INVENTORY_OPERATOR'],
-    ['ADMINISTRATOR', 'FULFILLMENT_OPERATOR'],
-  ])('should deny %s from a route requiring %s', async (userRole, requiredRole) => {
-    roles = [userRole];
+  it.each(['INVENTORY_OPERATOR', 'FULFILLMENT_OPERATOR', 'ADMINISTRATOR'])(
+    'allows %s only from the staff identity',
+    async (role) => {
+      staffRoles = [role];
+      expect(await evaluate([role], 'staff')).toBe(true);
+    },
+  );
 
-    const result = await evaluate([requiredRole]);
-
+  it('does not allow a customer role to authorize a staff route', async () => {
+    customerRoles = ['CUSTOMER'];
+    const result = await evaluate(['ADMINISTRATOR'], 'staff');
     expect(result).toBeInstanceOf(UrlTree);
     expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/acesso-negado');
   });
 
-  it('should deny a user without roles', async () => {
-    roles = [];
+  it('does not allow a staff role to authorize a customer route', async () => {
+    staffRoles = ['ADMINISTRATOR'];
+    const result = await evaluate(['CUSTOMER'], 'customer');
+    expect(result).toBeInstanceOf(UrlTree);
+    expect(TestBed.inject(Router).serializeUrl(result as UrlTree)).toBe('/acesso-negado');
+  });
 
-    const result = await evaluate(['CUSTOMER']);
+  it('allows a shared route when the customer identity has an accepted role', async () => {
+    customerRoles = ['CUSTOMER'];
+    expect(await evaluate(['CUSTOMER', 'ADMINISTRATOR'], 'either')).toBe(true);
+  });
 
+  it('allows a shared route when the staff identity has an accepted role', async () => {
+    staffRoles = ['ADMINISTRATOR'];
+    expect(await evaluate(['CUSTOMER', 'ADMINISTRATOR'], 'either')).toBe(true);
+  });
+
+  it('denies a shared route when neither identity has an accepted role', async () => {
+    customerRoles = ['CUSTOMER'];
+    staffRoles = ['INVENTORY_OPERATOR'];
+    const result = await evaluate(['FULFILLMENT_OPERATOR', 'ADMINISTRATOR'], 'either');
     expect(result).toBeInstanceOf(UrlTree);
   });
 
-  it('should deny a route without role metadata', async () => {
-    const result = await evaluate([]);
+  it('denies a route without role metadata', async () => {
+    const result = await evaluate([], 'customer');
+    expect(result).toBeInstanceOf(UrlTree);
+  });
 
+  it('denies a route without identity metadata', async () => {
+    const route = {
+      data: { roles: ['CUSTOMER'] },
+    } as unknown as ActivatedRouteSnapshot;
+    const result = TestBed.runInInjectionContext(() =>
+      roleGuard(route, { url: '/recurso-protegido' } as RouterStateSnapshot),
+    );
     expect(result).toBeInstanceOf(UrlTree);
   });
 });
