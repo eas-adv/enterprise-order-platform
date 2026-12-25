@@ -3,7 +3,7 @@ package com.easadv.enterpriseorderplatform.inventory.application;
 import java.util.List;
 
 public record InventoryProductPage(
-        List<StockBalanceSnapshot> content,
+        List<InventoryProductSnapshot> content,
         int page,
         int size,
         long totalElements,
