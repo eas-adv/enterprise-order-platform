@@ -159,7 +159,45 @@ No production or local runtime configuration should change until these gates pas
 
 Verify state/nonce/PKCE and callback replay resistance, confidential-client secret isolation, encrypted token storage, cookie flags, CSRF defenses, exact CORS behavior, session fixation protection, brute-force/reauth policy, token refresh rotation/reuse handling, and no sensitive values in logs or telemetry.
 
-## 6. Impact on current EOP architecture
+## 6. Executed POC evidence — 2026-12-26
+
+A disposable proof of concept was executed against the exact Keycloak `26.8.3` image, using isolated realms, confidential clients, users, PostgreSQL storage, and a local Python BFF harness. The POC environment was removed after testing; its containers, volume, network, harness process, and temporary directory were verified absent. The pre-existing EOP environment was not modified.
+
+The harness stored token sets in process memory only and was a functional experiment, not a production-ready BFF. The evidence below establishes behavior of the tested flow, not production security, durability, or scalability.
+
+### 6.1 Results
+
+| Scenario | Observed result | Assessment |
+|---|---|---|
+| Two Staff identities in the same realm | Both accounts were retained in one application session after adding `offline_access`; each had a separate offline session. | Passed with the tested offline-token flow. |
+| Customer and Staff identities | One Customer and Staff identities coexisted in the same application session across the two issuers. | Passed for the tested cross-realm scenario. |
+| Global active identity | Selecting an account changed the server-held active identity; refresh and newly opened tabs observed the selected identity. | Passed in the harness. |
+| Already-open tabs | A different tab did not update its rendered context until refreshed. | Not passed; automatic cross-tab notification and re-fetch remain required. |
+| Same-realm refresh isolation | Without `offline_access`, authenticating Staff B caused Staff A's regular Keycloak session to disappear; A's online refresh failed with `invalid_grant` / `Session not active`. With `offline_access`, A and B each retained an offline session, and A refreshed successfully after B logged in. | The tested `offline_access` flow passed. This does not establish that offline sessions are the only or preferred production design. |
+| Remove inactive A while B is active | The harness removed A from its local account registry; B remained active and refreshed successfully afterward. | Local removal and B continuity passed. |
+| Revoke A's provider session | The revocation endpoint returned success, but the Keycloak Admin API still reported one offline session for A. B had two offline sessions, consistent with repeated test logins. | **Not proven; Gate C remains open.** A successful RFC 7009 response alone is not evidence that the intended Keycloak offline session was terminated. |
+| UserInfo roles | The realm-role mapper needed `userinfo.token.claim=true` for `realm_access.roles` to appear in UserInfo. After the mapper change in the disposable realms, the expected business roles appeared. | Confirmed in the POC. Auxiliary roles such as `offline_access`, `uma_authorization`, and `default-roles-*` must not be treated as EOP business permissions. |
+
+### 6.2 Interpretation and limitations
+
+- `offline_access` solved the tested same-realm coexistence and refresh scenario. It also creates offline-session lifecycle, expiry, revocation, and operational responsibilities. Its use in production requires an explicit security and product decision; it must not be inferred automatically from this experiment.
+- The removal endpoint proved only that the harness removed A from its own registry and that B remained usable. It did not prove provider-side revocation. The remaining offline session for A means account-specific logout/revocation is still an unresolved architecture gate.
+- The observed count of two offline sessions for B shows that repeated logins in the experiment accumulated provider sessions. The POC did not establish a safe way to identify and revoke exactly one intended offline session without affecting other sessions.
+- The harness held tokens only in process memory. It did not prove encrypted durable storage, multi-instance behavior, restart recovery, production cookie settings, CSRF defenses, or complete authorization integration.
+- The cross-tab behavior was globally consistent after a page refresh, but already-open tabs did not automatically converge. The planned non-secret `BroadcastChannel` notification and authoritative server-context re-fetch remain necessary.
+- The disposable environment was fully cleaned up after the experiment. The cleanup verification reported zero POC containers, volumes, and networks; the POC directory was absent. Pre-existing `eop-keycloak-export` containers were left untouched.
+
+### 6.3 Gate status after the POC
+
+| Gate | Status | Remaining work |
+|---|---|---|
+| A — Multiple users in the same realm | **Passed with `offline_access` in the disposable harness** | Decide whether the production design should use offline sessions; define rotation, expiry, revocation, and session limits. |
+| B — Cross-realm accounts | **Partially passed** | Complete authorization-negative tests and production integration validation. |
+| C — Logout/revocation isolation | **Not passed / unresolved** | Prove targeted provider-side revocation of one inactive account while another remains usable; test global logout. |
+| D — Global browser context | **Partially passed** | Implement and test automatic synchronization of already-open tabs and stale-request rejection. |
+| E — Security controls | **Not validated for production** | Prove durable encrypted token custody, cookie/CSRF/CORS controls, callback protections, concurrency, and operational controls. |
+
+## 7. Impact on current EOP architecture
 
 If the BFF candidate is approved, the following areas require coordinated design and migration:
 
@@ -190,18 +228,17 @@ This remains a safe operational workaround for simultaneous distinct users, but 
 
 This best matches the approved product behavior and keeps OAuth tokens out of the browser. It introduces server-side session/token lifecycle, cookie/CSRF, secret management, and Keycloak multi-session proof-of-concept work. It is the recommended candidate for a technical spike, not yet an accepted architecture.
 
-## 8. Recommendation and decision boundary
+## 9. Recommendation and decision boundary
 
-Proceed with a bounded, non-destructive technical spike for the same-origin BFF candidate. Do not change Angular, Spring Security, Keycloak realms/clients, runtime services, user accounts, database schemas, or credentials as part of this assessment.
+The disposable POC has been executed and cleaned up. It provided evidence that a BFF can maintain multiple same-realm and cross-realm account records in one browser session, and that `offline_access` allowed the tested Staff accounts to refresh independently after another Staff account authenticated.
 
-The spike should use isolated disposable Keycloak 26.8.3 realms/clients/users and a test-only BFF client configuration. It must prove same-realm refresh isolation and account-specific logout before a production ADR can be accepted.
+The POC did **not** prove account-specific Keycloak offline-session revocation. The successful revocation-endpoint response did not remove the offline session visible through the Keycloak Admin API. Automatic synchronization of already-open tabs also remains unimplemented. The in-memory harness did not validate production-grade token persistence or the security controls required for cookie authentication.
 
-After the spike, present a superseding ADR with:
-- the proven session/token storage design,
-- exact Keycloak client and logout/revocation behavior,
-- cookie and CSRF configuration,
-- session-store and encryption-key decisions,
-- migration/rollback plan,
-- test evidence and residual risks.
+Therefore:
 
-Until the user explicitly approves that ADR, ADR 0013 and the existing browser OIDC implementation remain authoritative. No implementation or runtime changes are authorized by this assessment.
+1. Update this assessment with the executed evidence (this section) and retain the unresolved gates above.
+2. Prepare a superseding ADR that proposes the BFF architecture, explicitly identifies `offline_access` as an unresolved production policy decision, and records the incomplete revocation and cross-tab gates.
+3. Before implementation, resolve targeted Keycloak session revocation and complete the security/session-store design. If more provider experimentation is required, use a newly authorized isolated disposable environment; do not experiment against the primary Keycloak realm.
+4. Obtain explicit user approval of the superseding ADR before changing Angular, Spring Security, Keycloak clients/realms, runtime services, database schemas, or credentials.
+
+Until that ADR is explicitly approved, ADR 0013 and the existing browser OIDC implementation remain authoritative. This assessment and the completed POC do not authorize implementation or runtime changes.
