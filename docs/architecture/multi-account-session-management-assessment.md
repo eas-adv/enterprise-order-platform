@@ -3,8 +3,8 @@
 - **Status:** Technical assessment; no implementation decision accepted.
 - **Date:** 2026-12-26.
 - **Scope:** Multiple customer/staff identities in one browser profile, one globally active identity across all tabs, OIDC session lifecycle, and the Angular/Spring Security/Keycloak integration.
-- **Decision authority:** The user approved the product behavior of one globally active account per browser profile on 2026-12-26. The technical architecture remains subject to explicit approval in a superseding ADR.
-- **Related decisions:** ADR 0012 (customer self-registration and commercial-account approval); ADR 0013 (customer/staff realm separation and current OIDC integration); proposed ADR 0014 (global multi-account BFF, awaiting approval).
+- **Decision authority:** The user approved the global multi-account product behavior and the BFF target architecture in ADR 0014 on 2026-12-26. This accepts architectural direction only; implementation remains blocked pending all required gates and a separately approved implementation plan.
+- **Related decisions:** ADR 0012 (customer self-registration and commercial-account approval); ADR 0013 (customer/staff realm separation and current OIDC integration); accepted architectural direction ADR 0014 (global multi-account BFF; implementation gated).
 
 ## 1. Approved product behavior
 
@@ -237,8 +237,8 @@ The POC did **not** prove account-specific Keycloak offline-session revocation. 
 Therefore:
 
 1. Update this assessment with the executed evidence (this section) and retain the unresolved gates above.
-2. Proposed ADR 0014 (`docs/architecture/adr/0014-global-multi-account-browser-session-bff.md`) records the BFF candidate, explicitly leaves the production `offline_access` policy unresolved, and retains the incomplete revocation, cross-tab, security, and migration gates. It is not accepted and does not authorize implementation.
+2. ADR 0014 (`docs/architecture/adr/0014-global-multi-account-browser-session-bff.md`) is now accepted as the target architectural direction for a Spring Boot BFF. This approval does not authorize implementation; the production `offline_access` policy, targeted revocation, cross-tab convergence, security/durability, and migration gates remain open.
 3. Before implementation, resolve targeted Keycloak session revocation and complete the security/session-store design. If more provider experimentation is required, use a newly authorized isolated disposable environment; do not experiment against the primary Keycloak realm.
-4. Obtain explicit user approval of the superseding ADR before changing Angular, Spring Security, Keycloak clients/realms, runtime services, database schemas, or credentials.
+4. After every required gate is proven, prepare a concrete implementation and migration/rollback plan and obtain separate explicit user approval before changing Angular, Spring Security, Keycloak clients/realms, runtime services, database schemas, or credentials.
 
-Until that ADR is explicitly approved, ADR 0013 and the existing browser OIDC implementation remain authoritative. This assessment and the completed POC do not authorize implementation or runtime changes.
+ADR 0014's architectural direction is approved, but ADR 0013 and the existing browser OIDC implementation remain authoritative until the gates pass and a controlled migration is separately approved. This assessment and the completed POC do not authorize implementation or runtime changes.
