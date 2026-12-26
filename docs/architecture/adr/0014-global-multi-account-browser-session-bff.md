@@ -91,6 +91,10 @@ The following operations are distinct:
 
 **Mandatory unresolved gate:** the POC's RFC 7009 revocation request returned success while Keycloak's Admin API still reported one offline session for the removed account. Therefore no account-specific revocation algorithm is selected or accepted here. Before implementation, demonstrate targeted revocation of exactly the intended account/session and prove that another account in the same realm remains refreshable and usable. Do not treat HTTP 200 from the revocation endpoint as sufficient proof.
 
+**Documented candidate for the next isolated test — not yet validated:** Keycloak's Admin REST API documents `GET /admin/realms/{realm}/users/{user-id}/offline-sessions/{clientUuid}`, which lists offline sessions for a specific user and client, and `DELETE /admin/realms/{realm}/sessions/{session}?isOffline=true`, which removes one identified offline session. The returned `UserSessionRepresentation` includes `id` and `userId`. A possible targeted flow is to resolve the user from the validated `(iss, sub)`, list sessions for the exact BFF client, correlate the exact session ID to the account entry, delete only that session with `isOffline=true`, then verify its absence and verify another same-realm account still refreshes. The correlation step, exact behavior on Keycloak 26.8.3, required least-privilege Admin API permissions, and effects on other browser sessions remain unproven. Do not substitute the per-user logout or realm-wide logout endpoints: those are broader operations.
+
+References: [Keycloak 26.8.3 `RealmAdminResource` API](https://www.keycloak.org/docs-api/latest/javadocs/org/keycloak/services/resources/admin/RealmAdminResource.html), [Keycloak 26.8.3 `UserResource` API](https://www.keycloak.org/docs-api/latest/javadocs/org/keycloak/services/resources/admin/UserResource.html), [Keycloak Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html).
+
 ### 7. Cookie, CSRF, CORS, and deployment
 
 - Cookie-authenticated state-changing requests require explicit CSRF defenses. The current `csrf.disable()` configuration cannot simply be retained for BFF cookie authentication.
