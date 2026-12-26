@@ -210,7 +210,7 @@ If the BFF candidate is approved, the following areas require coordinated design
 
 The backend can potentially host the BFF and the protected API in the existing Spring Boot application; a separate microservice is not inherently required. The final deployment topology and session store are not decided here.
 
-## 7. Alternatives considered
+## 8. Alternatives considered
 
 ### A. Keep browser OIDC with one global account
 
