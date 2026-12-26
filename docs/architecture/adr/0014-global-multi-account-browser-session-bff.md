@@ -1,0 +1,146 @@
+# ADR 0014 — Global Multi-Account Browser Session Using a Backend for Frontend
+
+- **Status:** Proposed — awaiting explicit user approval; not an implementation authorization.
+- **Date:** 2026-12-26.
+- **Scope:** Multiple authenticated customer/staff accounts in one browser profile, one globally active identity across tabs, server-side OIDC token custody, account lifecycle, and Angular/Spring Boot integration.
+- **Related decisions:** ADR 0007 (OIDC authentication and authorization), ADR 0011 (local runtime topology), ADR 0012 (customer self-registration and commercial-account approval), ADR 0013 (customer/staff realm separation).
+- **Evidence:** [Multi-account session management assessment](../multi-account-session-management-assessment.md), including the disposable Keycloak 26.8.3 POC executed on 2026-12-26.
+- **Decision authority:** The user approved the product behavior of a global multi-account selector on 2026-12-26. The BFF architecture and all technical choices in this ADR remain proposals until explicitly approved.
+
+## Context
+
+The approved product behavior requires multiple EOP identities to coexist in one browser profile, with exactly one globally active identity shared by every EOP tab. A new tab must recover the active identity. An explicit switch in any tab must cause all other tabs to converge on the new identity. Separate browser profiles remain independent.
+
+The current Angular OIDC implementation has one OIDC configuration per realm, not per user. Multiple staff users share one library-managed Staff authentication state. Browser `sessionStorage` namespaces do not provide independent Keycloak user sessions for multiple users in the same realm. ADR 0013 remains the accepted current browser OIDC/session policy until a superseding decision is approved.
+
+A disposable POC against Keycloak 26.8.3 established that:
+- Multiple Staff identities could coexist and refresh independently in the tested harness when `offline_access` was requested.
+- Customer and Staff identities could coexist across the two issuers.
+- The server-held active identity was shared by new tabs and after page refresh.
+- Already-open tabs did not automatically update without refresh.
+- Removing an account from the harness registry did not prove Keycloak offline-session revocation: the Admin API still reported an offline session for the removed account.
+- The harness kept tokens in process memory and did not prove production persistence, security, or multi-instance behavior.
+
+The complete evidence and limitations are recorded in the linked assessment. The disposable environment was removed after the experiment.
+
+## Proposed decision
+
+Adopt a **Backend for Frontend (BFF) capability in the existing Spring Boot application** as the target architecture for global multi-account browser sessions, subject to resolving the open gates in this ADR.
+
+This proposal does not require a separate microservice. The BFF would own browser session state, OIDC authorization-code callbacks, server-side account registry, token custody, active-account selection, refresh, account removal, and browser-context endpoints. The existing backend remains the authority for business authorization and resource ownership.
+
+### 1. Browser session and global account context
+
+- The browser holds one opaque, unpredictable application-session cookie. The cookie carries no access token, refresh token, user claims, role, issuer, subject, or account authorization data.
+- The cookie must be `HttpOnly`, `Secure` in production, host-only (no `Domain` attribute), and use an explicitly reviewed `SameSite` policy.
+- The server-side session record owns the account registry and exactly one `activeAccountId`.
+- Each account entry uses a server-generated opaque identifier and is bound server-side to the exact validated principal pair `(iss, sub)`, the relevant realm/client, and its own token/session material.
+- Angular receives only the minimum display metadata needed to render the account selector and active context. Browser-supplied usernames, roles, issuer, subject, or account IDs are never proof of identity or authorization.
+- A session-context endpoint is authoritative for initial page load, tab focus, and recovery. A new tab obtains the current active identity from this endpoint.
+- A successful account switch atomically changes the server-side active account and increments a monotonically increasing `contextVersion`.
+
+### 2. Cross-tab synchronization and stale requests
+
+- The initiating tab applies the switch response.
+- Other tabs may receive a `BroadcastChannel` notification containing only a non-secret event/version value. It must never carry tokens, authorization codes, PKCE verifiers, cookies, or credentials.
+- Each notified tab re-fetches the authoritative session context, clears identity-scoped caches, cancels stale requests where possible, re-evaluates route/menu access, and reloads data for the new active identity.
+- Tabs also re-check context on focus/visibility changes and recover after a defined stale-context response.
+- Each identity-scoped API request is bound to the context version observed by the tab. If the active identity changed before the server accepts the request, the server rejects the stale request rather than executing it under the newly selected principal.
+- Separate browser profiles and private browsing contexts have independent cookies, account registries, and active identities.
+
+### 3. OIDC account enrollment
+
+- The BFF acts as a confidential OIDC client for each existing realm and uses Authorization Code + PKCE S256.
+- Staff and Customer remain separate issuers and separate trust boundaries. Client secrets remain exclusively server-side and are supplied through managed secret configuration.
+- Account addition requires explicit authentication interaction. `prompt=login` is a candidate to prevent silent reuse of the currently active Keycloak SSO identity; exact behavior must remain covered by tests against Keycloak 26.8.3.
+- The BFF validates state, nonce, PKCE, issuer, signature, audience/client, time claims, and the expected realm before adding an account.
+- Account identity is derived from validated claims as `(iss, sub)`. If that principal is already registered, the application must avoid duplicate entries and offer to activate the existing account.
+- Existing public Angular OIDC clients must not be converted, removed, or have their identifiers changed until an explicit migration/rollback plan covers customer Signup/Signin, callbacks, redirect URIs, audience mappers, existing sessions, and identity continuity.
+
+### 4. Token custody and authorization
+
+- Access and refresh tokens remain server-side. They are never returned to Angular, persisted in browser storage, placed in URLs, or sent through cross-tab messages.
+- Durable token material must be encrypted at rest using an approved key/envelope-encryption design. Plaintext tokens must not appear in logs, traces, diagnostics, or unprotected session attributes.
+- The BFF selects the token set associated with the server-side active account. The backend validates tokens using the existing fixed issuer/JWKS/audience validation and issuer-specific role allowlists.
+- Existing customer ownership, ACTIVE commercial-account eligibility, staff authorization, and audit invariants remain authoritative.
+- Only `CUSTOMER`, `INVENTORY_OPERATOR`, `FULFILLMENT_OPERATOR`, and `ADMINISTRATOR` are EOP business roles. Keycloak auxiliary roles such as `offline_access`, `uma_authorization`, and `default-roles-*` must not become EOP authorities.
+- A token from one issuer must never be accepted under the other issuer's trust policy. Equal usernames or subject strings from different issuers do not identify the same principal.
+
+### 5. Refresh-token and offline-session policy — explicitly unresolved
+
+The POC showed that ordinary online refresh tokens did not survive the tested second same-realm login, while the tested `offline_access` flow allowed both Staff accounts to refresh independently.
+
+This is evidence of behavior in the disposable harness, **not approval to enable `offline_access` in production**.
+
+Before implementation, choose and document one of the following based on a security review and provider-specific evidence:
+- A supported online-session strategy that preserves independently authenticated same-realm accounts; or
+- A narrowly scoped offline-session strategy with explicit consent/authorization semantics, maximum lifetime, idle timeout, rotation/reuse handling, storage protection, monitoring, revocation, and operational cleanup.
+
+Do not request `offline_access`, change realm/client scope assignments, or alter Keycloak session policies in the primary environment under this proposed ADR alone.
+
+### 6. Account removal and logout semantics
+
+The following operations are distinct:
+
+1. **Switch active account:** changes only the active account; other registered account sessions remain available.
+2. **Remove one account:** must terminate/revoke that account's provider-side session/token as supported, delete its server-side token material, and remove its registry entry. It must not terminate another retained account.
+3. **Global logout:** invalidates the application browser session, removes all account token material, and performs the approved provider-side termination/revocation behavior for all associated accounts.
+4. **Provider-initiated logout/expiry:** the BFF detects failed refresh or invalid session state and marks the affected account as requiring authentication without silently switching to another identity.
+
+**Mandatory unresolved gate:** the POC's RFC 7009 revocation request returned success while Keycloak's Admin API still reported one offline session for the removed account. Therefore no account-specific revocation algorithm is selected or accepted here. Before implementation, demonstrate targeted revocation of exactly the intended account/session and prove that another account in the same realm remains refreshable and usable. Do not treat HTTP 200 from the revocation endpoint as sufficient proof.
+
+### 7. Cookie, CSRF, CORS, and deployment
+
+- Cookie-authenticated state-changing requests require explicit CSRF defenses. The current `csrf.disable()` configuration cannot simply be retained for BFF cookie authentication.
+- Prefer serving Angular and BFF/API through one origin, using a development reverse proxy where appropriate.
+- If cross-origin deployment is required, use exact origin allowlists, credentialed CORS only for those origins, and a separately reviewed CSRF design. CORS alone is not CSRF protection.
+- Use an anti-CSRF token/custom request header, validate Origin/Referer where appropriate, and apply restrictive cookie policy.
+- Production uses HTTPS and secure cookie attributes. Session fixation, callback replay, brute-force, rate limiting, security headers, CSP, audit attribution, and secret redaction require explicit controls.
+- Multi-instance operation requires a shared server-side session/token store, concurrency control, TTL/cleanup, encryption-key management, and operational monitoring.
+
+## Consequences
+
+If approved and implemented:
+- Angular no longer owns Keycloak tokens or performs direct OIDC token management; it uses BFF session/context APIs.
+- Spring Boot gains browser-session, account-registry, OIDC callback, token-vault, refresh, revocation, and CSRF responsibilities.
+- Existing stateless bearer API paths and the current OIDC browser flow require a coordinated migration and rollback plan.
+- The server-side active identity becomes the single authority for all tabs sharing the application cookie.
+- Operational complexity increases: shared session persistence, encryption keys, cookie security, CSRF, provider session lifecycle, and multi-instance coordination become production responsibilities.
+- ADR 0013's browser OIDC/session-storage policy must be explicitly superseded only after this ADR is accepted and migration gates are satisfied. ADR 0013's two-realm separation and issuer-specific trust boundaries remain in force unless separately changed.
+
+## Required acceptance gates before implementation
+
+| Gate | Required proof | Current status |
+|---|---|---|
+| A — Same-realm multi-account | Two or more Staff users remain independently authenticated and refreshable after adding each other, using the selected production session policy. | POC passed only with `offline_access`; production policy unresolved. |
+| B — Cross-realm accounts | Customer and Staff coexist; positive and negative issuer/audience/role/ownership authorization tests pass. | POC coexistence passed; full integration matrix remains. |
+| C — Individual and global logout | Removing one account revokes only its intended provider session; another same-realm account remains usable; global logout terminates all EOP accounts. | **Open.** Individual revocation was not proven. |
+| D — Global browser context | Existing tabs automatically converge; new tabs recover context; stale writes are rejected and never execute as another principal. | **Open.** POC required refresh for existing tabs. |
+| E — Security and durability | Encrypted durable token storage, restart recovery, CSRF/cookie/CORS protections, callback validation, concurrency, session expiry, and secret-free telemetry pass. | **Open.** In-memory harness did not test production controls. |
+| F — Migration and rollback | Signup/Signin, callback, issuer/audience, existing identity links, sessions, and rollback are covered without destructive changes. | **Open.** |
+
+No implementation begins until all security-critical design choices are documented and the user explicitly approves this ADR and the implementation plan. Any gate that cannot be proven must be reported with evidence and an alternative; it must not be silently waived.
+
+## Implementation sequence after approval
+
+1. Resolve and document the refresh/offline-session policy and targeted Keycloak revocation behavior in an isolated disposable environment if further provider experiments are necessary.
+2. Design the server-side session/token persistence model, encryption/key management, cookie/CSRF controls, concurrency, and multi-instance semantics.
+3. Define BFF session, account enrollment, active-account, refresh, removal, and global-logout API contracts.
+4. Implement BFF foundations and automated Keycloak-backed tests without removing the existing browser flow prematurely.
+5. Integrate Angular account selection, authoritative context loading, `BroadcastChannel` notifications, cache invalidation, and stale-request handling.
+6. Execute migration, security, regression, and manual browser acceptance; retain a tested rollback path.
+7. Supersede ADR 0013's browser-session policy only when the replacement is accepted and migration acceptance is complete.
+
+## Revisit conditions
+
+Revisit this proposal if:
+- Keycloak cannot safely maintain and revoke independent account sessions under the required same-realm behavior.
+- A different OIDC provider or deployment topology changes the available session/revocation semantics.
+- A secure durable token store and CSRF-safe cookie deployment cannot be justified.
+- The product requirement changes from one global active identity to a different account/session model.
+
+## References
+
+- [Multi-Account Browser Session Management — Architecture Assessment](../multi-account-session-management-assessment.md)
+- [ADR 0013 — Customer and Staff Identity Realm Separation](0013-keycloak-customer-and-staff-realm-separation.md)
+- [RFC 10017 — OAuth 2.0 for Browser-Based Applications](https://www.rfc-editor.org/rfc/rfc10017.html)
