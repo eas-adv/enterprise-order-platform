@@ -4,7 +4,7 @@
 - **Date:** 2026-12-26.
 - **Scope:** Multiple customer/staff identities in one browser profile, one globally active identity across all tabs, OIDC session lifecycle, and the Angular/Spring Security/Keycloak integration.
 - **Decision authority:** The user approved the product behavior of one globally active account per browser profile on 2026-12-26. The technical architecture remains subject to explicit approval in a superseding ADR.
-- **Related decisions:** ADR 0012 (customer self-registration and commercial-account approval); ADR 0013 (customer/staff realm separation and current OIDC integration).
+- **Related decisions:** ADR 0012 (customer self-registration and commercial-account approval); ADR 0013 (customer/staff realm separation and current OIDC integration); proposed ADR 0014 (global multi-account BFF, awaiting approval).
 
 ## 1. Approved product behavior
 
@@ -237,7 +237,7 @@ The POC did **not** prove account-specific Keycloak offline-session revocation. 
 Therefore:
 
 1. Update this assessment with the executed evidence (this section) and retain the unresolved gates above.
-2. Prepare a superseding ADR that proposes the BFF architecture, explicitly identifies `offline_access` as an unresolved production policy decision, and records the incomplete revocation and cross-tab gates.
+2. Proposed ADR 0014 (`docs/architecture/adr/0014-global-multi-account-browser-session-bff.md`) records the BFF candidate, explicitly leaves the production `offline_access` policy unresolved, and retains the incomplete revocation, cross-tab, security, and migration gates. It is not accepted and does not authorize implementation.
 3. Before implementation, resolve targeted Keycloak session revocation and complete the security/session-store design. If more provider experimentation is required, use a newly authorized isolated disposable environment; do not experiment against the primary Keycloak realm.
 4. Obtain explicit user approval of the superseding ADR before changing Angular, Spring Security, Keycloak clients/realms, runtime services, database schemas, or credentials.
 
