@@ -20,13 +20,13 @@ This is a status index. ADRs are the canonical records of context, decision, con
 | [0012](../architecture/adr/0012-customer-identity-provisioning.md) | Self-service Keycloak identity registration, resumable EOP customer onboarding, and administrator approval lifecycle | Accepted — implementation present; live acceptance partially verified in Stage 06 |
 | [0013](../architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md) | Separate customer and staff identities into two realms in one Keycloak installation; issuer-specific API trust and roles | Accepted — implementation present; live token/negative acceptance partially verified in Stage 06 |
 
-## Proposed decisions — awaiting explicit approval
+## Accepted architectural direction — implementation not authorized
 
-| ADR | Proposal | Status |
+| ADR | Direction | Status |
 |---|---|---|
-| [0014](../architecture/adr/0014-global-multi-account-browser-session-bff.md) | Global multi-account browser session using a Spring Boot BFF, server-side account registry/token custody, and one active identity shared across tabs | Proposed — not accepted; no implementation authorization. Same-realm refresh policy, targeted Keycloak revocation, cross-tab convergence, security/durability, and migration gates remain open. |
+| [0014](../architecture/adr/0014-global-multi-account-browser-session-bff.md) | Global multi-account browser session using a Spring Boot BFF, server-side account registry/token custody, and one active identity shared across tabs | Accepted as target architectural direction only. **Implementation blocked** pending same-realm refresh policy, targeted Keycloak revocation, cross-tab convergence, security/durability, migration gates, and a separately approved implementation plan. |
 
-ADR 0014 does not supersede ADR 0013 while proposed. The accepted two-realm identity separation and current browser OIDC implementation remain authoritative until explicit approval and a controlled migration.
+ADR 0014 does not yet supersede ADR 0013's current browser OIDC/session implementation. The accepted two-realm identity separation and existing browser flow remain authoritative until all gates pass and a controlled migration is explicitly approved.
 
 ## Stage 05 design decisions — closed
 
