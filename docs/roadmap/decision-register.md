@@ -20,6 +20,14 @@ This is a status index. ADRs are the canonical records of context, decision, con
 | [0012](../architecture/adr/0012-customer-identity-provisioning.md) | Self-service Keycloak identity registration, resumable EOP customer onboarding, and administrator approval lifecycle | Accepted — implementation present; live acceptance partially verified in Stage 06 |
 | [0013](../architecture/adr/0013-keycloak-customer-and-staff-realm-separation.md) | Separate customer and staff identities into two realms in one Keycloak installation; issuer-specific API trust and roles | Accepted — implementation present; live token/negative acceptance partially verified in Stage 06 |
 
+## Proposed decisions — awaiting explicit approval
+
+| ADR | Proposal | Status |
+|---|---|---|
+| [0014](../architecture/adr/0014-global-multi-account-browser-session-bff.md) | Global multi-account browser session using a Spring Boot BFF, server-side account registry/token custody, and one active identity shared across tabs | Proposed — not accepted; no implementation authorization. Same-realm refresh policy, targeted Keycloak revocation, cross-tab convergence, security/durability, and migration gates remain open. |
+
+ADR 0014 does not supersede ADR 0013 while proposed. The accepted two-realm identity separation and current browser OIDC implementation remain authoritative until explicit approval and a controlled migration.
+
 ## Stage 05 design decisions — closed
 
 All nine Stage 5.0 decision areas were approved and closed on 2026-12-16. Canonical rules are recorded in Business Rules, Domain Model, Module Boundaries, Persistence and Transactions, Security Architecture, and ADRs 0004, 0006, 0007 and 0009. Implementation increments 5.1 Customers, 5.2 Catalog, 5.3 Inventory, 5.4 Orders, 5.5 lifecycle/fulfillment, 5.6 architecture/security consolidation and 5.7 acceptance are complete. Stage 5.7 passed the clean JDK 25.0.5.1 backend verification on 2026-12-17 with 179 tests, 0 failures, 0 errors, 0 skipped, BUILD SUCCESS and exit code 0. PostgreSQL 19 and Keycloak 26.8.3 Testcontainers, Flyway V1–V8, transactional/concurrency, security/ownership/audit and module-isolation tests passed. The user confirmed local main synchronized with GitHub main at 28c5d5f645f520f0d3678f8076b7fa4f3d98aa7a, with a clean working tree and clean diff check. Stage 05 is formally closed. GitHub Actions remained untriggered under the approved quota policy.
