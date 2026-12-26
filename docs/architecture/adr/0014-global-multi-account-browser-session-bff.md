@@ -1,11 +1,11 @@
 # ADR 0014 — Global Multi-Account Browser Session Using a Backend for Frontend
 
-- **Status:** Proposed — awaiting explicit user approval; not an implementation authorization.
+- **Status:** Accepted architectural direction — implementation blocked pending security gates and a separately approved implementation plan.
 - **Date:** 2026-12-26.
 - **Scope:** Multiple authenticated customer/staff accounts in one browser profile, one globally active identity across tabs, server-side OIDC token custody, account lifecycle, and Angular/Spring Boot integration.
 - **Related decisions:** ADR 0007 (OIDC authentication and authorization), ADR 0011 (local runtime topology), ADR 0012 (customer self-registration and commercial-account approval), ADR 0013 (customer/staff realm separation).
 - **Evidence:** [Multi-account session management assessment](../multi-account-session-management-assessment.md), including the disposable Keycloak 26.8.3 POC executed on 2026-12-26.
-- **Decision authority:** The user approved the product behavior of a global multi-account selector on 2026-12-26. The BFF architecture and all technical choices in this ADR remain proposals until explicitly approved.
+- **Decision authority:** The user approved the global multi-account product behavior and the BFF architecture as the target direction on 2026-12-26. This acceptance does not authorize implementation; security-critical design choices and a separate implementation plan remain subject to evidence and explicit approval.
 
 ## Context
 
@@ -23,11 +23,13 @@ A disposable POC against Keycloak 26.8.3 established that:
 
 The complete evidence and limitations are recorded in the linked assessment. The disposable environment was removed after the experiment.
 
-## Proposed decision
+## Accepted architectural direction — implementation gated
 
-Adopt a **Backend for Frontend (BFF) capability in the existing Spring Boot application** as the target architecture for global multi-account browser sessions, subject to resolving the open gates in this ADR.
+Adopt a **Backend for Frontend (BFF) capability in the existing Spring Boot application** as the target architecture for global multi-account browser sessions, subject to resolving every required gate in this ADR.
 
-This proposal does not require a separate microservice. The BFF would own browser session state, OIDC authorization-code callbacks, server-side account registry, token custody, active-account selection, refresh, account removal, and browser-context endpoints. The existing backend remains the authority for business authorization and resource ownership.
+This accepted direction does not require a separate microservice. The BFF is the target owner of browser session state, OIDC authorization-code callbacks, server-side account registry, token custody, active-account selection, refresh, account removal, and browser-context endpoints. The existing backend remains the authority for business authorization and resource ownership.
+
+**Scope of approval:** this records architectural direction only. It does not authorize source-code changes, production configuration changes, `offline_access`, Keycloak realm/client changes, database migrations, or replacement of the current Angular OIDC flow.
 
 ### 1. Browser session and global account context
 
@@ -119,7 +121,7 @@ If approved and implemented:
 | E — Security and durability | Encrypted durable token storage, restart recovery, CSRF/cookie/CORS protections, callback validation, concurrency, session expiry, and secret-free telemetry pass. | **Open.** In-memory harness did not test production controls. |
 | F — Migration and rollback | Signup/Signin, callback, issuer/audience, existing identity links, sessions, and rollback are covered without destructive changes. | **Open.** |
 
-No implementation begins until all security-critical design choices are documented and the user explicitly approves this ADR and the implementation plan. Any gate that cannot be proven must be reported with evidence and an alternative; it must not be silently waived.
+No implementation begins until all security-critical design choices are documented, all required acceptance gates have passed, and the user explicitly approves a concrete implementation plan. Any gate that cannot be proven must be reported with evidence and an alternative; it must not be silently waived.
 
 ## Implementation sequence after approval
 
