@@ -838,7 +838,7 @@ This log records actual repository changes and validation evidence for the eight
 - **ST-06-09 boundary:** product creation and opening balance are now positively observed once, but edit/activate/deactivate, permitted adjustments and inactive-product visibility/role checks remain outstanding; ST-06-09 remains partial.
 - **Safety/scope:** no customer phone value, credentials, tokens or other personal data are recorded. No additional identity, unrelated customer profile, Keycloak realm setting or unrelated database record was changed. No GitHub Actions workflow was triggered.
 
- 
+
 ## 2026-12-26 — ST-06-08 customer completion evidence and ST-06-11 positive fulfillment acceptance
 
 - **Runtime:** local development environment after workstation restart. Docker Compose infrastructure, backend and Angular were restarted and the user confirmed the services operational; Angular production-independent development server compiled successfully and returned HTTP 200 at `http://localhost:4200/`. Runtime restart is operational context, not a source-validation result.
