@@ -20,12 +20,6 @@ final class BffSpaCsrfTokenRequestHandler implements CsrfTokenRequestHandler {
     private final CsrfTokenRequestHandler plain = new CsrfTokenRequestAttributeHandler();
     private final XorCsrfTokenRequestAttributeHandler xor = new XorCsrfTokenRequestAttributeHandler();
 
-    BffSpaCsrfTokenRequestHandler() {
-        // A null attribute name forces the deferred token to be resolved now,
-        // which causes CookieCsrfTokenRepository to emit XSRF-TOKEN on GET.
-        this.xor.setCsrfRequestAttributeName(null);
-    }
-
     @Override
     public void handle(
             HttpServletRequest request,
@@ -33,6 +27,9 @@ final class BffSpaCsrfTokenRequestHandler implements CsrfTokenRequestHandler {
             Supplier<CsrfToken> deferredCsrfToken
     ) {
         this.xor.handle(request, response, deferredCsrfToken);
+        // Resolve the deferred token itself; CookieCsrfTokenRepository creates
+        // and persists the cookie only when the token is actually requested.
+        deferredCsrfToken.get();
     }
 
     @Override
