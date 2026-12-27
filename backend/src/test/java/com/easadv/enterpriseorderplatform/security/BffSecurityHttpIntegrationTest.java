@@ -19,6 +19,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.web.csrf.CsrfToken;
 import jakarta.servlet.http.Cookie;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -184,6 +185,27 @@ class BffSecurityHttpIntegrationTest {
     }
 
     @Test
+    void angularReadableCookieTokenMustBeAcceptedInTheXsrfHeader() throws Exception {
+        String sessionCookie = createBrowserSessionCookie();
+
+        var tokenResponse = mockMvc.perform(get("/bff/security-test/csrf")
+                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", sessionCookie)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        Cookie csrfCookie = tokenResponse.getResponse().getCookie("XSRF-TOKEN");
+        org.junit.jupiter.api.Assertions.assertNotNull(csrfCookie);
+        org.junit.jupiter.api.Assertions.assertFalse(csrfCookie.isHttpOnly());
+
+        mockMvc.perform(post("/bff/security-test/csrf")
+                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", sessionCookie), csrfCookie)
+                        .header("Origin", ALLOWED_ORIGIN)
+                        .header("X-XSRF-TOKEN", csrfCookie.getValue()))
+                .andExpect(status().isOk())
+                .andExpect(content().string("bff-csrf-accepted"));
+    }
+
+    @Test
     void bffCorsMustAllowOnlyTheConfiguredCredentialedOrigin() throws Exception {
         mockMvc.perform(options("/bff/session")
                         .header("Origin", ALLOWED_ORIGIN)
@@ -249,6 +271,11 @@ class BffSecurityHttpIntegrationTest {
         @GetMapping("/bff/security-test/csrf")
         String csrfToken(CsrfToken csrfToken) {
             return csrfToken.getToken();
+        }
+
+        @PostMapping("/bff/security-test/csrf")
+        String csrfProtectedPost() {
+            return "bff-csrf-accepted";
         }
     }
 }
