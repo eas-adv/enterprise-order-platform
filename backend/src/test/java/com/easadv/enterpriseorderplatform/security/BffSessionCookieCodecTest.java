@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -68,7 +69,7 @@ class BffSessionCookieCodecTest {
         assertFalse(issued.contains("Secure"));
 
         codec.clear(response);
-        String cleared = response.getHeaderValues(HttpHeaders.SET_COOKIE).get(1);
+        String cleared = List.copyOf(response.getHeaders(HttpHeaders.SET_COOKIE)).get(1);
         assertTrue(cleared.contains("Max-Age=0"));
         assertTrue(cleared.contains("HttpOnly"));
         assertFalse(cleared.contains("Domain="));
