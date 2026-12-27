@@ -26,14 +26,14 @@ public final class BffSessionCookieCodec {
     private static final int ENCODED_LENGTH = 43;
     private static final Pattern COOKIE_VALUE =
             Pattern.compile("[A-Za-z0-9_-]{" + ENCODED_LENGTH + "}");
+    private static final Pattern COOKIE_NAME =
+            Pattern.compile("[!#$%&'*+.^_`|~0-9A-Za-z-]+");
 
     private final String cookieName;
     private final boolean secure;
 
     public BffSessionCookieCodec(String cookieName, boolean secure) {
-        if (cookieName == null || cookieName.isBlank()
-                || cookieName.indexOf('=') >= 0 || cookieName.indexOf(';') >= 0
-                || cookieName.indexOf(' ') >= 0) {
+        if (cookieName == null || !COOKIE_NAME.matcher(cookieName).matches()) {
             throw new IllegalArgumentException("BFF session cookie name is invalid");
         }
         if (cookieName.startsWith("__Host-") && !secure) {
@@ -97,10 +97,13 @@ public final class BffSessionCookieCodec {
      * The caller must provide the remaining lifetime of the persisted session.
      */
     public void write(HttpServletResponse response, String cookieValue, Duration maxAge) {
+        Optional<byte[]> validatedHash = hash(cookieValue);
         if (response == null || maxAge == null || maxAge.isNegative() || maxAge.isZero()
-                || hash(cookieValue).isEmpty()) {
+                || validatedHash.isEmpty()) {
+            validatedHash.ifPresent(hash -> Arrays.fill(hash, (byte) 0));
             throw new IllegalArgumentException("Invalid BFF session cookie response");
         }
+        Arrays.fill(validatedHash.orElseThrow(), (byte) 0);
 
         ResponseCookie cookie = ResponseCookie.from(cookieName, cookieValue)
                 .httpOnly(true)
