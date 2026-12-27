@@ -1,0 +1,30 @@
+package com.easadv.enterpriseorderplatform.sessions.application.contract;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Persistence boundary for the globally active browser identity and its account sessions. */
+public interface BrowserSessionRepository {
+
+    void create(BrowserSessionRecord session);
+
+    Optional<BrowserSessionRecord> findActiveByCookieHash(byte[] cookieHash, Instant now);
+
+    void addAccount(AccountSessionRecord account);
+
+    /**
+     * Atomically selects an account only when the caller's context version is current.
+     * Returns false for stale versions, expired/revoked sessions, or accounts not owned
+     * by this browser session and in ACTIVE state.
+     */
+    boolean selectActiveAccount(
+            UUID browserSessionId,
+            UUID accountSessionId,
+            long expectedContextVersion,
+            Instant now
+    );
+
+    /** Revokes the browser session and invalidates its active-account context atomically. */
+    boolean revoke(UUID browserSessionId, Instant revokedAt);
+}
