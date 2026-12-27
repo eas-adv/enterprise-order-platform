@@ -87,6 +87,24 @@ class JdbcBrowserSessionRepositoryTest {
     }
 
     @Test
+    void doesNotResolveBrowserSessionWhenSelectedAccountRequiresReauthentication() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        byte[] cookieHash = hash(7);
+        repository.create(session(sessionId, cookieHash, now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now.plusSeconds(1)));
+
+        assertEquals(1, jdbc.update(
+                "UPDATE sessions.account_session SET status = 'REAUTH_REQUIRED' WHERE id = ?",
+                accountId
+        ));
+
+        assertTrue(repository.findActiveByCookieHash(cookieHash, now.plusSeconds(2)).isEmpty());
+    }
+
+    @Test
     void switchesOnlyOwnedActiveAccountUsingExpectedContextVersion() {
         Instant now = Instant.now();
         UUID sessionId = UUID.randomUUID();
