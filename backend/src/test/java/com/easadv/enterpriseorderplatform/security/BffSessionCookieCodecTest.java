@@ -76,6 +76,23 @@ class BffSessionCookieCodecTest {
     }
 
     @Test
+    void productionHostCookieIsSecureHttpOnlyHostOnlyAndRootScoped() {
+        BffSessionCookieCodec production =
+                new BffSessionCookieCodec("__Host-eop_bff_session", true);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        production.write(response, validCookieValue(), Duration.ofHours(1));
+
+        String issued = response.getHeader(HttpHeaders.SET_COOKIE);
+        assertNotNull(issued);
+        assertTrue(issued.contains("Secure"));
+        assertTrue(issued.contains("HttpOnly"));
+        assertTrue(issued.contains("Path=/"));
+        assertTrue(issued.contains("SameSite=Strict"));
+        assertFalse(issued.contains("Domain="));
+    }
+
+    @Test
     void hostPrefixRequiresSecureCookie() {
         assertThrows(IllegalArgumentException.class,
                 () -> new BffSessionCookieCodec("__Host-eop_bff_session", false));
