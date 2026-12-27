@@ -1,11 +1,11 @@
 # ADR 0014 — Global Multi-Account Browser Session Using a Backend for Frontend
 
-- **Status:** Accepted architectural direction — implementation blocked pending security gates and a separately approved implementation plan.
+- **Status:** Accepted; incremental implementation authorized in the existing project. Security gates remain mandatory implementation acceptance and rollout criteria.
 - **Date:** 2026-12-26.
 - **Scope:** Multiple authenticated customer/staff accounts in one browser profile, one globally active identity across tabs, server-side OIDC token custody, account lifecycle, and Angular/Spring Boot integration.
 - **Related decisions:** ADR 0007 (OIDC authentication and authorization), ADR 0011 (local runtime topology), ADR 0012 (customer self-registration and commercial-account approval), ADR 0013 (customer/staff realm separation).
 - **Evidence:** [Multi-account session management assessment](../multi-account-session-management-assessment.md), including the disposable Keycloak 26.8.3 POC executed on 2026-12-26.
-- **Decision authority:** The user approved the global multi-account product behavior and the BFF architecture as the target direction on 2026-12-26. This acceptance does not authorize implementation; security-critical design choices and a separate implementation plan remain subject to evidence and explicit approval.
+- **Decision authority:** On 2026-12-26, the user approved the global multi-account behavior, accepted the BFF direction, and subsequently authorized direct construction, correction, and testing in this repository. Implementation must proceed incrementally on `main`; no new disposable POC environments will be created. Security gates remain mandatory and may not be waived by this authorization.
 
 ## Context
 
@@ -29,7 +29,7 @@ Adopt a **Backend for Frontend (BFF) capability in the existing Spring Boot appl
 
 This accepted direction does not require a separate microservice. The BFF is the target owner of browser session state, OIDC authorization-code callbacks, server-side account registry, token custody, active-account selection, refresh, account removal, and browser-context endpoints. The existing backend remains the authority for business authorization and resource ownership.
 
-**Scope of approval:** this records architectural direction only. It does not authorize source-code changes, production configuration changes, `offline_access`, Keycloak realm/client changes, database migrations, or replacement of the current Angular OIDC flow.
+**Scope of approval:** implementation and automated tests in this repository are authorized, including backend/frontend source, project test fixtures, and reviewed schema/configuration changes needed by the BFF. Testing must remain within the existing project workflow; do not create another standalone disposable POC environment. This does not authorize destructive operations against existing Keycloak users/sessions, customer data, production credentials, or live runtime state. Do not enable `offline_access` or change primary Keycloak realm/client settings without a separately scoped approval. Keep the existing Angular OIDC flow operational until migration acceptance.
 
 ### 1. Browser session and global account context
 
@@ -89,9 +89,9 @@ The following operations are distinct:
 3. **Global logout:** invalidates the application browser session, removes all account token material, and performs the approved provider-side termination/revocation behavior for all associated accounts.
 4. **Provider-initiated logout/expiry:** the BFF detects failed refresh or invalid session state and marks the affected account as requiring authentication without silently switching to another identity.
 
-**Mandatory unresolved gate:** the POC's RFC 7009 revocation request returned success while Keycloak's Admin API still reported one offline session for the removed account. Therefore no account-specific revocation algorithm is selected or accepted here. Before implementation, demonstrate targeted revocation of exactly the intended account/session and prove that another account in the same realm remains refreshable and usable. Do not treat HTTP 200 from the revocation endpoint as sufficient proof.
+**Mandatory implementation gate:** the POC's RFC 7009 revocation request returned success while Keycloak's Admin API still reported one offline session for the removed account. Therefore no account-specific revocation algorithm is selected or accepted here. Implement the candidate only behind tests and fail-closed behavior; before enabling account removal in the application, demonstrate targeted revocation of exactly the intended account/session and prove that another account in the same realm remains refreshable and usable. Do not treat HTTP 200 from the revocation endpoint as sufficient proof.
 
-**Documented candidate for the next isolated test — not yet validated:** Keycloak's Admin REST API documents `GET /admin/realms/{realm}/users/{user-id}/offline-sessions/{clientUuid}`, which lists offline sessions for a specific user and client, and `DELETE /admin/realms/{realm}/sessions/{session}?isOffline=true`, which removes one identified offline session. The returned `UserSessionRepresentation` includes `id` and `userId`. A possible targeted flow is to resolve the user from the validated `(iss, sub)`, list sessions for the exact BFF client, correlate the exact session ID to the account entry, delete only that session with `isOffline=true`, then verify its absence and verify another same-realm account still refreshes. The correlation step, exact behavior on Keycloak 26.8.3, required least-privilege Admin API permissions, and effects on other browser sessions remain unproven. Do not substitute the per-user logout or realm-wide logout endpoints: those are broader operations.
+**Documented candidate for in-project integration verification — not yet validated:** Keycloak's Admin REST API documents `GET /admin/realms/{realm}/users/{user-id}/offline-sessions/{clientUuid}`, which lists offline sessions for a specific user and client, and `DELETE /admin/realms/{realm}/sessions/{session}?isOffline=true`, which removes one identified offline session. The returned `UserSessionRepresentation` includes `id` and `userId`. A possible targeted flow is to resolve the user from the validated `(iss, sub)`, list sessions for the exact BFF client, correlate the exact session ID to the account entry, delete only that session with `isOffline=true`, then verify its absence and verify another same-realm account still refreshes. The correlation step, exact behavior on Keycloak 26.8.3, required least-privilege Admin API permissions, and effects on other browser sessions remain unproven. Do not substitute the per-user logout or realm-wide logout endpoints: those are broader operations.
 
 References: [Keycloak 26.8.3 `RealmAdminResource` API](https://www.keycloak.org/docs-api/latest/javadocs/org/keycloak/services/resources/admin/RealmAdminResource.html), [Keycloak 26.8.3 `UserResource` API](https://www.keycloak.org/docs-api/latest/javadocs/org/keycloak/services/resources/admin/UserResource.html), [Keycloak Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html).
 
@@ -114,7 +114,7 @@ If approved and implemented:
 - Operational complexity increases: shared session persistence, encryption keys, cookie security, CSRF, provider session lifecycle, and multi-instance coordination become production responsibilities.
 - ADR 0013's browser OIDC/session-storage policy must be explicitly superseded only after this ADR is accepted and migration gates are satisfied. ADR 0013's two-realm separation and issuer-specific trust boundaries remain in force unless separately changed.
 
-## Required acceptance gates before implementation
+## Required implementation acceptance gates
 
 | Gate | Required proof | Current status |
 |---|---|---|
@@ -125,16 +125,16 @@ If approved and implemented:
 | E — Security and durability | Encrypted durable token storage, restart recovery, CSRF/cookie/CORS protections, callback validation, concurrency, session expiry, and secret-free telemetry pass. | **Open.** In-memory harness did not test production controls. |
 | F — Migration and rollback | Signup/Signin, callback, issuer/audience, existing identity links, sessions, and rollback are covered without destructive changes. | **Open.** |
 
-No implementation begins until all security-critical design choices are documented, all required acceptance gates have passed, and the user explicitly approves a concrete implementation plan. Any gate that cannot be proven must be reported with evidence and an alternative; it must not be silently waived.
+Implementation proceeds incrementally while the gates are being addressed. A feature remains disabled or fails closed until its relevant gate passes. The BFF must not replace the current Angular OIDC flow or be enabled for normal users until the applicable security, migration, and rollback gates have passed. Any gate that cannot be proven must be reported with evidence and an alternative; it must not be silently waived.
 
-## Implementation sequence after approval
+## Incremental implementation sequence
 
-1. Resolve and document the refresh/offline-session policy and targeted Keycloak revocation behavior in an isolated disposable environment if further provider experiments are necessary.
-2. Design the server-side session/token persistence model, encryption/key management, cookie/CSRF controls, concurrency, and multi-instance semantics.
-3. Define BFF session, account enrollment, active-account, refresh, removal, and global-logout API contracts.
-4. Implement BFF foundations and automated Keycloak-backed tests without removing the existing browser flow prematurely.
+1. Establish backend BFF foundations and in-project automated tests without changing the current production-facing OIDC flow or existing Keycloak users/sessions. Do not create another standalone disposable POC environment.
+2. Implement the server-side session/token persistence model, encryption/key management, cookie/CSRF controls, concurrency, and multi-instance semantics with fail-closed defaults.
+3. Define and implement BFF session, account enrollment, active-account, refresh, removal, and global-logout API contracts.
+4. Add integration tests for OIDC callback validation, refresh, targeted revocation, and global logout using the existing project test workflow and controlled test fixtures.
 5. Integrate Angular account selection, authoritative context loading, `BroadcastChannel` notifications, cache invalidation, and stale-request handling.
-6. Execute migration, security, regression, and manual browser acceptance; retain a tested rollback path.
+6. Execute migration, security, regression, and manual browser acceptance against the project implementation; retain a tested rollback path.
 7. Supersede ADR 0013's browser-session policy only when the replacement is accepted and migration acceptance is complete.
 
 ## Revisit conditions
