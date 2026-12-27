@@ -175,7 +175,24 @@ class BffSecurityHttpIntegrationTest {
                 .andExpect(status().isOk())
                 .andReturn();
 
-        String setCookie = result.getResponse().getHeader("Set-Cookie");
+        var response = result.getResponse();
+        System.err.printf(
+                "CSRF_DIAGNOSTIC status=%d servletVersion=%d.%d headerNames=%s setCookieHeaders=%s cookies=%s bodyLength=%d%n",
+                response.getStatus(),
+                result.getRequest().getServletContext().getMajorVersion(),
+                result.getRequest().getServletContext().getMinorVersion(),
+                response.getHeaderNames(),
+                response.getHeaders("Set-Cookie"),
+                java.util.Arrays.stream(response.getCookies())
+                        .map(cookie -> cookie.getName()
+                                + ";path=" + cookie.getPath()
+                                + ";httpOnly=" + cookie.isHttpOnly()
+                                + ";secure=" + cookie.getSecure())
+                        .toList(),
+                response.getContentAsString().length()
+        );
+
+        String setCookie = response.getHeader("Set-Cookie");
         org.junit.jupiter.api.Assertions.assertNotNull(setCookie);
         org.junit.jupiter.api.Assertions.assertTrue(setCookie.startsWith("XSRF-TOKEN="));
         org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("Path=/;"));
