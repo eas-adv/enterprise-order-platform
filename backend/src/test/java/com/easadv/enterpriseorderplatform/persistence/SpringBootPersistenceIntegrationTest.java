@@ -27,10 +27,10 @@ class SpringBootPersistenceIntegrationTest {
  @Autowired private Environment environment;
  @Test void shouldStartSpringContextAndApplyFlywayMigrations() {
   assertNotNull(jdbcTemplate);assertNotNull(flyway);
-  assertEquals(10,flyway.info().applied().length,"Spring Boot must apply all ten migrations through structured audit metadata V10");
+  assertEquals(11,flyway.info().applied().length,"Spring Boot must apply all eleven migrations through the BFF session store V11");
   Integer schemaCount=jdbcTemplate.queryForObject("""
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
-   ('identity','customers','catalog','inventory','orders','processing','notifications','audit')
+   ('identity','customers','catalog','inventory','orders','processing','notifications','audit','sessions')
    """,Integer.class);
   assertEquals(8,schemaCount);
   assertEquals("false",environment.getProperty("spring.jpa.open-in-view"));
