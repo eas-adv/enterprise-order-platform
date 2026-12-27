@@ -169,8 +169,8 @@ class BffSecurityHttpIntegrationTest {
         Cookie csrfCookie = tokenResponse.getResponse().getCookie("XSRF-TOKEN");
         org.junit.jupiter.api.Assertions.assertNotNull(csrfCookie);
 
-        mockMvc.perform(post("/bff/session/accounts/select")
-                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", sessionCookie), csrfCookie)
+        mockMvc.perform(post("/bff/security-test/csrf")
+                        .cookie(csrfCookie)
                         .header("Origin", ALLOWED_ORIGIN)
                         .header("X-XSRF-TOKEN", csrfCookie.getValue()))
                 .andExpect(status().isUnauthorized());
