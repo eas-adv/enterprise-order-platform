@@ -160,10 +160,10 @@ public class BrowserSessionApplicationService {
         byte[] encryptedRefresh = null;
         try {
             encryptedAccess = tokenCipher.encrypt(
-                    accessToken, associatedData(browserSessionId, accountSessionId, credentials, "access")
+                    accessToken, associatedData(browserSessionId, accountSessionId, credentials, encryptionKeyId, "access")
             );
             encryptedRefresh = tokenCipher.encrypt(
-                    refreshToken, associatedData(browserSessionId, accountSessionId, credentials, "refresh")
+                    refreshToken, associatedData(browserSessionId, accountSessionId, credentials, encryptionKeyId, "refresh")
             );
             return new AccountSessionRecord(
                     accountSessionId,
@@ -196,6 +196,7 @@ public class BrowserSessionApplicationService {
             UUID browserSessionId,
             UUID accountSessionId,
             AccountSessionCredentials credentials,
+            String encryptionKeyId,
             String tokenPurpose
     ) {
         try {
@@ -206,6 +207,9 @@ public class BrowserSessionApplicationService {
                 data.writeUTF(accountSessionId.toString());
                 data.writeUTF(credentials.issuer());
                 data.writeUTF(credentials.subject());
+                data.writeUTF(credentials.clientId());
+                data.writeUTF(credentials.realm());
+                data.writeUTF(encryptionKeyId);
                 data.writeUTF(tokenPurpose);
             }
             return bytes.toByteArray();
