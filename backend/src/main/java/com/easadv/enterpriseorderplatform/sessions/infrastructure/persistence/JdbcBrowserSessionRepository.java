@@ -55,6 +55,13 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                        created_at, last_seen_at, expires_at, revoked_at
                 FROM sessions.browser_session
                 WHERE cookie_hash = ? AND revoked_at IS NULL AND expires_at > ?
+                  AND active_account_id IS NOT NULL
+                  AND EXISTS (
+                      SELECT 1 FROM sessions.account_session account
+                      WHERE account.id = browser_session.active_account_id
+                        AND account.browser_session_id = browser_session.id
+                        AND account.status = 'ACTIVE'
+                  )
                 """, (rs, row) -> mapBrowserSession(rs),
                 cookieHash.clone(), timestamp(now)).stream().findFirst();
     }
