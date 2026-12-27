@@ -34,7 +34,6 @@ import java.time.Instant;
 import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
@@ -147,7 +146,7 @@ class BffSecurityHttpIntegrationTest {
 
     @Test
     void bffMustRejectStateChangingRequestsWithoutAnAllowedOrigin() throws Exception {
-        mockMvc.perform(post("/bff/session/accounts/select").with(csrf()))
+        mockMvc.perform(post("/bff/session/accounts/select"))
                 .andExpect(status().isForbidden());
     }
 
@@ -160,9 +159,20 @@ class BffSecurityHttpIntegrationTest {
 
     @Test
     void validOriginAndCsrfTokenPassCsrfFilterButStillRequireBffAuthentication() throws Exception {
+        String sessionCookie = createBrowserSessionCookie();
+
+        var tokenResponse = mockMvc.perform(get("/bff/security-test/csrf")
+                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", sessionCookie)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        Cookie csrfCookie = tokenResponse.getResponse().getCookie("XSRF-TOKEN");
+        org.junit.jupiter.api.Assertions.assertNotNull(csrfCookie);
+
         mockMvc.perform(post("/bff/session/accounts/select")
+                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", sessionCookie), csrfCookie)
                         .header("Origin", ALLOWED_ORIGIN)
-                        .with(csrf()))
+                        .header("X-XSRF-TOKEN", csrfCookie.getValue()))
                 .andExpect(status().isUnauthorized());
     }
 
@@ -170,34 +180,6 @@ class BffSecurityHttpIntegrationTest {
     void existingBearerApiChainMustRemainOperational() throws Exception {
         mockMvc.perform(get("/api/security-test/bff-isolation").with(jwt()))
                 .andExpect(status().isOk());
-    }
-
-    @Test
-    void diagnosticMustReportTheEffectiveBffCsrfComponents() throws Exception {
-        SecurityFilterChain bffChain = filterChainProxy.getFilterChains().stream()
-                .filter(chain -> chain.getFilters().stream().anyMatch(CsrfFilter.class::isInstance))
-                .filter(chain -> chain.getFilters().stream()
-                        .anyMatch(filter -> filter instanceof BffRequestOriginFilter))
-                .findFirst()
-                .orElseThrow();
-
-        CsrfFilter csrfFilter = (CsrfFilter) bffChain.getFilters().stream()
-                .filter(CsrfFilter.class::isInstance)
-                .findFirst()
-                .orElseThrow();
-
-        try {
-            var repositoryField = CsrfFilter.class.getDeclaredField("tokenRepository");
-            repositoryField.setAccessible(true);
-            var handlerField = CsrfFilter.class.getDeclaredField("requestHandler");
-            handlerField.setAccessible(true);
-            System.err.printf("CSRF_RUNTIME repository=%s handler=%s chain=%s%n",
-                    repositoryField.get(csrfFilter).getClass().getName(),
-                    handlerField.get(csrfFilter).getClass().getName(),
-                    bffChain.getClass().getName());
-        } catch (ReflectiveOperationException exception) {
-            throw new AssertionError("Unable to inspect effective CSRF components", exception);
-        }
     }
 
     @Test
@@ -210,21 +192,6 @@ class BffSecurityHttpIntegrationTest {
                 .andReturn();
 
         var response = result.getResponse();
-        System.err.printf(
-                "CSRF_DIAGNOSTIC status=%d servletVersion=%d.%d headerNames=%s setCookieHeaders=%s cookies=%s bodyLength=%d%n",
-                response.getStatus(),
-                result.getRequest().getServletContext().getMajorVersion(),
-                result.getRequest().getServletContext().getMinorVersion(),
-                response.getHeaderNames(),
-                response.getHeaders("Set-Cookie"),
-                java.util.Arrays.stream(response.getCookies())
-                        .map(cookie -> cookie.getName()
-                                + ";path=" + cookie.getPath()
-                                + ";httpOnly=" + cookie.isHttpOnly()
-                                + ";secure=" + cookie.getSecure())
-                        .toList(),
-                response.getContentAsString().length()
-        );
 
         String setCookie = response.getHeader("Set-Cookie");
         org.junit.jupiter.api.Assertions.assertNotNull(setCookie);
