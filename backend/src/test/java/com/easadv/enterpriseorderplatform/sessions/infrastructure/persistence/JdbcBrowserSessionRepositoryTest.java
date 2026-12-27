@@ -92,7 +92,7 @@ class JdbcBrowserSessionRepositoryTest {
         UUID sessionId = UUID.randomUUID();
         UUID accountId = UUID.randomUUID();
         repository.create(session(sessionId, hash(1), now));
-        repository.addAccount(account(accountId, sessionId, now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
 
         assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now.plusSeconds(1)));
         assertFalse(repository.selectActiveAccount(sessionId, accountId, 0, now.plusSeconds(2)));
@@ -124,6 +124,28 @@ class JdbcBrowserSessionRepositoryTest {
     }
 
     @Test
+    void rejectsAccountAttachmentToRevokedOrExpiredBrowserSession() {
+        Instant now = Instant.now();
+        UUID revokedSessionId = UUID.randomUUID();
+        repository.create(session(revokedSessionId, hash(5), now));
+        assertTrue(repository.revoke(revokedSessionId, now.plusSeconds(1)));
+        assertFalse(repository.addAccount(
+                account(UUID.randomUUID(), revokedSessionId, now.plusSeconds(2)),
+                now.plusSeconds(2)
+        ));
+
+        UUID expiredSessionId = UUID.randomUUID();
+        BrowserSessionRecord expired = new BrowserSessionRecord(
+                expiredSessionId, hash(6), null, 0, now, now, now.plusSeconds(1), null
+        );
+        repository.create(expired);
+        assertFalse(repository.addAccount(
+                account(UUID.randomUUID(), expiredSessionId, now),
+                now.plusSeconds(2)
+        ));
+    }
+
+    @Test
     void concurrentAccountSelectionsWithSameContextVersionHaveExactlyOneWinner() throws Exception {
         Instant now = Instant.now();
         UUID sessionId = UUID.randomUUID();
@@ -132,8 +154,8 @@ class JdbcBrowserSessionRepositoryTest {
         byte[] cookieHash = hash(4);
 
         repository.create(session(sessionId, cookieHash, now));
-        repository.addAccount(account(firstAccountId, sessionId, now));
-        repository.addAccount(account(secondAccountId, sessionId, now));
+        assertTrue(repository.addAccount(account(firstAccountId, sessionId, now), now));
+        assertTrue(repository.addAccount(account(secondAccountId, sessionId, now), now));
 
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
