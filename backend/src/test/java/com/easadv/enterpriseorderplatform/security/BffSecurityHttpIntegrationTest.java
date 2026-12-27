@@ -1,5 +1,8 @@
 package com.easadv.enterpriseorderplatform.security;
 
+import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionCredentials;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.CreatedBrowserSession;
 import io.swagger.v3.oas.annotations.Hidden;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,11 +15,17 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import jakarta.servlet.http.Cookie;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
+
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Base64;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -32,7 +41,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
                 "app.bff.enabled=true",
                 "app.bff.token-encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
                 "app.bff.token-encryption-key-id=bff-security-test-key",
-                "app.bff.cookie.secure=false"
+                "app.bff.cookie.secure=false",
+                "app.bff.cookie.name=EOP_BFF_SESSION_TEST"
         }
 )
 @AutoConfigureMockMvc
@@ -60,10 +70,46 @@ class BffSecurityHttpIntegrationTest {
     @Autowired
     private MockMvc mockMvc;
 
+    @Autowired
+    private BrowserSessionApplicationService browserSessions;
+
     @Test
-    void bffMustRejectRequestsUntilCookieAuthenticationIsImplemented() throws Exception {
+    void bffMustRejectRequestsWithoutAnOpaqueSessionCookie() throws Exception {
         mockMvc.perform(get("/bff/session"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void malformedOpaqueCookieMustNotAuthenticate() throws Exception {
+        mockMvc.perform(get("/bff/security-test/authenticated")
+                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", "not-a-valid-cookie")))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void unknownOpaqueCookieMustNotAuthenticate() throws Exception {
+        String unknown = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                "unknown-session-cookie-value-123".getBytes(StandardCharsets.UTF_8));
+        mockMvc.perform(get("/bff/security-test/authenticated")
+                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", unknown)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void duplicateOpaqueCookiesMustNotAuthenticate() throws Exception {
+        String value = createBrowserSessionCookie();
+        mockMvc.perform(get("/bff/security-test/authenticated")
+                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", value),
+                                new Cookie("EOP_BFF_SESSION_TEST", value)))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void validOpaqueCookieAuthenticatesTheActiveServerSideSession() throws Exception {
+        String value = createBrowserSessionCookie();
+        mockMvc.perform(get("/bff/security-test/authenticated")
+                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", value)))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -121,6 +167,24 @@ class BffSecurityHttpIntegrationTest {
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
+    private String createBrowserSessionCookie() {
+        Instant now = Instant.now();
+        AccountSessionCredentials credentials = new AccountSessionCredentials(
+                "https://issuer.example/realm",
+                "bff-security-test-subject",
+                "enterprise-order-platform-web",
+                "realm",
+                "access-token-for-bff-test".getBytes(StandardCharsets.UTF_8),
+                "refresh-token-for-bff-test".getBytes(StandardCharsets.UTF_8),
+                now.plusSeconds(300),
+                now.plusSeconds(1800)
+        );
+        CreatedBrowserSession created = browserSessions.create(
+                credentials, now, Duration.ofHours(1)
+        );
+        return created.cookieValue();
+    }
+
     @TestConfiguration(proxyBeanMethods = false)
     static class TestControllerConfiguration {
 
@@ -137,6 +201,11 @@ class BffSecurityHttpIntegrationTest {
         @GetMapping("/api/security-test/bff-isolation")
         String bearerApi() {
             return "bearer-api";
+        }
+
+        @GetMapping("/bff/security-test/authenticated")
+        String bffAuthenticated() {
+            return "bff-authenticated";
         }
     }
 }
