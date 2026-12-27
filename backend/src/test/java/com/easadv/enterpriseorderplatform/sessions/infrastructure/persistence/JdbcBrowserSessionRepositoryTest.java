@@ -116,7 +116,7 @@ class JdbcBrowserSessionRepositoryTest {
         UUID accountId = UUID.randomUUID();
         repository.create(session(ownerSession, hash(2), now));
         repository.create(session(otherSession, hash(3), now));
-        repository.addAccount(account(accountId, ownerSession, now));
+        assertTrue(repository.addAccount(account(accountId, ownerSession, now), now));
 
         assertFalse(repository.selectActiveAccount(otherSession, accountId, 0, now.plusSeconds(1)));
         assertNull(repository.findActiveByCookieHash(hash(3), now.plusSeconds(1))
