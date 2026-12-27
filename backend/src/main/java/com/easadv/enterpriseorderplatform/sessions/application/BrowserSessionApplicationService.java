@@ -88,7 +88,9 @@ public class BrowserSessionApplicationService {
         );
 
         repository.create(browserSession);
-        repository.addAccount(accountSession);
+        if (!repository.addAccount(accountSession, now)) {
+            throw new IllegalStateException("Initial account could not be attached to the browser session");
+        }
         if (!repository.selectActiveAccount(browserSessionId, accountSessionId, 0, now)) {
             throw new IllegalStateException("Initial browser account selection failed");
         }
@@ -112,9 +114,12 @@ public class BrowserSessionApplicationService {
                 .orElseThrow(() -> new IllegalStateException("Active browser session not found"));
 
         UUID accountSessionId = UUID.randomUUID();
-        repository.addAccount(encryptCredentials(
+        boolean added = repository.addAccount(encryptCredentials(
                 browserSession.id(), accountSessionId, credentials, now
-        ));
+        ), now);
+        if (!added) {
+            throw new IllegalStateException("Account could not be attached to the active browser session");
+        }
         return accountSessionId;
     }
 
