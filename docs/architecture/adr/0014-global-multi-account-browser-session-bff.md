@@ -23,7 +23,7 @@ A disposable POC against Keycloak 26.8.3 established that:
 
 The complete evidence and limitations are recorded in the linked assessment. The disposable environment was removed after the experiment.
 
-## Accepted architectural direction — implementation gated
+## Accepted architectural direction — incremental implementation authorized
 
 Adopt a **Backend for Frontend (BFF) capability in the existing Spring Boot application** as the target architecture for global multi-account browser sessions, subject to resolving every required gate in this ADR.
 
@@ -74,7 +74,7 @@ The POC showed that ordinary online refresh tokens did not survive the tested se
 
 This is evidence of behavior in the disposable harness, **not approval to enable `offline_access` in production**.
 
-Before implementation, choose and document one of the following based on a security review and provider-specific evidence:
+Before enabling the BFF for normal users, choose and document one of the following based on a security review and provider-specific evidence:
 - A supported online-session strategy that preserves independently authenticated same-realm accounts; or
 - A narrowly scoped offline-session strategy with explicit consent/authorization semantics, maximum lifetime, idle timeout, rotation/reuse handling, storage protection, monitoring, revocation, and operational cleanup.
 
@@ -106,7 +106,7 @@ References: [Keycloak 26.8.3 `RealmAdminResource` API](https://www.keycloak.org/
 
 ## Consequences
 
-If approved and implemented:
+As implemented and rolled out:
 - Angular no longer owns Keycloak tokens or performs direct OIDC token management; it uses BFF session/context APIs.
 - Spring Boot gains browser-session, account-registry, OIDC callback, token-vault, refresh, revocation, and CSRF responsibilities.
 - Existing stateless bearer API paths and the current OIDC browser flow require a coordinated migration and rollback plan.
