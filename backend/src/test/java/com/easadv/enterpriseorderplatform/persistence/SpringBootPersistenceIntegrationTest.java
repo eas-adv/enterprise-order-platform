@@ -32,7 +32,7 @@ class SpringBootPersistenceIntegrationTest {
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
    ('identity','customers','catalog','inventory','orders','processing','notifications','audit','sessions')
    """,Integer.class);
-  assertEquals(8,schemaCount);
+  assertEquals(9,schemaCount);
   assertEquals("false",environment.getProperty("spring.jpa.open-in-view"));
   assertEquals("validate",environment.getProperty("spring.jpa.hibernate.ddl-auto"));
   assertEquals("UTC",environment.getProperty("spring.jpa.properties.hibernate.jdbc.time_zone"));
