@@ -5,6 +5,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -32,7 +33,7 @@ public class BffSecurityConfiguration {
     @Order(1)
     SecurityFilterChain bffSecurityFilterChain(
             HttpSecurity http,
-            CorsConfigurationSource bffCorsConfigurationSource,
+            @Qualifier("bffCorsConfigurationSource") CorsConfigurationSource bffCorsConfigurationSource,
             @Value("${app.security.cors.allowed-origin}") String allowedOrigin,
             @Value("${app.bff.cookie.secure:true}") boolean secureCookie
     ) throws Exception {
