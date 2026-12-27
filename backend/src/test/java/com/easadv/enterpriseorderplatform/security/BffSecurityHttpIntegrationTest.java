@@ -229,10 +229,13 @@ class BffSecurityHttpIntegrationTest {
         String setCookie = response.getHeader("Set-Cookie");
         org.junit.jupiter.api.Assertions.assertNotNull(setCookie);
         org.junit.jupiter.api.Assertions.assertTrue(setCookie.startsWith("XSRF-TOKEN="));
-        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("Path=/;"));
-        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("SameSite=Strict"));
+
+        Cookie csrfCookie = response.getCookie("XSRF-TOKEN");
+        org.junit.jupiter.api.Assertions.assertNotNull(csrfCookie);
+        org.junit.jupiter.api.Assertions.assertEquals("/", csrfCookie.getPath());
+        org.junit.jupiter.api.Assertions.assertEquals("Strict", csrfCookie.getAttribute("SameSite"));
+        org.junit.jupiter.api.Assertions.assertFalse(csrfCookie.isHttpOnly());
         org.junit.jupiter.api.Assertions.assertFalse(setCookie.contains("Path=/bff"));
-        org.junit.jupiter.api.Assertions.assertFalse(setCookie.contains("HttpOnly"));
     }
 
     @Test
