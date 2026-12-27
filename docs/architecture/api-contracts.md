@@ -26,7 +26,11 @@ Order creation requires Idempotency-Key, scoped by authenticated customer and op
 
 ## Frontend integration inventory
 
-The source-backed endpoint/request/response/role/error/pagination/CORS map for the Angular client is maintained in [Frontend API Integration Contract Inventory](../api/frontend-integration-contract.md). It is a reviewed source inventory, not a generated OpenAPI artifact. The repository currently has no OpenAPI generator dependency or generated specification; ADR 0008 remains the requirement to generate OpenAPI from the running implementation. The generation gap and recommended resolution are recorded in the inventory.
+The source-backed endpoint/request/response/role/error/pagination/CORS map for the Angular client is maintained in [Frontend API Integration Contract Inventory](../api/frontend-integration-contract.md). It remains the reviewed integration inventory; the generated OpenAPI document is a complementary machine-readable contract, not a replacement for the business and authorization details in that inventory.
+
+The backend uses Springdoc to generate OpenAPI 3.1 from the running Spring MVC implementation. A successful backend `clean verify` generates `backend/target/openapi-generated.json`; this build artifact is not committed as a hand-maintained specification. At the validation baseline `60b470b493fd87abd04fece63091d6309703f0df` (2026-12-27), the generated document was valid JSON, identified the API as `Enterprise Order Platform API` version `1.0.0`, and described 21 paths. The generated document contained the published `/api/**` business endpoints and no `/bff/**` endpoints.
+
+The BFF security filter chain is currently conditional and disabled by default. Its presence and security integration tests do not imply that BFF session/account HTTP endpoints have been implemented or published. The generated OpenAPI contract is authoritative for the HTTP routes actually exposed by the application at build time; do not document planned BFF routes as available until production controllers exist and the generated specification includes them.
 
 ## Authorization and OpenAPI
 Enforce roles and resource ownership server-side. Generate OpenAPI from implementation; do not maintain speculative YAML before endpoints exist. Prefer additive compatible contract changes and document externally visible business errors. Implementation conventions are in [API conventions](../api/conventions.md).
