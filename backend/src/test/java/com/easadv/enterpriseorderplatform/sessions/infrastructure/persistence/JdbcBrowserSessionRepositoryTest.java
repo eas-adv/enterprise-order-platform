@@ -70,20 +70,26 @@ class JdbcBrowserSessionRepositoryTest {
     void persistsOpaqueSessionAndOnlyFindsItWhileValid() {
         Instant now = Instant.now();
         UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
         byte[] cookieHash = new byte[32];
         cookieHash[0] = 42;
         repository.create(session(sessionId, cookieHash, now));
 
-        BrowserSessionRecord found = repository.findActiveByCookieHash(cookieHash, now)
+        assertTrue(repository.findActiveByCookieHash(cookieHash, now).isEmpty());
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now.plusSeconds(1)));
+
+        BrowserSessionRecord found = repository.findActiveByCookieHash(cookieHash, now.plusSeconds(1))
                 .orElseThrow();
 
         assertEquals(sessionId, found.id());
         assertArrayEquals(cookieHash, found.cookieHash());
-        assertEquals(0, found.contextVersion());
+        assertEquals(accountId, found.activeAccountId());
+        assertEquals(1, found.contextVersion());
         assertTrue(repository.findActiveByCookieHash(cookieHash, now.plusSeconds(7200)).isEmpty());
-        assertTrue(repository.revoke(sessionId, now.plusSeconds(1)));
-        assertTrue(repository.findActiveByCookieHash(cookieHash, now.plusSeconds(2)).isEmpty());
-        assertFalse(repository.revoke(sessionId, now.plusSeconds(3)));
+        assertTrue(repository.revoke(sessionId, now.plusSeconds(2)));
+        assertTrue(repository.findActiveByCookieHash(cookieHash, now.plusSeconds(3)).isEmpty());
+        assertFalse(repository.revoke(sessionId, now.plusSeconds(4)));
     }
 
     @Test
@@ -137,8 +143,7 @@ class JdbcBrowserSessionRepositoryTest {
         assertTrue(repository.addAccount(account(accountId, ownerSession, now), now));
 
         assertFalse(repository.selectActiveAccount(otherSession, accountId, 0, now.plusSeconds(1)));
-        assertNull(repository.findActiveByCookieHash(hash(3), now.plusSeconds(1))
-                .orElseThrow().activeAccountId());
+        assertTrue(repository.findActiveByCookieHash(hash(3), now.plusSeconds(1)).isEmpty());
     }
 
     @Test
