@@ -16,6 +16,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.web.FilterChainProxy;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.CsrfToken;
 import jakarta.servlet.http.Cookie;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -74,6 +77,9 @@ class BffSecurityHttpIntegrationTest {
 
     @Autowired
     private MockMvc mockMvc;
+
+    @Autowired
+    private FilterChainProxy filterChainProxy;
 
     @Autowired
     private BrowserSessionApplicationService browserSessions;
@@ -164,6 +170,34 @@ class BffSecurityHttpIntegrationTest {
     void existingBearerApiChainMustRemainOperational() throws Exception {
         mockMvc.perform(get("/api/security-test/bff-isolation").with(jwt()))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void diagnosticMustReportTheEffectiveBffCsrfComponents() throws Exception {
+        SecurityFilterChain bffChain = filterChainProxy.getFilterChains().stream()
+                .filter(chain -> chain.getFilters().stream().anyMatch(CsrfFilter.class::isInstance))
+                .filter(chain -> chain.getFilters().stream()
+                        .anyMatch(filter -> filter instanceof BffRequestOriginFilter))
+                .findFirst()
+                .orElseThrow();
+
+        CsrfFilter csrfFilter = (CsrfFilter) bffChain.getFilters().stream()
+                .filter(CsrfFilter.class::isInstance)
+                .findFirst()
+                .orElseThrow();
+
+        try {
+            var repositoryField = CsrfFilter.class.getDeclaredField("tokenRepository");
+            repositoryField.setAccessible(true);
+            var handlerField = CsrfFilter.class.getDeclaredField("requestHandler");
+            handlerField.setAccessible(true);
+            System.err.printf("CSRF_RUNTIME repository=%s handler=%s chain=%s%n",
+                    repositoryField.get(csrfFilter).getClass().getName(),
+                    handlerField.get(csrfFilter).getClass().getName(),
+                    bffChain.getClass().getName());
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Unable to inspect effective CSRF components", exception);
+        }
     }
 
     @Test
