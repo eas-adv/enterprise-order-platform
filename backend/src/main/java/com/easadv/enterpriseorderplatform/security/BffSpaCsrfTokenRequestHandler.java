@@ -18,7 +18,13 @@ import java.util.function.Supplier;
 final class BffSpaCsrfTokenRequestHandler implements CsrfTokenRequestHandler {
 
     private final CsrfTokenRequestHandler plain = new CsrfTokenRequestAttributeHandler();
-    private final CsrfTokenRequestHandler xor = new XorCsrfTokenRequestAttributeHandler();
+    private final XorCsrfTokenRequestAttributeHandler xor = new XorCsrfTokenRequestAttributeHandler();
+
+    BffSpaCsrfTokenRequestHandler() {
+        // A null attribute name forces the deferred token to be resolved now,
+        // which causes CookieCsrfTokenRepository to emit XSRF-TOKEN on GET.
+        this.xor.setCsrfRequestAttributeName(null);
+    }
 
     @Override
     public void handle(
@@ -27,9 +33,6 @@ final class BffSpaCsrfTokenRequestHandler implements CsrfTokenRequestHandler {
             Supplier<CsrfToken> deferredCsrfToken
     ) {
         this.xor.handle(request, response, deferredCsrfToken);
-        // Subscribe to the deferred token so the cookie is emitted on the
-        // bootstrap GET before Angular sends the matching X-XSRF-TOKEN header.
-        deferredCsrfToken.get();
     }
 
     @Override
