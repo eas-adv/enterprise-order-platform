@@ -8,6 +8,7 @@ import java.sql.*;
 import java.time.Instant;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 @Testcontainers
 class FlywayPostgreSQLIntegrationTest {
  private static final String POSTGRES_IMAGE="postgres:19.0-alpine3.25";
@@ -25,7 +26,7 @@ class FlywayPostgreSQLIntegrationTest {
    """;
   try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword());
    Statement s=c.createStatement();ResultSet rs=s.executeQuery(query)) {
-   rs.next();assertEquals(8,rs.getInt(1),"All eight module schemas must belong to migration user");
+   rs.next();assertEquals(9,rs.getInt(1),"All nine module schemas must belong to migration user");
   }
   try(Connection c=DriverManager.getConnection(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword());
    Statement s=c.createStatement();ResultSet rs=s.executeQuery("""
@@ -72,7 +73,7 @@ class FlywayPostgreSQLIntegrationTest {
    try(PreparedStatement p=c.prepareStatement(
     "SELECT active_account_id FROM sessions.browser_session WHERE id=?")) {
     p.setObject(1,sessionId);
-    try(ResultSet rs=p.executeQuery()) {rs.next();assertEquals(null,rs.getObject(1),
+    try(ResultSet rs=p.executeQuery()) {rs.next();assertNull(rs.getObject(1),
      "Deleting an account must clear the active pointer in the same browser session");}
    }
    UUID secondAccountId=UUID.randomUUID();
