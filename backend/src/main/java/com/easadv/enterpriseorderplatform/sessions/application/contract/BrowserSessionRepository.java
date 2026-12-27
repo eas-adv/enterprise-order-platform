@@ -9,6 +9,10 @@ public interface BrowserSessionRepository {
 
     void create(BrowserSessionRecord session);
 
+    /**
+     * Resolves a browser session only while it is unexpired, not revoked, and has
+     * a selected account belonging to it whose status is ACTIVE.
+     */
     Optional<BrowserSessionRecord> findActiveByCookieHash(byte[] cookieHash, Instant now);
 
     /**
