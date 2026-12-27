@@ -1,10 +1,10 @@
 # Multi-Account Browser Session Management — Architecture Assessment
 
-- **Status:** Technical assessment; no implementation decision accepted.
+- **Status:** Accepted BFF direction; incremental implementation authorized in the existing project, with security gates enforced during implementation and before rollout.
 - **Date:** 2026-12-26.
 - **Scope:** Multiple customer/staff identities in one browser profile, one globally active identity across all tabs, OIDC session lifecycle, and the Angular/Spring Security/Keycloak integration.
-- **Decision authority:** The user approved the global multi-account product behavior and the BFF target architecture in ADR 0014 on 2026-12-26. This accepts architectural direction only; implementation remains blocked pending all required gates and a separately approved implementation plan.
-- **Related decisions:** ADR 0012 (customer self-registration and commercial-account approval); ADR 0013 (customer/staff realm separation and current OIDC integration); accepted architectural direction ADR 0014 (global multi-account BFF; implementation gated).
+- **Decision authority:** On 2026-12-26, the user approved the global multi-account behavior and BFF direction, then authorized direct construction, correction, and testing in this repository. Work proceeds incrementally on `main`; no new standalone disposable POC environments are to be created. Security gates remain mandatory and cannot be waived.
+- **Related decisions:** ADR 0012 (customer self-registration and commercial-account approval); ADR 0013 (customer/staff realm separation and current OIDC integration); accepted ADR 0014 (global multi-account BFF; incremental implementation authorized).
 
 ## 1. Approved product behavior
 
@@ -228,17 +228,19 @@ This remains a safe operational workaround for simultaneous distinct users, but 
 
 This best matches the approved product behavior and keeps OAuth tokens out of the browser. It introduces server-side session/token lifecycle, cookie/CSRF, secret management, and Keycloak multi-session proof-of-concept work. It is the recommended candidate for a technical spike, not yet an accepted architecture.
 
-## 9. Recommendation and decision boundary
+## 9. Recommendation and implementation decision
 
-The disposable POC has been executed and cleaned up. It provided evidence that a BFF can maintain multiple same-realm and cross-realm account records in one browser session, and that `offline_access` allowed the tested Staff accounts to refresh independently after another Staff account authenticated.
+The disposable POC has been executed and fully cleaned up. Its evidence is retained as implementation input; it will not be repeated in another standalone environment. It established that the tested BFF harness could maintain multiple same-realm and cross-realm account records and that the tested Staff accounts refreshed independently when `offline_access` was requested. This does not authorize production `offline_access`.
 
-The POC did **not** prove account-specific Keycloak offline-session revocation. The successful revocation-endpoint response did not remove the offline session visible through the Keycloak Admin API. A subsequent review of the Keycloak 26.8.3 Admin API documentation identified a candidate sequence: list offline sessions for a specific user and client, then delete one identified session with `isOffline=true`. This sequence was not exercised in the POC and remains unproven, including session-ID correlation and required least-privilege permissions. Automatic synchronization of already-open tabs also remains unimplemented. The in-memory harness did not validate production-grade token persistence or the security controls required for cookie authentication.
+The POC did **not** prove account-specific Keycloak offline-session revocation. The successful revocation-endpoint response did not remove the offline session visible through the Keycloak Admin API. The Keycloak 26.8.3 Admin API documentation identifies a candidate sequence to list offline sessions for a specific user/client and delete one identified session with `isOffline=true`; session-ID correlation, least-privilege permissions, and provider behavior remain unproven. Automatic synchronization of already-open tabs and production-grade token persistence/security were also not validated.
 
-Therefore:
+The user has now authorized incremental implementation and testing directly in this repository. Accordingly:
 
-1. Update this assessment with the executed evidence (this section) and retain the unresolved gates above.
-2. ADR 0014 (`docs/architecture/adr/0014-global-multi-account-browser-session-bff.md`) is now accepted as the target architectural direction for a Spring Boot BFF. This approval does not authorize implementation; the production `offline_access` policy, targeted revocation, cross-tab convergence, security/durability, and migration gates remain open. The documented Admin REST session-list/delete sequence is only a candidate for a new isolated test, not evidence that Gate C has passed.
-3. Before implementation, resolve targeted Keycloak session revocation and complete the security/session-store design. If more provider experimentation is required, use a newly authorized isolated disposable environment; do not experiment against the primary Keycloak realm.
-4. After every required gate is proven, prepare a concrete implementation and migration/rollback plan and obtain separate explicit user approval before changing Angular, Spring Security, Keycloak clients/realms, runtime services, database schemas, or credentials.
+1. Continue from the existing POC evidence; do not create another standalone disposable environment.
+2. Build the BFF capability in the existing Spring Boot application and integrate Angular incrementally, preserving the current OIDC flow until migration is ready.
+3. Keep unresolved capabilities disabled or fail closed. In particular, account removal must not be enabled until targeted provider-side revocation is proven by automated integration tests; an HTTP 2xx response alone is insufficient.
+4. Implement and test cookie/CSRF, encrypted durable token custody, session concurrency, global active-account versioning, cross-tab convergence, stale-request rejection, issuer/audience/role isolation, and global logout within the project workflow.
+5. Do not modify or revoke sessions for existing users, change primary Keycloak realm/client settings, enable `offline_access`, or alter existing customer data without a separately scoped operational approval.
+6. Keep ADR 0013's current browser OIDC flow operational until the BFF migration, regression suite, and rollback path are validated. Supersede its browser-session policy only as part of that controlled migration.
 
-ADR 0014's architectural direction is approved, but ADR 0013 and the existing browser OIDC implementation remain authoritative until the gates pass and a controlled migration is separately approved. This assessment and the completed POC do not authorize implementation or runtime changes.
+The implementation may proceed while gates are being addressed, but no unproven behavior may be represented as complete or enabled for normal use. Record test evidence, unresolved risks, and rollout decisions in the ADR and roadmap as work progresses.
