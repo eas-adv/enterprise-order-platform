@@ -15,6 +15,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.security.core.Authentication;
 import jakarta.servlet.http.Cookie;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,6 +33,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -112,7 +114,8 @@ class BffSecurityHttpIntegrationTest {
         String value = createBrowserSessionCookie();
         mockMvc.perform(get("/bff/security-test/authenticated")
                         .cookie(new Cookie("EOP_BFF_SESSION_TEST", value)))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(content().string("bff-authenticated"));
     }
 
     @Test
@@ -218,8 +221,9 @@ class BffSecurityHttpIntegrationTest {
         }
 
         @GetMapping("/bff/security-test/authenticated")
-        String bffAuthenticated() {
-            return "bff-authenticated";
+        String bffAuthenticated(Authentication authentication) {
+            return authentication.getPrincipal() instanceof BrowserSessionPrincipal
+                    ? "bff-authenticated" : "unexpected-principal";
         }
     }
 }
