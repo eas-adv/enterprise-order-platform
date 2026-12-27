@@ -47,7 +47,7 @@ final class BffSessionCookieAuthenticationFilter extends OncePerRequestFilter {
                 Optional<BrowserSessionRecord> active = sessions.findActiveBrowserSession(
                         hash, Instant.now()
                 );
-                active.filter(session -> session.activeAccountId() != null)
+                active.filter(session -> session.activeAccountId() != null && session.contextVersion() > 0)
                         .ifPresent(session -> SecurityContextHolder.getContext().setAuthentication(
                                 UsernamePasswordAuthenticationToken.authenticated(
                                         new BrowserSessionPrincipal(
