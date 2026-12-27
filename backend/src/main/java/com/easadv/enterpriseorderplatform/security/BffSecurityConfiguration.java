@@ -56,7 +56,6 @@ public class BffSecurityConfiguration {
                 .securityMatcher("/bff/**")
                 .cors(cors -> cors.configurationSource(bffCorsConfigurationSource))
                 .csrf(csrf -> csrf
-                        .spa()
                         .csrfTokenRepository(csrfTokenRepository)
                         .csrfTokenRequestHandler(new BffSpaCsrfTokenRequestHandler()))
                 .sessionManagement(session -> session
