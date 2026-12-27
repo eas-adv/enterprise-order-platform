@@ -1,12 +1,16 @@
 package com.easadv.enterpriseorderplatform.sessions.infrastructure.persistence;
 
 import com.easadv.enterpriseorderplatform.EnterpriseOrderPlatformApplication;
+import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionCredentials;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.CreatedBrowserSession;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -14,7 +18,12 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.Base64;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
@@ -45,10 +54,17 @@ class JdbcBrowserSessionRepositoryTest {
         registry.add("app.bff.enabled", () -> "true");
         registry.add("app.bff.token-encryption-key",
                 () -> "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=");
+        registry.add("app.bff.token-encryption-key-id", () -> "test-key-v1");
     }
 
     @Autowired
     private BrowserSessionRepository repository;
+
+    @Autowired
+    private BrowserSessionApplicationService applicationService;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     @Test
     void persistsOpaqueSessionAndOnlyFindsItWhileValid() {
@@ -147,6 +163,93 @@ class JdbcBrowserSessionRepositoryTest {
         assertTrue(selected.activeAccountId().equals(firstAccountId)
                 || selected.activeAccountId().equals(secondAccountId));
         assertEquals(1, selected.contextVersion());
+    }
+
+    @Test
+    void createsBrowserSessionAndInitialAccountAtomicallyWithEncryptedTokens() {
+        Instant now = Instant.now();
+        CreatedBrowserSession created = applicationService.create(
+                credentials("initial", now), now, Duration.ofHours(2)
+        );
+        byte[] cookieHash = hashCookie(created.cookieValue());
+
+        BrowserSessionRecord persisted = repository.findActiveByCookieHash(cookieHash, now)
+                .orElseThrow();
+        assertEquals(created.browserSessionId(), persisted.id());
+        assertEquals(created.activeAccountSessionId(), persisted.activeAccountId());
+        assertEquals(1, persisted.contextVersion());
+
+        byte[] ciphertext = jdbc.queryForObject(
+                "SELECT access_token_ciphertext FROM sessions.account_session WHERE id = ?",
+                byte[].class,
+                created.activeAccountSessionId()
+        );
+        assertNotNull(ciphertext);
+        assertFalse(java.util.Arrays.equals(
+                "access-token-initial".getBytes(StandardCharsets.UTF_8), ciphertext
+        ));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM sessions.account_session WHERE browser_session_id = ?",
+                Integer.class,
+                created.browserSessionId()
+        ));
+    }
+
+    @Test
+    void addsAccountWithoutSwitchingAndSupportsExplicitSelectionAndLocalRevocation() {
+        Instant now = Instant.now();
+        CreatedBrowserSession created = applicationService.create(
+                credentials("first", now), now, Duration.ofHours(2)
+        );
+        byte[] cookieHash = hashCookie(created.cookieValue());
+
+        UUID secondAccountId = applicationService.addAccount(
+                cookieHash, credentials("second", now.plusSeconds(1)), now.plusSeconds(1)
+        );
+
+        BrowserSessionRecord afterAdd = repository.findActiveByCookieHash(
+                cookieHash, now.plusSeconds(2)
+        ).orElseThrow();
+        assertEquals(created.activeAccountSessionId(), afterAdd.activeAccountId());
+        assertEquals(1, afterAdd.contextVersion());
+
+        assertTrue(applicationService.selectActiveAccount(
+                cookieHash, secondAccountId, 1, now.plusSeconds(3)
+        ));
+        BrowserSessionRecord afterSwitch = repository.findActiveByCookieHash(
+                cookieHash, now.plusSeconds(3)
+        ).orElseThrow();
+        assertEquals(secondAccountId, afterSwitch.activeAccountId());
+        assertEquals(2, afterSwitch.contextVersion());
+
+        assertTrue(applicationService.revokeLocalBrowserSession(cookieHash, now.plusSeconds(4)));
+        assertFalse(applicationService.revokeLocalBrowserSession(cookieHash, now.plusSeconds(5)));
+    }
+
+    private static AccountSessionCredentials credentials(String suffix, Instant now) {
+        return new AccountSessionCredentials(
+                "https://issuer.example/realm",
+                "subject-" + suffix,
+                "eop-bff",
+                "realm",
+                ("access-token-" + suffix).getBytes(StandardCharsets.UTF_8),
+                ("refresh-token-" + suffix).getBytes(StandardCharsets.UTF_8),
+                now.plusSeconds(300),
+                now.plusSeconds(1800)
+        );
+    }
+
+    private static byte[] hashCookie(String cookieValue) {
+        try {
+            byte[] secret = Base64.getUrlDecoder().decode(cookieValue);
+            try {
+                return MessageDigest.getInstance("SHA-256").digest(secret);
+            } finally {
+                java.util.Arrays.fill(secret, (byte) 0);
+            }
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IllegalStateException("SHA-256 is unavailable", exception);
+        }
     }
 
     private static BrowserSessionRecord session(UUID id, byte[] hash, Instant now) {
