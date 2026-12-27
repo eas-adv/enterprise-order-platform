@@ -1,5 +1,6 @@
 package com.easadv.enterpriseorderplatform.security;
 
+import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
@@ -23,9 +25,8 @@ import java.util.List;
 /**
  * Isolated cookie-security boundary for the BFF.
  *
- * <p>Until the opaque-cookie authentication filter and reviewed endpoints are
- * implemented, every BFF request remains unauthenticated and is rejected.
- * This chain never falls through to the bearer-token API chain.</p>
+ * <p>Only a valid opaque browser-session cookie can authenticate this chain.
+ * It never falls through to the bearer-token API chain.</p>
  */
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "app.bff", name = "enabled", havingValue = "true")
@@ -37,7 +38,9 @@ public class BffSecurityConfiguration {
             HttpSecurity http,
             @Qualifier("bffCorsConfigurationSource") CorsConfigurationSource bffCorsConfigurationSource,
             @Value("${app.security.cors.allowed-origin}") String allowedOrigin,
-            @Value("${app.bff.cookie.secure:true}") boolean secureCookie
+            @Value("${app.bff.cookie.secure:true}") boolean secureCookie,
+            BffSessionCookieCodec sessionCookieCodec,
+            BrowserSessionApplicationService browserSessions
     ) throws Exception {
         CookieCsrfTokenRepository csrfTokenRepository =
                 CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -63,7 +66,18 @@ public class BffSecurityConfiguration {
                         .requestMatchers(HttpMethod.OPTIONS, "/bff/**").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new BffRequestOriginFilter(allowedOrigin), CsrfFilter.class)
+                .addFilterBefore(new BffSessionCookieAuthenticationFilter(
+                        sessionCookieCodec, browserSessions
+                ), AnonymousAuthenticationFilter.class)
                 .build();
+    }
+
+    @Bean
+    BffSessionCookieCodec bffSessionCookieCodec(
+            @Value("${app.bff.cookie.name:__Host-eop_bff_session}") String cookieName,
+            @Value("${app.bff.cookie.secure:true}") boolean secureCookie
+    ) {
+        return new BffSessionCookieCodec(cookieName, secureCookie);
     }
 
     @Bean
