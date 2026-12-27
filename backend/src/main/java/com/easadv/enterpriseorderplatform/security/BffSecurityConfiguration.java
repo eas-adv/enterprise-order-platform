@@ -55,7 +55,7 @@ public class BffSecurityConfiguration {
         return http
                 .securityMatcher("/bff/**")
                 .cors(cors -> cors.configurationSource(bffCorsConfigurationSource))
-                .csrf(csrf -> csrf.csrfTokenRepository(csrfTokenRepository))
+                .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfTokenRepository))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .requestCache(cache -> cache.disable())
