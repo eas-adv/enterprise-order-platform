@@ -17,8 +17,8 @@ class FlywayPostgreSQLIntegrationTest {
  @Test void shouldCreateAllModuleSchemasAndOrdersTablesOnPostgreSQL19() throws Exception {
   Flyway flyway=Flyway.configure().dataSource(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword())
    .locations("classpath:db/migration").load();
-  var result=flyway.migrate();
-  assertEquals(11,result.migrationsExecuted,"All global migrations through the BFF session store V11 must execute");
+  flyway.migrate();
+  assertEquals(11,flyway.info().applied().length,"All global migrations through the BFF session store V11 must be applied");
   String query="""
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
    ('identity','customers','catalog','inventory','orders','processing','notifications','audit','sessions')
