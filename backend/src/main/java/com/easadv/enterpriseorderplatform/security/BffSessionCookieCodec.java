@@ -53,9 +53,11 @@ public final class BffSessionCookieCodec {
         }
 
         String value = null;
+        int matches = 0;
         for (Cookie cookie : cookies) {
             if (cookieName.equals(cookie.getName())) {
-                if (value != null) {
+                matches++;
+                if (matches > 1) {
                     return Optional.empty();
                 }
                 value = cookie.getValue();
