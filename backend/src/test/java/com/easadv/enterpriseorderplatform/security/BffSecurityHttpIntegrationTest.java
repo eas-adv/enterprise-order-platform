@@ -73,6 +73,9 @@ class BffSecurityHttpIntegrationTest {
     @Autowired
     private BrowserSessionApplicationService browserSessions;
 
+    @Autowired
+    private BffSessionCookieCodec sessionCookieCodec;
+
     @Test
     void bffMustRejectRequestsWithoutAnOpaqueSessionCookie() throws Exception {
         mockMvc.perform(get("/bff/session"))
@@ -110,6 +113,17 @@ class BffSecurityHttpIntegrationTest {
         mockMvc.perform(get("/bff/security-test/authenticated")
                         .cookie(new Cookie("EOP_BFF_SESSION_TEST", value)))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void revokedOpaqueCookieMustNotAuthenticate() throws Exception {
+        String value = createBrowserSessionCookie();
+        byte[] hash = sessionCookieCodec.hash(value).orElseThrow();
+        assertTrue(browserSessions.revokeLocalBrowserSession(hash, Instant.now()));
+
+        mockMvc.perform(get("/bff/security-test/authenticated")
+                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", value)))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
