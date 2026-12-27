@@ -16,6 +16,9 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -102,6 +105,48 @@ class JdbcBrowserSessionRepositoryTest {
         assertFalse(repository.selectActiveAccount(otherSession, accountId, 0, now.plusSeconds(1)));
         assertNull(repository.findActiveByCookieHash(hash(3), now.plusSeconds(1))
                 .orElseThrow().activeAccountId());
+    }
+
+    @Test
+    void concurrentAccountSelectionsWithSameContextVersionHaveExactlyOneWinner() throws Exception {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID firstAccountId = UUID.randomUUID();
+        UUID secondAccountId = UUID.randomUUID();
+        byte[] cookieHash = hash(4);
+
+        repository.create(session(sessionId, cookieHash, now));
+        repository.addAccount(account(firstAccountId, sessionId, now));
+        repository.addAccount(account(secondAccountId, sessionId, now));
+
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch start = new CountDownLatch(1);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return repository.selectActiveAccount(sessionId, firstAccountId, 0, now.plusSeconds(1));
+            });
+            var second = executor.submit(() -> {
+                ready.countDown();
+                start.await();
+                return repository.selectActiveAccount(sessionId, secondAccountId, 0, now.plusSeconds(1));
+            });
+
+            assertTrue(ready.await(5, TimeUnit.SECONDS), "Both selection attempts should be ready");
+            start.countDown();
+
+            boolean firstSelected = first.get(10, TimeUnit.SECONDS);
+            boolean secondSelected = second.get(10, TimeUnit.SECONDS);
+            assertEquals(1, (firstSelected ? 1 : 0) + (secondSelected ? 1 : 0));
+        }
+
+        BrowserSessionRecord selected = repository.findActiveByCookieHash(cookieHash, now.plusSeconds(2))
+                .orElseThrow();
+        assertTrue(selected.activeAccountId().equals(firstAccountId)
+                || selected.activeAccountId().equals(secondAccountId));
+        assertEquals(1, selected.contextVersion());
     }
 
     private static BrowserSessionRecord session(UUID id, byte[] hash, Instant now) {
