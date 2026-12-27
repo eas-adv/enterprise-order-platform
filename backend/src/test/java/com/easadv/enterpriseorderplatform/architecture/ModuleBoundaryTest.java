@@ -24,7 +24,7 @@ class ModuleBoundaryTest {
     private static final String ROOT = "com.easadv.enterpriseorderplatform";
     private static final List<String> MODULES = List.of(
             "identity", "customers", "catalog", "inventory",
-            "orders", "processing", "notifications", "audit"
+            "orders", "processing", "notifications", "audit", "sessions"
     );
 
     @ArchTest
@@ -90,6 +90,10 @@ class ModuleBoundaryTest {
     @ArchTest
     static final ArchRule audit_must_not_depend_on_any_business_module =
             dependencyMatrixRule("audit");
+
+    @ArchTest
+    static final ArchRule sessions_must_not_depend_on_business_modules =
+            dependencyMatrixRule("sessions");
 
     @ArchTest
     static final ArchRule core_business_modules_must_not_depend_on_notifications =
