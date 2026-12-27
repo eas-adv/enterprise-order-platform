@@ -89,7 +89,7 @@ class BffSecurityHttpIntegrationTest {
     @Test
     void unknownOpaqueCookieMustNotAuthenticate() throws Exception {
         String unknown = Base64.getUrlEncoder().withoutPadding().encodeToString(
-                "unknown-session-cookie-value-123".getBytes(StandardCharsets.UTF_8));
+                new byte[32]);
         mockMvc.perform(get("/bff/security-test/authenticated")
                         .cookie(new Cookie("EOP_BFF_SESSION_TEST", unknown)))
                 .andExpect(status().isUnauthorized());
