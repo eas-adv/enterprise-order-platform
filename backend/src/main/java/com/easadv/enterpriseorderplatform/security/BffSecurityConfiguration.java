@@ -44,9 +44,11 @@ public class BffSecurityConfiguration {
     ) throws Exception {
         CookieCsrfTokenRepository csrfTokenRepository =
                 CookieCsrfTokenRepository.withHttpOnlyFalse();
-        csrfTokenRepository.setCookiePath("/bff");
+        // Angular's default XSRF interceptor must be able to read this cookie
+        // from the application root and send it to same-origin /bff/** requests.
+        csrfTokenRepository.setCookiePath("/");
         csrfTokenRepository.setCookieCustomizer(cookie -> cookie
-                .path("/bff")
+                .path("/")
                 .secure(secureCookie)
                 .sameSite("Strict"));
 
