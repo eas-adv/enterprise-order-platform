@@ -42,15 +42,47 @@ public class BffSecurityConfiguration {
             BffSessionCookieCodec sessionCookieCodec,
             BrowserSessionApplicationService browserSessions
     ) throws Exception {
-        CookieCsrfTokenRepository csrfTokenRepository =
+        CookieCsrfTokenRepository cookieCsrfTokenRepository =
                 CookieCsrfTokenRepository.withHttpOnlyFalse();
         // Angular's default XSRF interceptor must be able to read this cookie
         // from the application root and send it to same-origin /bff/** requests.
-        csrfTokenRepository.setCookiePath("/");
-        csrfTokenRepository.setCookieCustomizer(cookie -> cookie
+        cookieCsrfTokenRepository.setCookiePath("/");
+        cookieCsrfTokenRepository.setCookieCustomizer(cookie -> cookie
                 .path("/")
                 .secure(secureCookie)
                 .sameSite("Strict"));
+
+        org.springframework.security.web.csrf.CsrfTokenRepository csrfTokenRepository =
+                new org.springframework.security.web.csrf.CsrfTokenRepository() {
+                    @Override
+                    public org.springframework.security.web.csrf.CsrfToken generateToken(
+                            jakarta.servlet.http.HttpServletRequest request) {
+                        System.err.printf("CSRF_REPOSITORY generateToken uri=%s%n", request.getRequestURI());
+                        return cookieCsrfTokenRepository.generateToken(request);
+                    }
+
+                    @Override
+                    public void saveToken(
+                            org.springframework.security.web.csrf.CsrfToken token,
+                            jakarta.servlet.http.HttpServletRequest request,
+                            jakarta.servlet.http.HttpServletResponse response) {
+                        System.err.printf("CSRF_REPOSITORY saveToken uri=%s tokenPresent=%s beforeSetCookie=%s%n",
+                                request.getRequestURI(), token != null, response.getHeaders("Set-Cookie"));
+                        cookieCsrfTokenRepository.saveToken(token, request, response);
+                        System.err.printf("CSRF_REPOSITORY saveTokenComplete uri=%s afterSetCookie=%s%n",
+                                request.getRequestURI(), response.getHeaders("Set-Cookie"));
+                    }
+
+                    @Override
+                    public org.springframework.security.web.csrf.CsrfToken loadToken(
+                            jakarta.servlet.http.HttpServletRequest request) {
+                        org.springframework.security.web.csrf.CsrfToken token =
+                                cookieCsrfTokenRepository.loadToken(request);
+                        System.err.printf("CSRF_REPOSITORY loadToken uri=%s found=%s%n",
+                                request.getRequestURI(), token != null);
+                        return token;
+                    }
+                };
 
         return http
                 .securityMatcher("/bff/**")
