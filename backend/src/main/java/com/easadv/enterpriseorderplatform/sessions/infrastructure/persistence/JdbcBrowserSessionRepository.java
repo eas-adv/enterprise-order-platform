@@ -60,21 +60,30 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
     }
 
     @Override
-    public void addAccount(AccountSessionRecord account) {
-        jdbc.update("""
+    public boolean addAccount(AccountSessionRecord account, Instant now) {
+        if (account == null || now == null) {
+            throw new IllegalArgumentException("Account session and current time are required");
+        }
+        return jdbc.update("""
                 INSERT INTO sessions.account_session
                     (id, browser_session_id, issuer, subject, client_id, realm,
                      access_token_ciphertext, refresh_token_ciphertext, encryption_key_id,
                      access_token_expires_at, refresh_token_expires_at, status,
                      created_at, updated_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?)
+                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?
+                FROM sessions.browser_session browser
+                WHERE browser.id = ?
+                  AND browser.revoked_at IS NULL
+                  AND browser.expires_at > ?
+                FOR UPDATE OF browser
                 """,
                 account.id(), account.browserSessionId(), account.issuer(), account.subject(),
                 account.clientId(), account.realm(), account.accessTokenCiphertext(),
                 account.refreshTokenCiphertext(), account.encryptionKeyId(),
                 timestamp(account.accessTokenExpiresAt()),
                 timestamp(account.refreshTokenExpiresAt()),
-                timestamp(account.createdAt()), timestamp(account.updatedAt()));
+                timestamp(account.createdAt()), timestamp(account.updatedAt()),
+                account.browserSessionId(), timestamp(now)) == 1;
     }
 
     @Override
