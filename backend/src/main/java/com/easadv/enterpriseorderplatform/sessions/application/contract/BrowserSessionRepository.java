@@ -11,7 +11,11 @@ public interface BrowserSessionRepository {
 
     Optional<BrowserSessionRecord> findActiveByCookieHash(byte[] cookieHash, Instant now);
 
-    void addAccount(AccountSessionRecord account);
+    /**
+     * Inserts an account only while its parent browser session is valid.
+     * The implementation must serialize the insert against concurrent revocation.
+     */
+    boolean addAccount(AccountSessionRecord account, Instant now);
 
     /**
      * Atomically selects an account only when the caller's context version is current.
