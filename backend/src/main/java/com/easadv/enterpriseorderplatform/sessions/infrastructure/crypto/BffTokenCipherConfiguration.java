@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.sessions.infrastructure.crypto;
 
 import com.easadv.enterpriseorderplatform.sessions.application.contract.TokenCipher;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionCredentialIssuer;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -19,6 +20,11 @@ import java.util.Base64;
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(prefix = "app.bff", name = "enabled", havingValue = "true")
 public class BffTokenCipherConfiguration {
+
+    @Bean
+    BrowserSessionCredentialIssuer browserSessionCredentialIssuer() {
+        return new SecureBrowserSessionCredentialIssuer(new SecureRandom());
+    }
 
     @Bean
     TokenCipher tokenCipher(
