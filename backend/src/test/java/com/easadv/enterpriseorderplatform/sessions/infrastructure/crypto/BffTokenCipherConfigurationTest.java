@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.sessions.infrastructure.crypto;
 
 import com.easadv.enterpriseorderplatform.sessions.application.contract.TokenCipher;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionCredentialIssuer;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 
@@ -16,7 +17,8 @@ class BffTokenCipherConfigurationTest {
     @Test
     void doesNotCreateTokenCipherWhileBffIsDisabled() {
         contextRunner.run(context ->
-                assertThat(context).doesNotHaveBean(TokenCipher.class));
+                assertThat(context).doesNotHaveBean(TokenCipher.class)
+                        .doesNotHaveBean(BrowserSessionCredentialIssuer.class));
     }
 
     @Test
@@ -37,7 +39,8 @@ class BffTokenCipherConfigurationTest {
                 )
                 .run(context -> assertThat(context)
                         .hasNotFailed()
-                        .hasSingleBean(TokenCipher.class));
+                        .hasSingleBean(TokenCipher.class)
+                        .hasSingleBean(BrowserSessionCredentialIssuer.class));
     }
 
     @Test
