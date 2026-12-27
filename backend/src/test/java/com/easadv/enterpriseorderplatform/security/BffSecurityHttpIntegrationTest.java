@@ -16,6 +16,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.web.csrf.CsrfToken;
 import jakarta.servlet.http.Cookie;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -165,6 +166,24 @@ class BffSecurityHttpIntegrationTest {
     }
 
     @Test
+    void csrfCookieMustBeReadableByAngularFromTheApplicationRoot() throws Exception {
+        String sessionCookie = createBrowserSessionCookie();
+
+        var result = mockMvc.perform(get("/bff/security-test/csrf")
+                        .cookie(new Cookie("EOP_BFF_SESSION_TEST", sessionCookie)))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String setCookie = result.getResponse().getHeader("Set-Cookie");
+        org.junit.jupiter.api.Assertions.assertNotNull(setCookie);
+        org.junit.jupiter.api.Assertions.assertTrue(setCookie.startsWith("XSRF-TOKEN="));
+        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("Path=/;"));
+        org.junit.jupiter.api.Assertions.assertTrue(setCookie.contains("SameSite=Strict"));
+        org.junit.jupiter.api.Assertions.assertFalse(setCookie.contains("Path=/bff"));
+        org.junit.jupiter.api.Assertions.assertFalse(setCookie.contains("HttpOnly"));
+    }
+
+    @Test
     void bffCorsMustAllowOnlyTheConfiguredCredentialedOrigin() throws Exception {
         mockMvc.perform(options("/bff/session")
                         .header("Origin", ALLOWED_ORIGIN)
@@ -225,6 +244,11 @@ class BffSecurityHttpIntegrationTest {
         String bffAuthenticated(Authentication authentication) {
             return authentication.getPrincipal() instanceof BrowserSessionPrincipal
                     ? "bff-authenticated" : "unexpected-principal";
+        }
+
+        @GetMapping("/bff/security-test/csrf")
+        String csrfToken(CsrfToken csrfToken) {
+            return csrfToken.getToken();
         }
     }
 }
