@@ -82,7 +82,8 @@ CREATE TABLE sessions.account_session (
 ALTER TABLE sessions.browser_session
     ADD CONSTRAINT fk_browser_session_active_account
     FOREIGN KEY (id, active_account_id)
-    REFERENCES sessions.account_session (browser_session_id, id);
+    REFERENCES sessions.account_session (browser_session_id, id)
+    ON DELETE SET NULL (active_account_id);
 
 CREATE INDEX ix_browser_session_expiry
     ON sessions.browser_session (expires_at)
