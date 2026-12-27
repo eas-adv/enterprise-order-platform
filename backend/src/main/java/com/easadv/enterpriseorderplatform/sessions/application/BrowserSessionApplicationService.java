@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -98,6 +99,17 @@ public class BrowserSessionApplicationService {
         return new CreatedBrowserSession(
                 browserSessionId, accountSessionId, issued.cookieValue(), 1
         );
+    }
+
+    /** Resolves only a currently valid browser session from a SHA-256 cookie digest. */
+    public Optional<BrowserSessionRecord> findActiveBrowserSession(
+            byte[] cookieHash,
+            Instant now
+    ) {
+        if (cookieHash == null || cookieHash.length != 32 || now == null) {
+            throw new IllegalArgumentException("A SHA-256 browser cookie hash and time are required");
+        }
+        return repository.findActiveByCookieHash(cookieHash, now);
     }
 
     /** Adds a separately authenticated identity to the active browser session. */
