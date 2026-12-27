@@ -1,9 +1,9 @@
 # Frontend API Integration Contract Inventory
 
-- **Review date:** 2026-12-25.
-- **Source revision:** GitHub `main` implementation and local-validation baseline `4a204f50edaa03635b4bfaf3b1efc0aaa5919d64`.
-- **Purpose:** source-backed inventory of implemented endpoints plus approved target contracts for the Stage 06 Angular client. This document is not a substitute for generated OpenAPI.
-- **Status (reconciled 2026-12-25):** Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from current source. ADR 0012 administrator queue/detail/decision/history and authenticated customer onboarding endpoints are implemented and included in the user's successful backend `./mvnw -B clean verify` at commit `4a204f50edaa03635b4bfaf3b1efc0aaa5919d64` (214 tests, zero failures/errors/skips). Angular API clients and feature pages are implemented; current frontend validation passed 165 tests/24 files, production build and zero-vulnerability npm audit. This contract is an implementation inventory, not evidence of complete live browser acceptance; see the Stage 06 acceptance matrix for remaining role-specific workflows.
+- **Review date:** 2026-12-27.
+- **Source revision:** GitHub `main`; current validation baseline `60b470b493fd87abd04fece63091d6309703f0df`. The documentation reconciliation commits that follow this baseline do not change application source.
+- **Purpose:** source-backed inventory of implemented endpoints plus approved target contracts for the Angular client. This document complements, and does not replace, generated OpenAPI.
+- **Status:** Customers, Catalog, Inventory, Orders and Processing endpoints are inventoried from implementation. ADR 0012 administrator queue/detail/decision/history and authenticated customer onboarding endpoints are implemented. At the stated baseline, backend `./mvnw -B clean verify` passed 260 tests with no failures/errors/skips and generated a valid OpenAPI 3.1 document with 21 paths. Frontend `npm ci`, `npx ng test --watch=false` and `npx ng build --configuration production` passed; 167 tests across 24 files passed. This inventory and the generated specification do not establish complete live browser acceptance; see the Stage 06 acceptance matrix for remaining role-specific workflows.
 
 ## 1. Global transport and security contract
 
@@ -167,7 +167,7 @@ Do not display raw internal details blindly. Never log tokens, CPF/CNPJ, credent
 
 ## 4. Frontend integration consequences
 
-1. Use typed request/response models based on this inventory and the generated OpenAPI once available.
+1. Use typed request/response models based on this inventory and verify them against the generated OpenAPI document at `backend/target/openapi-generated.json`.
 2. Keep API DTOs separate from UI view models; in particular, enrich inventory rows from Catalog data only where needed.
 3. Preserve decimal money strings and currency. Do not use binary floating-point as the authoritative representation for monetary values.
 4. Treat all timestamps as UTC instants and localize only for display.
