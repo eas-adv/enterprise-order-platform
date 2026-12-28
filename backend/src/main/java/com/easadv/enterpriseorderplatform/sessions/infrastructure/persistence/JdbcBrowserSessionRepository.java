@@ -149,7 +149,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
         return jdbc.query("""
                 UPDATE sessions.account_session account
                 SET refresh_lease_id = ?, refresh_lease_until = ?,
-                    row_version = row_version + 1
+                    row_version = account.row_version + 1
                 FROM sessions.browser_session browser
                 WHERE account.id = ?
                   AND browser.id = account.browser_session_id
