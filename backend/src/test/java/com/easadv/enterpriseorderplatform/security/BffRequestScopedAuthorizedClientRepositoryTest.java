@@ -51,7 +51,7 @@ class BffRequestScopedAuthorizedClientRepositoryTest {
         repository.removeAuthorizedClient(
                 "customer-bff", principal, request, new MockHttpServletResponse());
 
-        assertThat(repository.loadAuthorizedClient("customer-bff", principal, request)).isNull();
+        assertThat(repository.<OAuth2AuthorizedClient>loadAuthorizedClient("customer-bff", principal, request)).isNull();
         assertThat(request.getSession(false)).isNull();
     }
 
