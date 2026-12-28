@@ -123,6 +123,7 @@ class AccountSessionTokenRefreshServiceTest {
                 eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()),
                 any(Instant.class));
         verify(repository, never()).releaseRefreshLease(any(), any());
+        verify(repository, never()).recordProviderRejection(any(), any(), anyLong(), any());
         verify(repository, never()).completeTokenRefresh(
                 any(), any(), anyLong(), any(), any(), anyString(), any(), any(), any());
     }
@@ -139,12 +140,13 @@ class AccountSessionTokenRefreshServiceTest {
                 eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()),
                 any(Instant.class));
         verify(repository, never()).releaseRefreshLease(any(), any());
+        verify(repository, never()).recordProviderRejection(any(), any(), anyLong(), any());
         verify(repository, never()).completeTokenRefresh(
                 any(), any(), anyLong(), any(), any(), anyString(), any(), any(), any());
     }
 
     @Test
-    void definitiveProviderRejectionReleasesLeaseWithoutInvalidatingAccount() {
+    void definitiveProviderRejectionStartsCooldownWithoutInvalidatingAccount() {
         when(refreshClient.refresh(any(ClientRegistration.class), anyString()))
                 .thenThrow(new TokenRefreshException(Outcome.REJECTED, "rejected"));
         when(repository.recordProviderRejection(
