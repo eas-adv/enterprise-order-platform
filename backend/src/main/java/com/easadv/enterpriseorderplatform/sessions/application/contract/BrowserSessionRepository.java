@@ -36,6 +36,17 @@ public interface BrowserSessionRepository {
     /** Returns the expiry of an active account selected by a valid browser session. */
     Optional<Instant> findActiveAccessTokenExpiresAt(UUID accountSessionId, Instant now);
 
+    /** Returns the persisted cooldown deadline for the currently selected active account. */
+    Optional<Instant> findActiveProviderRetryAfter(UUID accountSessionId, Instant now);
+
+    /**
+     * Records a definitive provider rejection and atomically releases the owned lease.
+     * The returned deadline uses bounded exponential backoff.
+     */
+    Optional<Instant> recordProviderRejection(
+            UUID accountSessionId, UUID leaseId, long expectedRowVersion, Instant rejectedAt
+    );
+
     /**
      * Atomically claims a short refresh lease and returns only encrypted token material.
      * The lease claim commits before any provider network request is made.
