@@ -12,7 +12,6 @@ import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -25,7 +24,7 @@ class BffSessionCookieAuthenticationFilterTest {
 
     private static final Instant NOW = Instant.parse("2026-12-28T10:00:00Z");
     private static final String COOKIE_NAME = "EOP_BFF_SESSION_TEST";
-    private static final String COOKIE_VALUE = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
+    private static final String COOKIE_VALUE = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
     @AfterEach
     void clearSecurityContext() {
