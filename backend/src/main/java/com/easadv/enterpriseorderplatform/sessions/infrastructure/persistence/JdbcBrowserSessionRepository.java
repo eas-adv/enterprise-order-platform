@@ -191,7 +191,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
         return jdbc.query("""
                 UPDATE sessions.account_session
                 SET provider_rejection_count = LEAST(provider_rejection_count + 1, 6),
-                    provider_retry_after = ? + make_interval(secs =>
+                    provider_retry_after = ?::timestamptz + make_interval(secs =>
                         LEAST(900, (30 * power(2, LEAST(provider_rejection_count, 5)))::integer)),
                     refresh_lease_id = NULL, refresh_lease_until = NULL,
                     updated_at = ?, row_version = row_version + 1
