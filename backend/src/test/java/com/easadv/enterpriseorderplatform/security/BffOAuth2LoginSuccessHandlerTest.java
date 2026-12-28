@@ -40,6 +40,9 @@ class BffOAuth2LoginSuccessHandlerTest {
     private static final String CUSTOMER_CLIENT =
             "enterprise-order-platform-bff-customer";
     private static final String SUBJECT = "customer-subject-123";
+    private static final String STAFF_ISSUER =
+            "http://localhost:8081/realms/enterprise-order-platform";
+    private static final String STAFF_CLIENT = "enterprise-order-platform-bff-staff";
 
     private BrowserSessionApplicationService browserSessions;
     private OAuth2AuthorizedClientRepository authorizedClients;
@@ -68,7 +71,7 @@ class BffOAuth2LoginSuccessHandlerTest {
     void validatedCustomerCallbackCreatesOpaqueSessionAndRedirectsToFixedFrontendUri() throws Exception {
         Instant now = Instant.now();
         OAuth2AuthenticationToken authentication = authentication(
-                CUSTOMER_ISSUER, CUSTOMER_CLIENT, SUBJECT, now, true);
+                CUSTOMER_ISSUER, CUSTOMER_CLIENT, SUBJECT, now, "customer-bff");
         OAuth2AuthorizedClient authorizedClient = authorizedClient(
                 CUSTOMER_CLIENT, SUBJECT, now, true);
         when(authorizedClients.loadAuthorizedClient(
@@ -97,12 +100,39 @@ class BffOAuth2LoginSuccessHandlerTest {
         verify(browserSessions).create(any(AccountSessionCredentials.class), any(Instant.class), any(Duration.class));
     }
 
+
+    @Test
+    void validatedStaffCallbackUsesTheStaffIssuerAndClientRegistration() throws Exception {
+        Instant now = Instant.now();
+        OAuth2AuthenticationToken authentication = authentication(
+                STAFF_ISSUER, STAFF_CLIENT, "staff-subject-456", now, "staff-bff");
+        OAuth2AuthorizedClient authorizedClient = authorizedClient(
+                STAFF_CLIENT, "staff-subject-456", now, true);
+        when(authorizedClients.loadAuthorizedClient(
+                eq("staff-bff"), eq(authentication), any()))
+                .thenReturn(authorizedClient);
+        when(browserSessions.create(any(AccountSessionCredentials.class), any(Instant.class), any(Duration.class)))
+                .thenReturn(new CreatedBrowserSession(
+                        java.util.UUID.randomUUID(),
+                        java.util.UUID.randomUUID(),
+                        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                        1
+                ));
+
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        handler.onAuthenticationSuccess(new MockHttpServletRequest(), response, authentication);
+
+        assertThat(response.getStatus()).isEqualTo(303);
+        assertThat(response.getHeader("Location")).isEqualTo("http://localhost:4200/");
+        verify(browserSessions).create(any(AccountSessionCredentials.class), any(Instant.class), any(Duration.class));
+    }
+
     @Test
     void callbackFromUnexpectedIssuerCannotCreateBrowserSession() throws Exception {
         Instant now = Instant.now();
         OAuth2AuthenticationToken authentication = authentication(
                 "https://attacker.example/realms/enterprise-order-platform-customers",
-                CUSTOMER_CLIENT, SUBJECT, now, true);
+                CUSTOMER_CLIENT, SUBJECT, now, "customer-bff");
         when(authorizedClients.loadAuthorizedClient(eq("customer-bff"), eq(authentication), any()))
                 .thenReturn(authorizedClient(CUSTOMER_CLIENT, SUBJECT, now, true));
 
@@ -117,7 +147,7 @@ class BffOAuth2LoginSuccessHandlerTest {
     void callbackWithoutRefreshTokenCannotCreateBrowserSession() throws Exception {
         Instant now = Instant.now();
         OAuth2AuthenticationToken authentication = authentication(
-                CUSTOMER_ISSUER, CUSTOMER_CLIENT, SUBJECT, now, false);
+                CUSTOMER_ISSUER, CUSTOMER_CLIENT, SUBJECT, now, "customer-bff");
         when(authorizedClients.loadAuthorizedClient(eq("customer-bff"), eq(authentication), any()))
                 .thenReturn(authorizedClient(CUSTOMER_CLIENT, SUBJECT, now, false));
 
@@ -133,7 +163,7 @@ class BffOAuth2LoginSuccessHandlerTest {
             String clientId,
             String subject,
             Instant now,
-            boolean includeRefreshToken
+            String registrationId
     ) {
         OidcIdToken idToken = new OidcIdToken(
                 "id-token-value",
@@ -153,7 +183,7 @@ class BffOAuth2LoginSuccessHandlerTest {
         return new OAuth2AuthenticationToken(
                 principal,
                 List.of(new SimpleGrantedAuthority("ROLE_USER")),
-                "customer-bff"
+                registrationId
         );
     }
 
@@ -163,7 +193,8 @@ class BffOAuth2LoginSuccessHandlerTest {
             Instant now,
             boolean includeRefreshToken
     ) {
-        ClientRegistration registration = ClientRegistration.withRegistrationId("customer-bff")
+        ClientRegistration registration = ClientRegistration.withRegistrationId(
+                        clientId.equals(STAFF_CLIENT) ? "staff-bff" : "customer-bff")
                 .clientId(clientId)
                 .clientSecret("not-a-real-secret")
                 .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
