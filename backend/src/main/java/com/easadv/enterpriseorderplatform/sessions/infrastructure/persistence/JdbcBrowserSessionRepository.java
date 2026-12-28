@@ -199,7 +199,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 rs.getObject("refresh_lease_id", UUID.class),
                 instant(rs, "refresh_lease_until")),
                 leaseId, timestamp(leaseUntil), accountSessionId,
-                timestamp(now)
+                timestamp(now), timestamp(now)
         ).stream().findFirst();
     }
 
