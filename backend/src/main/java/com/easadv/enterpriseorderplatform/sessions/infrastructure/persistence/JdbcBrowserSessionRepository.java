@@ -177,8 +177,6 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                   AND account.status = 'ACTIVE'
                   AND browser.revoked_at IS NULL
                   AND browser.expires_at > ?
-                  AND (account.refresh_token_expires_at IS NULL
-                       OR account.refresh_token_expires_at > ?)
                   AND (account.refresh_lease_id IS NULL
                        OR account.refresh_lease_until <= ?)
                 RETURNING account.id, account.browser_session_id, account.issuer,
@@ -201,7 +199,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 rs.getObject("refresh_lease_id", UUID.class),
                 instant(rs, "refresh_lease_until")),
                 leaseId, timestamp(leaseUntil), accountSessionId,
-                timestamp(now), timestamp(now), timestamp(now)
+                timestamp(now)
         ).stream().findFirst();
     }
 
