@@ -330,6 +330,67 @@ class JdbcBrowserSessionRepositoryTest {
     }
 
     @Test
+    void ambiguousRefreshOutcomeRequiresReauthenticationAndCannotReuseStoredRefreshToken() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        UUID leaseId = UUID.randomUUID();
+        byte[] cookieHash = hash(13);
+        repository.create(session(sessionId, cookieHash, now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now));
+
+        var lease = repository.claimRefreshLease(
+                accountId, leaseId, now.plusSeconds(1), now.plusSeconds(30)
+        ).orElseThrow();
+
+        assertTrue(repository.markReauthenticationRequired(
+                accountId, leaseId, lease.rowVersion(), now.plusSeconds(2)
+        ));
+        assertFalse(repository.markReauthenticationRequired(
+                accountId, leaseId, lease.rowVersion(), now.plusSeconds(3)
+        ));
+        assertEquals("REAUTH_REQUIRED", jdbc.queryForObject(
+                "SELECT status FROM sessions.account_session WHERE id = ?",
+                String.class, accountId
+        ));
+        assertNull(jdbc.queryForObject(
+                "SELECT refresh_lease_id FROM sessions.account_session WHERE id = ?",
+                UUID.class, accountId
+        ));
+        assertTrue(repository.claimRefreshLease(
+                accountId, UUID.randomUUID(), now.plusSeconds(4), now.plusSeconds(40)
+        ).isEmpty());
+        assertTrue(repository.findActiveByCookieHash(cookieHash, now.plusSeconds(4)).isEmpty());
+    }
+
+    @Test
+    void staleRefreshWorkerCannotRequireReauthenticationAfterLeaseWasTakenOver() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        UUID firstLeaseId = UUID.randomUUID();
+        UUID secondLeaseId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(14), now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+
+        var first = repository.claimRefreshLease(
+                accountId, firstLeaseId, now.plusSeconds(1), now.plusSeconds(5)
+        ).orElseThrow();
+        repository.claimRefreshLease(
+                accountId, secondLeaseId, now.plusSeconds(6), now.plusSeconds(20)
+        ).orElseThrow();
+
+        assertFalse(repository.markReauthenticationRequired(
+                accountId, firstLeaseId, first.rowVersion(), now.plusSeconds(7)
+        ));
+        assertEquals("ACTIVE", jdbc.queryForObject(
+                "SELECT status FROM sessions.account_session WHERE id = ?",
+                String.class, accountId
+        ));
+    }
+
+    @Test
     void expiredRefreshLeaseCanBeTakenOverButOldLeaseCannotReleaseOrCompleteIt() {
         Instant now = Instant.now();
         UUID sessionId = UUID.randomUUID();
