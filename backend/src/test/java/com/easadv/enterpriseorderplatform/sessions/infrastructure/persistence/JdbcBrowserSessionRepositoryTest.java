@@ -530,6 +530,32 @@ class JdbcBrowserSessionRepositoryTest {
         assertTrue(repository.releaseRefreshLease(accountId, secondLeaseId));
     }
 
+    @Test
+    void listsOnlySafeNonRevokedAccountMetadataAndMarksTheActiveIdentity() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID firstAccountId = UUID.randomUUID();
+        UUID secondAccountId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(29), now));
+        assertTrue(repository.addAccount(account(firstAccountId, sessionId, now), now));
+        assertTrue(repository.addAccount(account(secondAccountId, sessionId, now.plusSeconds(1)), now));
+        assertTrue(repository.selectActiveAccount(sessionId, secondAccountId, 0, now.plusSeconds(2)));
+
+        var accounts = repository.findAccounts(sessionId, secondAccountId, now.plusSeconds(3));
+
+        assertEquals(2, accounts.size());
+        assertEquals(firstAccountId, accounts.get(0).accountId());
+        assertFalse(accounts.get(0).active());
+        assertEquals(secondAccountId, accounts.get(1).accountId());
+        assertTrue(accounts.get(1).active());
+        assertThat(accounts).allSatisfy(account -> {
+            assertNotNull(account.issuer());
+            assertNotNull(account.realm());
+            assertNotNull(account.status());
+            assertNotNull(account.accessTokenExpiresAt());
+        });
+    }
+
     private static AccountSessionCredentials credentials(String suffix, Instant now) {
         return new AccountSessionCredentials(
                 "https://issuer.example/realm",

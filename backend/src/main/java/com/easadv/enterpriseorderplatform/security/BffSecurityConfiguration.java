@@ -71,6 +71,7 @@ public class BffSecurityConfiguration {
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(authorize -> authorize
                         .requestMatchers(HttpMethod.OPTIONS, "/bff/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/bff/csrf").permitAll()
                         .anyRequest().authenticated())
                 .addFilterBefore(new BffRequestOriginFilter(allowedOrigin), CsrfFilter.class)
                 .addFilterBefore(new BffSessionCookieAuthenticationFilter(

@@ -1,0 +1,106 @@
+package com.easadv.enterpriseorderplatform.sessions.api;
+
+import com.easadv.enterpriseorderplatform.security.BffSessionCookieCodec;
+import com.easadv.enterpriseorderplatform.security.BrowserSessionPrincipal;
+import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccount;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+class BrowserSessionControllerTest {
+    private static final String COOKIE_NAME = "EOP_BFF_SESSION_TEST";
+    private static final String COOKIE_VALUE = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+
+    @Test
+    void csrfEndpointMaterializesAndReturnsOnlyTheCsrfToken() {
+        BrowserSessionController controller = controller(mock(BrowserSessionApplicationService.class));
+        CsrfToken csrf = mock(CsrfToken.class);
+        when(csrf.getToken()).thenReturn("csrf-value");
+        when(csrf.getHeaderName()).thenReturn("X-XSRF-TOKEN");
+        when(csrf.getParameterName()).thenReturn("_csrf");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        var result = controller.csrf(csrf, response);
+
+        assertThat(result.token()).isEqualTo("csrf-value");
+        assertThat(result.headerName()).isEqualTo("X-XSRF-TOKEN");
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+    }
+
+    @Test
+    void sessionEndpointReturnsAuthoritativeContextWithoutExposingCookie() {
+        BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
+        BrowserSessionController controller = controller(sessions);
+        UUID browserId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        BrowserSessionContext context = context(browserId, accountId);
+        when(sessions.getContext(any(byte[].class), any(Instant.class))).thenReturn(Optional.of(context));
+
+        var response = controller.getSession(
+                new BrowserSessionPrincipal(browserId, accountId, 4), request());
+
+        assertThat(response.getBody()).isEqualTo(context);
+        assertThat(response.getHeaders().getCacheControl()).contains("no-store");
+    }
+
+    @Test
+    void staleTabCannotSelectAnAccount() {
+        BrowserSessionController controller = controller(mock(BrowserSessionApplicationService.class));
+        UUID browserId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+
+        assertThatThrownBy(() -> controller.selectAccount(
+                new BrowserSessionPrincipal(browserId, accountId, 5), request(),
+                new BrowserSessionController.SelectAccountRequest(UUID.randomUUID(), 4)))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
+    }
+
+    @Test
+    void logoutRevokesLocalSessionAndClearsTheOpaqueCookie() {
+        BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
+        BrowserSessionController controller = controller(sessions);
+        UUID browserId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        when(sessions.revokeLocalBrowserSession(any(byte[].class), any(Instant.class))).thenReturn(true);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        controller.logout(new BrowserSessionPrincipal(browserId, accountId, 1), request(), response);
+
+        verify(sessions).revokeLocalBrowserSession(any(byte[].class), any(Instant.class));
+        assertThat(response.getHeaders("Set-Cookie").toString()).contains(COOKIE_NAME).contains("Max-Age=0");
+    }
+
+    private static BrowserSessionContext context(UUID browserId, UUID accountId) {
+        return new BrowserSessionContext(browserId, accountId, 4, Instant.now().plusSeconds(3600),
+                List.of(new BrowserSessionAccount(accountId, "https://issuer.example/realms/staff",
+                        "staff", "ACTIVE", Instant.now().minusSeconds(10),
+                        Instant.now().plusSeconds(300), true)));
+    }
+
+    private static BrowserSessionController controller(BrowserSessionApplicationService sessions) {
+        return new BrowserSessionController(sessions, new BffSessionCookieCodec(COOKIE_NAME, false));
+    }
+
+    private static MockHttpServletRequest request() {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie(COOKIE_NAME, COOKIE_VALUE));
+        return request;
+    }
+}

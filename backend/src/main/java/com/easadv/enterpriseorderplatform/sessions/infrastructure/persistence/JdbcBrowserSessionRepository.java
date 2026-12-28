@@ -3,6 +3,7 @@ package com.easadv.enterpriseorderplatform.sessions.infrastructure.persistence;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRefreshLease;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccount;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -12,6 +13,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -65,6 +67,33 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                   )
                 """, (rs, row) -> mapBrowserSession(rs),
                 cookieHash.clone(), timestamp(now)).stream().findFirst();
+    }
+
+    @Override
+    public List<BrowserSessionAccount> findAccounts(
+            UUID browserSessionId, UUID activeAccountId, Instant now
+    ) {
+        if (browserSessionId == null || activeAccountId == null || now == null) {
+            throw new IllegalArgumentException("Browser session, active account and current time are required");
+        }
+        return jdbc.query("""
+                SELECT account.id, account.issuer, account.realm, account.status,
+                       account.created_at, account.access_token_expires_at
+                FROM sessions.account_session account
+                JOIN sessions.browser_session browser
+                  ON browser.id = account.browser_session_id
+                WHERE browser.id = ?
+                  AND browser.revoked_at IS NULL
+                  AND browser.expires_at > ?
+                  AND account.status <> 'REVOKED'
+                ORDER BY account.created_at, account.id
+                """, (rs, row) -> {
+                    UUID accountId = rs.getObject("id", UUID.class);
+                    return new BrowserSessionAccount(
+                            accountId, rs.getString("issuer"), rs.getString("realm"),
+                            rs.getString("status"), instant(rs, "created_at"),
+                            instant(rs, "access_token_expires_at"), accountId.equals(activeAccountId));
+                }, browserSessionId, timestamp(now));
     }
 
     @Override

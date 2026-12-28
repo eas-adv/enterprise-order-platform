@@ -129,6 +129,18 @@ As implemented and rolled out:
 - Operational complexity increases: shared session persistence, encryption keys, cookie security, CSRF, provider session lifecycle, and multi-instance coordination become production responsibilities.
 - ADR 0013's browser OIDC/session-storage policy must be explicitly superseded only after this ADR is accepted and migration gates are satisfied. ADR 0013's two-realm separation and issuer-specific trust boundaries remain in force unless separately changed.
 
+### Delivery 1 — BFF HTTP session API
+
+The first vertical delivery adds the cookie-authenticated HTTP boundary while keeping both BFF feature gates disabled by default. It exposes:
+- `GET /bff/csrf` to materialize and return the CSRF token.
+- `GET /bff/session` for authoritative active-account context and non-secret account metadata.
+- `POST /bff/accounts/select` with optimistic `contextVersion` checking and HTTP 409 for stale tabs.
+- `POST /bff/logout` to revoke the local application session and clear the cookie.
+
+The session response excludes provider subject identifiers, access tokens, refresh tokens, cookie values, and ciphertext. The logout endpoint explicitly documents that local revocation is not provider-side Keycloak revocation. Account enrollment remains in Delivery 2 because the existing callback currently creates a new browser session rather than attaching a second identity to an existing session.
+
+**Validation status:** source and automated tests are committed; user-requested local execution is deferred until all six deliveries have been implemented. This delivery does not close acceptance gates C, D, E, or F and does not authorize enabling either BFF feature gate.
+
 ## Required implementation acceptance gates
 
 | Gate | Required proof | Current status |

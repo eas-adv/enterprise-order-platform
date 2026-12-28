@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.sessions.application.contract;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -32,6 +33,9 @@ public interface BrowserSessionRepository {
             long expectedContextVersion,
             Instant now
     );
+
+    /** Lists non-revoked safe account metadata for a valid browser session. */
+    List<BrowserSessionAccount> findAccounts(UUID browserSessionId, UUID activeAccountId, Instant now);
 
     /** Returns the expiry of an active account selected by a valid browser session. */
     Optional<Instant> findActiveAccessTokenExpiresAt(UUID accountSessionId, Instant now);

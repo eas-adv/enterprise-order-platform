@@ -4,6 +4,8 @@ import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountS
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionCredentialIssuer;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccount;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.CreatedBrowserSession;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.IssuedBrowserSessionCredential;
@@ -19,6 +21,7 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -110,6 +113,23 @@ public class BrowserSessionApplicationService {
             throw new IllegalArgumentException("A SHA-256 browser cookie hash and time are required");
         }
         return repository.findActiveByCookieHash(cookieHash, now);
+    }
+
+    /** Returns the authoritative browser context and safe account metadata. */
+    public Optional<BrowserSessionContext> getContext(byte[] cookieHash, Instant now) {
+        if (cookieHash == null || cookieHash.length != 32 || now == null) {
+            throw new IllegalArgumentException("A SHA-256 browser cookie hash and time are required");
+        }
+        Optional<BrowserSessionRecord> browserSession = repository.findActiveByCookieHash(cookieHash, now);
+        if (browserSession.isEmpty()) {
+            return Optional.empty();
+        }
+        BrowserSessionRecord session = browserSession.orElseThrow();
+        List<BrowserSessionAccount> accounts = repository.findAccounts(
+                session.id(), session.activeAccountId(), now);
+        return Optional.of(new BrowserSessionContext(
+                session.id(), session.activeAccountId(), session.contextVersion(),
+                session.expiresAt(), accounts));
     }
 
     /** Adds a separately authenticated identity to the active browser session. */
