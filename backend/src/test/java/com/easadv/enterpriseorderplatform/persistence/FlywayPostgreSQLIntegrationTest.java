@@ -18,7 +18,7 @@ class FlywayPostgreSQLIntegrationTest {
   Flyway flyway=Flyway.configure().dataSource(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword())
    .locations("classpath:db/migration").load();
   flyway.migrate();
-  assertEquals(11,flyway.info().applied().length,"All global migrations through the BFF session store V11 must be applied");
+  assertEquals(12,flyway.info().applied().length,"All global migrations through the BFF OIDC authorization request store V12 must be applied");
   String query="""
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
    ('identity','customers','catalog','inventory','orders','processing','notifications','audit','sessions')
@@ -40,9 +40,9 @@ class FlywayPostgreSQLIntegrationTest {
    Statement s=c.createStatement();ResultSet rs=s.executeQuery("""
     SELECT COUNT(*) FROM information_schema.tables
     WHERE (table_schema,table_name) IN
-    (('customers','customer_profile'),('identity','customer_identity_link'),('audit','audit_record'),('catalog','product'),('inventory','stock_balance'),('inventory','stock_adjustment'),('inventory','stock_reservation'),('inventory','stock_reservation_line'),('orders','order_header'),('orders','order_line'),('orders','idempotency_record'),('processing','fulfillment_completion'),('sessions','browser_session'),('sessions','account_session'))
+    (('customers','customer_profile'),('identity','customer_identity_link'),('audit','audit_record'),('catalog','product'),('inventory','stock_balance'),('inventory','stock_adjustment'),('inventory','stock_reservation'),('inventory','stock_reservation_line'),('orders','order_header'),('orders','order_line'),('orders','idempotency_record'),('processing','fulfillment_completion'),('sessions','browser_session'),('sessions','account_session'),('sessions','oidc_authorization_request'))
     """)) {
-   rs.next();assertEquals(14,rs.getInt(1),"Business tables and both BFF session-store tables must exist");
+   rs.next();assertEquals(15,rs.getInt(1),"Business tables and all three BFF session-store tables must exist");
   }
  }
  @Test void shouldEnforceBrowserSessionOwnershipAndAccountLifecycle() throws Exception {
