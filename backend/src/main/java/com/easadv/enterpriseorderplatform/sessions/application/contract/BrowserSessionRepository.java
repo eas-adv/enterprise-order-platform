@@ -33,6 +33,28 @@ public interface BrowserSessionRepository {
             Instant now
     );
 
+    /**
+     * Atomically claims a short refresh lease and returns only encrypted token material.
+     * The lease claim commits before any provider network request is made.
+     */
+    Optional<AccountSessionRefreshLease> claimRefreshLease(
+            UUID accountSessionId, UUID leaseId, Instant now, Instant leaseUntil
+    );
+
+    /**
+     * Replaces both token ciphertexts only when the caller still owns the lease
+     * and the account row version has not changed.
+     */
+    boolean completeTokenRefresh(
+            UUID accountSessionId, UUID leaseId, long expectedRowVersion,
+            byte[] accessTokenCiphertext, byte[] refreshTokenCiphertext,
+            String encryptionKeyId, Instant accessTokenExpiresAt,
+            Instant refreshTokenExpiresAt, Instant refreshedAt
+    );
+
+    /** Releases a lease after a provider error without changing stored credentials. */
+    boolean releaseRefreshLease(UUID accountSessionId, UUID leaseId);
+
     /** Revokes the browser session and invalidates its active-account context atomically. */
     boolean revoke(UUID browserSessionId, Instant revokedAt);
 }
