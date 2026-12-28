@@ -151,9 +151,24 @@ class AccountSessionTokenRefreshServiceTest {
         assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
                 .isEqualTo(AccountSessionTokenRefreshService.Result.PROVIDER_REJECTED);
 
-        verify(repository).releaseRefreshLease(lease.accountSessionId(), lease.leaseId());
+        verify(repository).recordProviderRejection(
+                eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()), any(Instant.class));
+        verify(repository, never()).releaseRefreshLease(any(), any());
         verify(repository, never()).markReauthenticationRequired(
                 any(), any(), anyLong(), any());
+    }
+
+    @Test
+    void activeProviderCooldownSkipsLeaseClaimAndProviderCall() {
+        when(repository.findActiveProviderRetryAfter(lease.accountSessionId(), NOW))
+                .thenReturn(Optional.of(NOW.plusSeconds(75)));
+
+        assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
+                .isEqualTo(AccountSessionTokenRefreshService.Result.PROVIDER_COOLDOWN);
+
+        verify(repository, never()).claimRefreshLease(any(), any(), any(), any());
+        verify(repository, never()).recordProviderRejection(any(), any(), anyLong(), any());
+        verifyNoInteractions(refreshClient);
     }
 
     @Test
