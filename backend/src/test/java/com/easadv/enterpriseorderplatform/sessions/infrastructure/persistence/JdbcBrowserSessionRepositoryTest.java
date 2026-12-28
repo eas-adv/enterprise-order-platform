@@ -374,7 +374,7 @@ class JdbcBrowserSessionRepositoryTest {
                 accountId, leaseId, lease.rowVersion(), rejectedAt
         ).orElseThrow();
 
-        assertEquals(rejectedAt.plusSeconds(30), retryAfter);
+        assertEquals(rejectedAt.plusSeconds(30).toEpochMilli(), retryAfter.toEpochMilli());
         assertEquals(1, jdbc.queryForObject(
                 "SELECT provider_rejection_count FROM sessions.account_session WHERE id = ?",
                 Integer.class, accountId));
