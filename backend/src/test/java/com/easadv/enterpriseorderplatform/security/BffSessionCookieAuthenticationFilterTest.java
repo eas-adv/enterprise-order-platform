@@ -105,6 +105,32 @@ class BffSessionCookieAuthenticationFilterTest {
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
     }
 
+    @Test
+    void returnsPersistedCooldownAsRetryAfterWithoutAuthenticatingTheSession() throws Exception {
+        BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
+        AccountSessionTokenRefreshService refresher = mock(AccountSessionTokenRefreshService.class);
+        BrowserSessionRecord record = sessionRecord(3);
+        when(sessions.findActiveBrowserSession(any(byte[].class), any(Instant.class)))
+                .thenReturn(Optional.of(record));
+        when(refresher.refreshIfExpiring(eq(record.activeAccountId()), any(Instant.class)))
+                .thenReturn(AccountSessionTokenRefreshService.Result.PROVIDER_COOLDOWN);
+        when(refresher.retryAfterSeconds(eq(record.activeAccountId()), any(Instant.class)))
+                .thenReturn(75L);
+
+        BffSessionCookieAuthenticationFilter filter = new BffSessionCookieAuthenticationFilter(
+                new BffSessionCookieCodec(COOKIE_NAME, false), sessions, provider(refresher));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        AtomicBoolean chainInvoked = new AtomicBoolean();
+
+        filter.doFilter(request(), response, chain(chainInvoked));
+
+        assertThat(response.getStatus()).isEqualTo(503);
+        assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
+        assertThat(response.getHeader("Retry-After")).isEqualTo("75");
+        assertThat(chainInvoked).isFalse();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
     private static ObjectProvider<AccountSessionTokenRefreshService> provider(
             AccountSessionTokenRefreshService refresher
     ) {
