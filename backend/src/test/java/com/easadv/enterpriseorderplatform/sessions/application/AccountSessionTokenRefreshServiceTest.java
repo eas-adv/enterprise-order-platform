@@ -59,6 +59,11 @@ class AccountSessionTokenRefreshServiceTest {
 
     @Test
     void persistsBothRotatedTokensUnderTheClaimedLease() {
+        when(repository.completeTokenRefresh(
+                eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()),
+                any(byte[].class), any(byte[].class), eq(lease.encryptionKeyId()),
+                eq(NOW.plusSeconds(600)), eq(NOW.plusSeconds(2400)), any(Instant.class)))
+                .thenReturn(true);
         when(refreshClient.refresh(any(ClientRegistration.class), eq("old-refresh")))
                 .thenReturn(new RefreshedTokens(
                         "new-access", "new-refresh",
@@ -85,7 +90,8 @@ class AccountSessionTokenRefreshServiceTest {
                 .isEqualTo(AccountSessionTokenRefreshService.Result.REAUTHENTICATION_REQUIRED);
 
         verify(repository).markReauthenticationRequired(
-                lease.accountSessionId(), lease.leaseId(), lease.rowVersion(), any(Instant.class));
+                eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()),
+                any(Instant.class));
         verify(repository, never()).releaseRefreshLease(any(), any());
         verify(repository, never()).completeTokenRefresh(
                 any(), any(), anyLong(), any(), any(), anyString(), any(), any(), any());
