@@ -14,12 +14,13 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 /**
  * Server-side OIDC registrations used by the BFF.
  *
- * <p>The registrations are deliberately absent unless the BFF is explicitly
- * enabled. Client secrets are supplied only through process environment
- * variables and are never stored in application configuration.</p>
+ * <p>The registrations are deliberately absent unless both the BFF and its OIDC
+ * client integration are explicitly enabled. Client secrets are supplied only
+ * through process environment variables and are never stored in application
+ * configuration.</p>
  */
 @Configuration(proxyBeanMethods = false)
-@ConditionalOnProperty(prefix = "app.bff", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "app.bff.oauth2-client", name = "enabled", havingValue = "true")
 public class BffOAuth2ClientConfiguration {
 
     static final String CUSTOMER_REGISTRATION_ID = "customer-bff";
