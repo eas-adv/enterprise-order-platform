@@ -20,6 +20,7 @@ import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
  * configuration.</p>
  */
 @Configuration(proxyBeanMethods = false)
+@ConditionalOnProperty(prefix = "app.bff", name = "enabled", havingValue = "true")
 @ConditionalOnProperty(prefix = "app.bff.oauth2-client", name = "enabled", havingValue = "true")
 public class BffOAuth2ClientConfiguration {
 
