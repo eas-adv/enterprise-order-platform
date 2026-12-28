@@ -217,6 +217,24 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
     }
 
     @Override
+    public boolean markReauthenticationRequired(
+            UUID accountSessionId, UUID leaseId, long expectedRowVersion, Instant markedAt
+    ) {
+        if (accountSessionId == null || leaseId == null || expectedRowVersion < 0 || markedAt == null) {
+            throw new IllegalArgumentException("A valid refresh lease and transition time are required");
+        }
+        return jdbc.update("""
+                UPDATE sessions.account_session
+                SET status = 'REAUTH_REQUIRED', refresh_lease_id = NULL,
+                    refresh_lease_until = NULL, updated_at = ?,
+                    row_version = row_version + 1
+                WHERE id = ? AND status = 'ACTIVE'
+                  AND refresh_lease_id = ? AND row_version = ?
+                """,
+                timestamp(markedAt), accountSessionId, leaseId, expectedRowVersion) == 1;
+    }
+
+    @Override
     public boolean releaseRefreshLease(UUID accountSessionId, UUID leaseId) {
         if (accountSessionId == null || leaseId == null) {
             throw new IllegalArgumentException("Account and lease identifiers are required");
