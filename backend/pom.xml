@@ -118,11 +118,10 @@
             <scope>test</scope>
         </dependency>
 
-        <!-- JSON parsing for generated OpenAPI contract assertions -->
+        <!-- JSON serialization for application persistence and OpenAPI contract assertions -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
             <artifactId>jackson-databind</artifactId>
-            <scope>test</scope>
         </dependency>
 
         <!-- Testcontainers: JUnit Jupiter integration -->
