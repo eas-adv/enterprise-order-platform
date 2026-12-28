@@ -168,15 +168,25 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
             throw new IllegalArgumentException("A valid account refresh lease is required");
         }
         return jdbc.query("""
+                WITH selected_browser AS (
+                    SELECT browser.id
+                    FROM sessions.browser_session browser
+                    JOIN sessions.account_session selected_account
+                      ON selected_account.browser_session_id = browser.id
+                     AND selected_account.id = browser.active_account_id
+                    WHERE selected_account.id = ?
+                      AND selected_account.status = 'ACTIVE'
+                      AND browser.revoked_at IS NULL
+                      AND browser.expires_at > ?
+                    FOR UPDATE OF browser
+                )
                 UPDATE sessions.account_session account
                 SET refresh_lease_id = ?, refresh_lease_until = ?,
                     row_version = account.row_version + 1
-                FROM sessions.browser_session browser
+                FROM selected_browser browser
                 WHERE account.id = ?
-                  AND browser.id = account.browser_session_id
+                  AND account.browser_session_id = browser.id
                   AND account.status = 'ACTIVE'
-                  AND browser.revoked_at IS NULL
-                  AND browser.expires_at > ?
                   AND (account.refresh_lease_id IS NULL
                        OR account.refresh_lease_until <= ?)
                 RETURNING account.id, account.browser_session_id, account.issuer,
@@ -198,8 +208,8 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 rs.getLong("row_version"),
                 rs.getObject("refresh_lease_id", UUID.class),
                 instant(rs, "refresh_lease_until")),
-                leaseId, timestamp(leaseUntil), accountSessionId,
-                timestamp(now), timestamp(now)
+                accountSessionId, timestamp(now), leaseId, timestamp(leaseUntil),
+                accountSessionId, timestamp(now)
         ).stream().findFirst();
     }
 
