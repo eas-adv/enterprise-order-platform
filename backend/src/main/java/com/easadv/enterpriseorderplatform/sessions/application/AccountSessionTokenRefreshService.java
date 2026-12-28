@@ -90,6 +90,10 @@ public class AccountSessionTokenRefreshService {
         }
 
         Instant claimTime = clock.instant();
+        Optional<Instant> retryAfter = repository.findActiveProviderRetryAfter(accountSessionId, claimTime);
+        if (retryAfter.isPresent() && retryAfter.get().isAfter(claimTime)) {
+            return Result.PROVIDER_COOLDOWN;
+        }
         UUID leaseId = UUID.randomUUID();
         Optional<AccountSessionRefreshLease> claimed = repository.claimRefreshLease(
                 accountSessionId, leaseId, claimTime, claimTime.plus(REFRESH_LEASE_DURATION));
@@ -158,7 +162,8 @@ public class AccountSessionTokenRefreshService {
             return completed ? Result.REFRESHED : Result.STALE_LEASE;
         } catch (TokenRefreshException exception) {
             if (exception.outcome() == OidcRefreshTokenClient.Outcome.REJECTED) {
-                repository.releaseRefreshLease(accountSessionId, lease.leaseId());
+                repository.recordProviderRejection(
+                        accountSessionId, lease.leaseId(), lease.rowVersion(), clock.instant());
                 return Result.PROVIDER_REJECTED;
             }
             repository.markReauthenticationRequired(
@@ -237,6 +242,16 @@ public class AccountSessionTokenRefreshService {
         }
     }
 
+    /** Seconds until the persisted provider cooldown expires; minimum one for HTTP Retry-After. */
+    public long retryAfterSeconds(UUID accountSessionId, Instant now) {
+        Optional<Instant> retryAfter = repository.findActiveProviderRetryAfter(accountSessionId, now);
+        if (retryAfter.isEmpty()) {
+            return 1;
+        }
+        long seconds = Duration.between(now, retryAfter.get()).getSeconds();
+        return Math.max(1, seconds + (Duration.between(now, retryAfter.get()).toNanosPart() > 0 ? 1 : 0));
+    }
+
     public enum Result {
         REFRESHED,
         NOT_REQUIRED,
@@ -244,6 +259,7 @@ public class AccountSessionTokenRefreshService {
         SESSION_NOT_ACTIVE,
         REAUTHENTICATION_REQUIRED,
         PROVIDER_REJECTED,
+        PROVIDER_COOLDOWN,
         STALE_LEASE
     }
 }
