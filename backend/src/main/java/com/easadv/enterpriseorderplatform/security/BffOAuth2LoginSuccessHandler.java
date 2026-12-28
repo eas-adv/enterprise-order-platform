@@ -94,7 +94,7 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
     ) throws IOException, ServletException {
         if (!(authentication instanceof OAuth2AuthenticationToken oauth)
                 || !(oauth.getPrincipal() instanceof OidcUser oidcUser)) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            reject(response);
             return;
         }
 
@@ -102,7 +102,7 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
         String expectedRealm = REGISTRATION_REALMS.get(registrationId);
         String expectedIssuer = expectedIssuer(registrationId);
         if (expectedRealm == null || expectedIssuer == null) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            reject(response);
             return;
         }
 
@@ -114,7 +114,7 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
                 || !matchesClientAudience(
                         oidcUser.getIdToken(),
                         authorizedClient.getClientRegistration().getClientId())) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            reject(response);
             return;
         }
 
@@ -134,7 +134,7 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
                 || refreshToken == null || refreshToken.getTokenValue().isBlank()
                 || (refreshToken.getExpiresAt() != null && !refreshToken.getExpiresAt().isAfter(now))
                 || !expectedRealm.equals(realmFromIssuer(expectedIssuer))) {
-            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            reject(response);
             return;
         }
 
@@ -217,6 +217,13 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
             throw new IllegalArgumentException("BFF login success redirect must be an absolute HTTP(S) URI");
         }
         return uri;
+    }
+
+    private void reject(HttpServletResponse response) throws IOException {
+        clearTransactionCookie(response);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        response.setHeader(HttpHeaders.PRAGMA, "no-cache");
+        response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
     }
 
     private void clearTransactionCookie(HttpServletResponse response) {
