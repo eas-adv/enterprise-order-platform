@@ -33,6 +33,9 @@ public interface BrowserSessionRepository {
             Instant now
     );
 
+    /** Returns the expiry of an active account selected by a valid browser session. */
+    Optional<Instant> findActiveAccessTokenExpiresAt(UUID accountSessionId, Instant now);
+
     /**
      * Atomically claims a short refresh lease and returns only encrypted token material.
      * The lease claim commits before any provider network request is made.
