@@ -17,6 +17,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
@@ -44,6 +45,7 @@ public class AccountSessionTokenRefreshService {
     private final TokenCipher tokenCipher;
     private final ClientRegistrationRepository registrations;
     private final OidcRefreshTokenClient refreshClient;
+    private final Clock clock;
 
     public AccountSessionTokenRefreshService(
             BrowserSessionRepository repository,
@@ -51,10 +53,21 @@ public class AccountSessionTokenRefreshService {
             ClientRegistrationRepository registrations,
             OidcRefreshTokenClient refreshClient
     ) {
+        this(repository, tokenCipher, registrations, refreshClient, Clock.systemUTC());
+    }
+
+    AccountSessionTokenRefreshService(
+            BrowserSessionRepository repository,
+            TokenCipher tokenCipher,
+            ClientRegistrationRepository registrations,
+            OidcRefreshTokenClient refreshClient,
+            Clock clock
+    ) {
         this.repository = repository;
         this.tokenCipher = tokenCipher;
         this.registrations = registrations;
         this.refreshClient = refreshClient;
+        this.clock = java.util.Objects.requireNonNull(clock, "clock must not be null");
     }
 
     /**
@@ -76,16 +89,17 @@ public class AccountSessionTokenRefreshService {
             return Result.NOT_REQUIRED;
         }
 
+        Instant claimTime = clock.instant();
         UUID leaseId = UUID.randomUUID();
         Optional<AccountSessionRefreshLease> claimed = repository.claimRefreshLease(
-                accountSessionId, leaseId, now, now.plus(REFRESH_LEASE_DURATION));
+                accountSessionId, leaseId, claimTime, claimTime.plus(REFRESH_LEASE_DURATION));
         if (claimed.isEmpty()) {
             return Result.LEASE_NOT_ACQUIRED;
         }
 
         AccountSessionRefreshLease lease = claimed.get();
         if (lease.refreshTokenExpiresAt() != null
-                && !lease.refreshTokenExpiresAt().isAfter(now)) {
+                && !lease.refreshTokenExpiresAt().isAfter(claimTime)) {
             repository.markReauthenticationRequired(
                     accountSessionId, lease.leaseId(), lease.rowVersion(), now);
             return Result.REAUTHENTICATION_REQUIRED;
@@ -111,7 +125,7 @@ public class AccountSessionTokenRefreshService {
             );
         } catch (RuntimeException exception) {
             repository.markReauthenticationRequired(
-                    accountSessionId, lease.leaseId(), lease.rowVersion(), Instant.now());
+                    accountSessionId, lease.leaseId(), lease.rowVersion(), clock.instant());
             return Result.REAUTHENTICATION_REQUIRED;
         }
 
@@ -126,7 +140,7 @@ public class AccountSessionTokenRefreshService {
             encryptedRefreshToken = tokenCipher.encrypt(
                     newRefreshToken, associatedData(lease, "refresh"));
 
-            Instant completedAt = Instant.now();
+            Instant completedAt = clock.instant();
             Instant refreshExpiresAt = refreshed.refreshTokenExpiresAt() != null
                     ? refreshed.refreshTokenExpiresAt() : lease.refreshTokenExpiresAt();
 
@@ -148,7 +162,7 @@ public class AccountSessionTokenRefreshService {
                 return Result.PROVIDER_REJECTED;
             }
             repository.markReauthenticationRequired(
-                    accountSessionId, lease.leaseId(), lease.rowVersion(), Instant.now());
+                    accountSessionId, lease.leaseId(), lease.rowVersion(), clock.instant());
             return Result.REAUTHENTICATION_REQUIRED;
         } catch (RuntimeException exception) {
             // After the provider call starts, an unexpected failure may follow token rotation.
