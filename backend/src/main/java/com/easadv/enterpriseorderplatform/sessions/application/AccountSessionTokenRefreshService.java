@@ -101,7 +101,7 @@ public class AccountSessionTokenRefreshService {
         if (lease.refreshTokenExpiresAt() != null
                 && !lease.refreshTokenExpiresAt().isAfter(claimTime)) {
             repository.markReauthenticationRequired(
-                    accountSessionId, lease.leaseId(), lease.rowVersion(), now);
+                    accountSessionId, lease.leaseId(), lease.rowVersion(), clock.instant());
             return Result.REAUTHENTICATION_REQUIRED;
         }
 
@@ -167,7 +167,7 @@ public class AccountSessionTokenRefreshService {
         } catch (RuntimeException exception) {
             // After the provider call starts, an unexpected failure may follow token rotation.
             repository.markReauthenticationRequired(
-                    accountSessionId, lease.leaseId(), lease.rowVersion(), Instant.now());
+                    accountSessionId, lease.leaseId(), lease.rowVersion(), clock.instant());
             return Result.REAUTHENTICATION_REQUIRED;
         } finally {
             clear(refreshToken);
