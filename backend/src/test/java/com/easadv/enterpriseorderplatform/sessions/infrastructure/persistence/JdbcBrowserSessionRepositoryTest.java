@@ -351,6 +351,30 @@ class JdbcBrowserSessionRepositoryTest {
     }
 
     @Test
+    void claimsExpiredRefreshTokenSoItCanBeMarkedForReauthentication() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        UUID leaseId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(18), now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        Instant expiredAt = now.minusSeconds(1);
+        assertEquals(1, jdbc.update(
+                "UPDATE sessions.account_session SET refresh_token_expires_at = ? WHERE id = ?",
+                java.sql.Timestamp.from(expiredAt), accountId
+        ));
+
+        var lease = repository.claimRefreshLease(
+                accountId, leaseId, now.plusSeconds(1), now.plusSeconds(30)
+        ).orElseThrow();
+
+        assertEquals(expiredAt.toEpochMilli(), lease.refreshTokenExpiresAt().toEpochMilli());
+        assertTrue(repository.markReauthenticationRequired(
+                accountId, leaseId, lease.rowVersion(), now.plusSeconds(2)
+        ));
+    }
+
+    @Test
     void ambiguousRefreshOutcomeRequiresReauthenticationAndCannotReuseStoredRefreshToken() {
         Instant now = Instant.now();
         UUID sessionId = UUID.randomUUID();
