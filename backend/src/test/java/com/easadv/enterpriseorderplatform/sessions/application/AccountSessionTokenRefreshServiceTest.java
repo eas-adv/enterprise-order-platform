@@ -48,6 +48,8 @@ class AccountSessionTokenRefreshServiceTest {
                 NOW.plusSeconds(20), NOW.plusSeconds(1800), 7,
                 UUID.randomUUID(), NOW.plusSeconds(30)
         );
+        when(repository.findActiveAccessTokenExpiresAt(lease.accountSessionId(), NOW))
+                .thenReturn(Optional.of(lease.accessTokenExpiresAt()));
         when(repository.claimRefreshLease(eq(lease.accountSessionId()), any(UUID.class),
                 eq(NOW), any(Instant.class))).thenReturn(Optional.of(lease));
         when(cipher.decrypt(any(byte[].class), any(byte[].class)))
@@ -134,13 +136,16 @@ class AccountSessionTokenRefreshServiceTest {
                 lease.refreshTokenCiphertext(), lease.encryptionKeyId(),
                 NOW.plusSeconds(300), lease.refreshTokenExpiresAt(), lease.rowVersion(),
                 lease.leaseId(), lease.leaseUntil());
+        when(repository.findActiveAccessTokenExpiresAt(lease.accountSessionId(), NOW))
+                .thenReturn(Optional.of(validLease.accessTokenExpiresAt()));
         when(repository.claimRefreshLease(eq(lease.accountSessionId()), any(UUID.class),
                 eq(NOW), any(Instant.class))).thenReturn(Optional.of(validLease));
 
         assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
                 .isEqualTo(AccountSessionTokenRefreshService.Result.NOT_REQUIRED);
 
-        verify(repository).releaseRefreshLease(lease.accountSessionId(), lease.leaseId());
+        verify(repository, never()).claimRefreshLease(any(), any(), any(), any());
+        verify(repository, never()).releaseRefreshLease(any(), any());
         verifyNoInteractions(refreshClient);
     }
 
