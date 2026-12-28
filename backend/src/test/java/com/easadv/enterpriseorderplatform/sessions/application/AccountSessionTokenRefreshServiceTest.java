@@ -149,6 +149,38 @@ class AccountSessionTokenRefreshServiceTest {
         verifyNoInteractions(refreshClient);
     }
 
+    @Test
+    void expiredRefreshTokenRequiresReauthenticationWithoutCallingProvider() {
+        AccountSessionRefreshLease expiredRefreshLease = new AccountSessionRefreshLease(
+                lease.accountSessionId(), lease.browserSessionId(), lease.issuer(), lease.subject(),
+                lease.clientId(), lease.realm(), lease.accessTokenCiphertext(),
+                lease.refreshTokenCiphertext(), lease.encryptionKeyId(),
+                lease.accessTokenExpiresAt(), NOW.minusSeconds(1), lease.rowVersion(),
+                lease.leaseId(), lease.leaseUntil());
+        when(repository.claimRefreshLease(eq(lease.accountSessionId()), any(UUID.class),
+                eq(NOW), any(Instant.class))).thenReturn(Optional.of(expiredRefreshLease));
+
+        assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
+                .isEqualTo(AccountSessionTokenRefreshService.Result.REAUTHENTICATION_REQUIRED);
+
+        verify(repository).markReauthenticationRequired(
+                eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()), eq(NOW));
+        verifyNoInteractions(refreshClient);
+        verify(repository, never()).releaseRefreshLease(any(), any());
+    }
+
+    @Test
+    void doesNotClaimOrRefreshWhenAccountIsNoLongerTheActiveBrowserIdentity() {
+        when(repository.findActiveAccessTokenExpiresAt(lease.accountSessionId(), NOW))
+                .thenReturn(Optional.empty());
+
+        assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
+                .isEqualTo(AccountSessionTokenRefreshService.Result.SESSION_NOT_ACTIVE);
+
+        verify(repository, never()).claimRefreshLease(any(), any(), any(), any());
+        verifyNoInteractions(refreshClient);
+    }
+
     private ClientRegistration registration() {
         return ClientRegistration.withRegistrationId("customer-bff")
                 .clientId("customer-client")
