@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.sessions.infrastructure.persistence;
 
-import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;\nimport com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRefreshLease;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRefreshLease;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
