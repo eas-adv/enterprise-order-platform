@@ -89,17 +89,12 @@ public class AccountSessionTokenRefreshService {
             throw exception;
         }
 
-        byte[] accessToken = null;
         byte[] refreshToken = null;
         byte[] newAccessToken = null;
         byte[] newRefreshToken = null;
         byte[] encryptedAccessToken = null;
         byte[] encryptedRefreshToken = null;
         try {
-            accessToken = tokenCipher.decrypt(
-                    lease.accessTokenCiphertext(),
-                    associatedData(lease, "access")
-            );
             refreshToken = tokenCipher.decrypt(
                     lease.refreshTokenCiphertext(),
                     associatedData(lease, "refresh")
@@ -108,8 +103,6 @@ public class AccountSessionTokenRefreshService {
             repository.markReauthenticationRequired(
                     accountSessionId, lease.leaseId(), lease.rowVersion(), Instant.now());
             return Result.REAUTHENTICATION_REQUIRED;
-        } finally {
-            clear(accessToken);
         }
 
         try {
