@@ -26,16 +26,16 @@ class BffRequestScopedAuthorizedClientRepositoryTest {
 
         repository.saveAuthorizedClient(authorizedClient, principal, request, response);
 
-        assertThat(repository.loadAuthorizedClient("customer-bff", principal, request))
+        assertThat(repository.<OAuth2AuthorizedClient>loadAuthorizedClient("customer-bff", principal, request))
                 .isSameAs(authorizedClient);
         assertThat(request.getSession(false)).isNull();
 
         Authentication anotherPrincipal = principal("another-user");
-        assertThat(repository.loadAuthorizedClient("customer-bff", anotherPrincipal, request))
+        assertThat(repository.<OAuth2AuthorizedClient>loadAuthorizedClient("customer-bff", anotherPrincipal, request))
                 .isNull();
 
         MockHttpServletRequest anotherRequest = new MockHttpServletRequest();
-        assertThat(repository.loadAuthorizedClient("customer-bff", principal, anotherRequest))
+        assertThat(repository.<OAuth2AuthorizedClient>loadAuthorizedClient("customer-bff", principal, anotherRequest))
                 .isNull();
         assertThat(anotherRequest.getSession(false)).isNull();
     }
