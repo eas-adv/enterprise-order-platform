@@ -111,10 +111,9 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
         if (authorizedClient == null
                 || !registrationId.equals(authorizedClient.getClientRegistration().getRegistrationId())
                 || !oauth.getName().equals(authorizedClient.getPrincipalName())
-                || !authorizedClient.getClientRegistration().getClientId().equals(
-                        oidcUser.getIdToken().getAudience().stream()
-                                .filter(authorizedClient.getClientRegistration().getClientId()::equals)
-                                .findFirst().orElse(null))) {
+                || !matchesClientAudience(
+                        oidcUser.getIdToken(),
+                        authorizedClient.getClientRegistration().getClientId())) {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
             return;
         }
@@ -181,10 +180,25 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
         };
     }
 
+    private static boolean matchesClientAudience(OidcIdToken idToken, String clientId) {
+        if (idToken == null || clientId == null || clientId.isBlank()) {
+            return false;
+        }
+        java.util.List<String> audience = idToken.getAudience();
+        if (audience == null || !audience.contains(clientId)) {
+            return false;
+        }
+        String authorizedParty = idToken.getClaimAsString("azp");
+        return (authorizedParty == null || clientId.equals(authorizedParty))
+                && (audience.size() == 1 || clientId.equals(authorizedParty));
+    }
+
     private static String realmFromIssuer(String issuer) {
         try {
             URI uri = URI.create(issuer);
-            if (!uri.isAbsolute() || uri.getRawQuery() != null || uri.getRawFragment() != null) {
+            if (!uri.isAbsolute() || uri.getHost() == null
+                    || uri.getRawQuery() != null || uri.getRawFragment() != null
+                    || uri.getPath() == null) {
                 return null;
             }
             String[] segments = uri.getPath().split("/");
