@@ -66,9 +66,14 @@ final class BffSessionCookieAuthenticationFilter extends OncePerRequestFilter {
                         }
 
                         if (result == AccountSessionTokenRefreshService.Result.LEASE_NOT_ACQUIRED
-                                || result == AccountSessionTokenRefreshService.Result.STALE_LEASE
-                                || result == AccountSessionTokenRefreshService.Result.PROVIDER_REJECTED) {
-                            unavailable(response);
+                                || result == AccountSessionTokenRefreshService.Result.STALE_LEASE) {
+                            unavailable(response, 1);
+                            return;
+                        }
+                        if (result == AccountSessionTokenRefreshService.Result.PROVIDER_REJECTED
+                                || result == AccountSessionTokenRefreshService.Result.PROVIDER_COOLDOWN) {
+                            unavailable(response, refresher.retryAfterSeconds(
+                                    resolved.activeAccountId(), Instant.now()));
                             return;
                         }
                         if (result == AccountSessionTokenRefreshService.Result.SESSION_NOT_ACTIVE
@@ -109,9 +114,9 @@ final class BffSessionCookieAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    private static void unavailable(HttpServletResponse response) {
+    private static void unavailable(HttpServletResponse response, long retryAfterSeconds) {
         response.setHeader("Cache-Control", "no-store");
-        response.setHeader("Retry-After", "1");
+        response.setHeader("Retry-After", Long.toString(Math.max(1, retryAfterSeconds)));
         response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
     }
 }
