@@ -102,8 +102,9 @@ class JdbcBrowserSessionRepositoryTest {
 
         assertTrue(repository.findActiveAccessTokenExpiresAt(accountId, now).isEmpty());
         assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now.plusSeconds(1)));
-        assertEquals(now.plusSeconds(300),
-                repository.findActiveAccessTokenExpiresAt(accountId, now.plusSeconds(2)).orElseThrow());
+        assertEquals(now.plusSeconds(300).toEpochMilli(),
+                repository.findActiveAccessTokenExpiresAt(accountId, now.plusSeconds(2))
+                        .orElseThrow().toEpochMilli());
 
         assertEquals(1, jdbc.update(
                 "UPDATE sessions.account_session SET status = 'REAUTH_REQUIRED' WHERE id = ?",
