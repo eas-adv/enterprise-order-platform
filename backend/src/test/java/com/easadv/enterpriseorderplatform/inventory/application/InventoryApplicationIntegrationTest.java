@@ -310,7 +310,7 @@ class InventoryApplicationIntegrationTest {
                 .andReturn().getResponse().getContentAsString();
         assertFalse(customerBody.contains(inactive.toString()));
 
-        String operatorBody = mockMvc.perform(get("/api/inventory/products?includeInactive=true")
+        String operatorBody = mockMvc.perform(get("/api/inventory/products?includeInactive=true&page=0&size=100")
                         .with(jwt().jwt(token -> token.claim("iss", ISSUER).subject("inventory-inactive"))
                                 .authorities(new SimpleGrantedAuthority("ROLE_INVENTORY_OPERATOR"))))
                 .andExpect(status().isOk())
