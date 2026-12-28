@@ -1,0 +1,141 @@
+package com.easadv.enterpriseorderplatform.sessions.application;
+
+import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRefreshLease;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.TokenCipher;
+import com.easadv.enterpriseorderplatform.sessions.infrastructure.oauth2.OidcRefreshTokenClient;
+import com.easadv.enterpriseorderplatform.sessions.infrastructure.oauth2.OidcRefreshTokenClient.Outcome;
+import com.easadv.enterpriseorderplatform.sessions.infrastructure.oauth2.OidcRefreshTokenClient.RefreshedTokens;
+import com.easadv.enterpriseorderplatform.sessions.infrastructure.oauth2.OidcRefreshTokenClient.TokenRefreshException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.security.oauth2.client.registration.ClientRegistration;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
+import org.springframework.security.oauth2.core.AuthorizationGrantType;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
+
+class AccountSessionTokenRefreshServiceTest {
+
+    private static final Instant NOW = Instant.parse("2026-12-28T10:00:00Z");
+    private static final String ISSUER = "https://identity.example/realms/enterprise-order-platform-customers";
+
+    private BrowserSessionRepository repository;
+    private TokenCipher cipher;
+    private ClientRegistrationRepository registrations;
+    private OidcRefreshTokenClient refreshClient;
+    private AccountSessionTokenRefreshService service;
+    private AccountSessionRefreshLease lease;
+
+    @BeforeEach
+    void setUp() {
+        repository = mock(BrowserSessionRepository.class);
+        cipher = mock(TokenCipher.class);
+        registrations = mock(ClientRegistrationRepository.class);
+        refreshClient = mock(OidcRefreshTokenClient.class);
+        service = new AccountSessionTokenRefreshService(repository, cipher, registrations, refreshClient);
+        lease = new AccountSessionRefreshLease(
+                UUID.randomUUID(), UUID.randomUUID(), ISSUER, "subject-1",
+                "customer-client", "enterprise-order-platform-customers",
+                new byte[]{1, 2}, new byte[]{3, 4}, "key-v1",
+                NOW.plusSeconds(20), NOW.plusSeconds(1800), 7,
+                UUID.randomUUID(), NOW.plusSeconds(30)
+        );
+        when(repository.claimRefreshLease(eq(lease.accountSessionId()), any(UUID.class),
+                eq(NOW), any(Instant.class))).thenReturn(Optional.of(lease));
+        when(cipher.decrypt(any(byte[].class), any(byte[].class)))
+                .thenReturn("old-token".getBytes(), "old-refresh".getBytes());
+        when(cipher.encrypt(any(byte[].class), any(byte[].class)))
+                .thenReturn(new byte[]{11}, new byte[]{12});
+        when(registrations.findByRegistrationId("customer-bff")).thenReturn(registration());
+    }
+
+    @Test
+    void persistsBothRotatedTokensUnderTheClaimedLease() {
+        when(refreshClient.refresh(any(ClientRegistration.class), eq("old-refresh")))
+                .thenReturn(new RefreshedTokens(
+                        "new-access", "new-refresh",
+                        NOW.plusSeconds(600), NOW.plusSeconds(2400)));
+
+        assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
+                .isEqualTo(AccountSessionTokenRefreshService.Result.REFRESHED);
+
+        verify(repository).completeTokenRefresh(
+                eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()),
+                any(byte[].class), any(byte[].class), eq(lease.encryptionKeyId()),
+                eq(NOW.plusSeconds(600)), eq(NOW.plusSeconds(2400)), any(Instant.class));
+        verify(repository, never()).markReauthenticationRequired(
+                any(), any(), anyLong(), any());
+        verify(repository, never()).releaseRefreshLease(any(), any());
+    }
+
+    @Test
+    void ambiguousProviderOutcomeRequiresReauthenticationWithoutReleasingLease() {
+        when(refreshClient.refresh(any(ClientRegistration.class), anyString()))
+                .thenThrow(new TokenRefreshException(Outcome.AMBIGUOUS, "unknown"));
+
+        assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
+                .isEqualTo(AccountSessionTokenRefreshService.Result.REAUTHENTICATION_REQUIRED);
+
+        verify(repository).markReauthenticationRequired(
+                lease.accountSessionId(), lease.leaseId(), lease.rowVersion(), any(Instant.class));
+        verify(repository, never()).releaseRefreshLease(any(), any());
+        verify(repository, never()).completeTokenRefresh(
+                any(), any(), anyLong(), any(), any(), anyString(), any(), any(), any());
+    }
+
+    @Test
+    void definitiveProviderRejectionReleasesLeaseWithoutInvalidatingAccount() {
+        when(refreshClient.refresh(any(ClientRegistration.class), anyString()))
+                .thenThrow(new TokenRefreshException(Outcome.REJECTED, "rejected"));
+
+        assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
+                .isEqualTo(AccountSessionTokenRefreshService.Result.PROVIDER_REJECTED);
+
+        verify(repository).releaseRefreshLease(lease.accountSessionId(), lease.leaseId());
+        verify(repository, never()).markReauthenticationRequired(
+                any(), any(), anyLong(), any());
+    }
+
+    @Test
+    void doesNotCallProviderWhenAccessTokenIsOutsideRefreshWindow() {
+        AccountSessionRefreshLease validLease = new AccountSessionRefreshLease(
+                lease.accountSessionId(), lease.browserSessionId(), lease.issuer(), lease.subject(),
+                lease.clientId(), lease.realm(), lease.accessTokenCiphertext(),
+                lease.refreshTokenCiphertext(), lease.encryptionKeyId(),
+                NOW.plusSeconds(300), lease.refreshTokenExpiresAt(), lease.rowVersion(),
+                lease.leaseId(), lease.leaseUntil());
+        when(repository.claimRefreshLease(eq(lease.accountSessionId()), any(UUID.class),
+                eq(NOW), any(Instant.class))).thenReturn(Optional.of(validLease));
+
+        assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
+                .isEqualTo(AccountSessionTokenRefreshService.Result.NOT_REQUIRED);
+
+        verify(repository).releaseRefreshLease(lease.accountSessionId(), lease.leaseId());
+        verifyNoInteractions(refreshClient);
+    }
+
+    private ClientRegistration registration() {
+        return ClientRegistration.withRegistrationId("customer-bff")
+                .clientId("customer-client")
+                .clientSecret("not-used-in-test")
+                .clientAuthenticationMethod(ClientAuthenticationMethod.CLIENT_SECRET_BASIC)
+                .authorizationGrantType(AuthorizationGrantType.AUTHORIZATION_CODE)
+                .redirectUri("http://localhost/callback")
+                .scope("openid", "profile", "email")
+                .authorizationUri("https://identity.example/authorize")
+                .tokenUri("https://identity.example/token")
+                .userInfoUri("https://identity.example/userinfo")
+                .userNameAttributeName("sub")
+                .issuerUri(ISSUER)
+                .clientName("Customer")
+                .build();
+    }
+}
