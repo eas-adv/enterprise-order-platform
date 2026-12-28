@@ -340,6 +340,12 @@ class JdbcBrowserSessionRepositoryTest {
                 "SELECT encryption_key_id FROM sessions.account_session WHERE id = ?",
                 String.class, accountId
         ));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT provider_rejection_count FROM sessions.account_session WHERE id = ?",
+                Integer.class, accountId));
+        assertNull(jdbc.queryForObject(
+                "SELECT provider_retry_after FROM sessions.account_session WHERE id = ?",
+                java.sql.Timestamp.class, accountId));
         assertNull(jdbc.queryForObject(
                 "SELECT refresh_lease_id FROM sessions.account_session WHERE id = ?",
                 UUID.class, accountId
@@ -348,6 +354,37 @@ class JdbcBrowserSessionRepositoryTest {
                 "SELECT row_version FROM sessions.account_session WHERE id = ?",
                 Long.class, accountId
         ));
+    }
+
+    @Test
+    void definitiveProviderRejectionPersistsBackoffAndAllowsRefreshAfterCooldown() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        UUID leaseId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(20), now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now));
+        var lease = repository.claimRefreshLease(
+                accountId, leaseId, now.plusSeconds(1), now.plusSeconds(31)
+        ).orElseThrow();
+
+        Instant rejectedAt = now.plusSeconds(2);
+        Instant retryAfter = repository.recordProviderRejection(
+                accountId, leaseId, lease.rowVersion(), rejectedAt
+        ).orElseThrow();
+
+        assertEquals(rejectedAt.plusSeconds(30), retryAfter);
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT provider_rejection_count FROM sessions.account_session WHERE id = ?",
+                Integer.class, accountId));
+        assertTrue(repository.findActiveProviderRetryAfter(accountId, now.plusSeconds(3)).isPresent());
+        assertTrue(repository.claimRefreshLease(
+                accountId, UUID.randomUUID(), now.plusSeconds(3), now.plusSeconds(33)
+        ).isEmpty());
+        assertTrue(repository.claimRefreshLease(
+                accountId, UUID.randomUUID(), retryAfter, retryAfter.plusSeconds(30)
+        ).isPresent());
     }
 
     @Test
