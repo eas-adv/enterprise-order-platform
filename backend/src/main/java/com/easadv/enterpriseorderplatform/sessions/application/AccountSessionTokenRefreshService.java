@@ -84,6 +84,13 @@ public class AccountSessionTokenRefreshService {
         }
 
         AccountSessionRefreshLease lease = claimed.get();
+        if (lease.refreshTokenExpiresAt() != null
+                && !lease.refreshTokenExpiresAt().isAfter(now)) {
+            repository.markReauthenticationRequired(
+                    accountSessionId, lease.leaseId(), lease.rowVersion(), now);
+            return Result.REAUTHENTICATION_REQUIRED;
+        }
+
         ClientRegistration registration;
         try {
             registration = registrationFor(lease);
