@@ -139,6 +139,27 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
     }
 
     @Override
+    public Optional<Instant> findActiveAccessTokenExpiresAt(UUID accountSessionId, Instant now) {
+        if (accountSessionId == null || now == null) {
+            throw new IllegalArgumentException("Account session id and current time are required");
+        }
+        return jdbc.query("""
+                SELECT account.access_token_expires_at
+                FROM sessions.account_session account
+                JOIN sessions.browser_session browser
+                  ON browser.id = account.browser_session_id
+                WHERE account.id = ?
+                  AND browser.active_account_id = account.id
+                  AND account.status = 'ACTIVE'
+                  AND browser.revoked_at IS NULL
+                  AND browser.expires_at > ?
+                """, rs -> rs.next()
+                        ? Optional.of(instant(rs, "access_token_expires_at"))
+                        : Optional.empty(),
+                accountSessionId, timestamp(now));
+    }
+
+    @Override
     public Optional<AccountSessionRefreshLease> claimRefreshLease(
             UUID accountSessionId, UUID leaseId, Instant now, Instant leaseUntil
     ) {
