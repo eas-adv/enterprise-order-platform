@@ -51,7 +51,7 @@ class AccountSessionTokenRefreshServiceTest {
         when(repository.claimRefreshLease(eq(lease.accountSessionId()), any(UUID.class),
                 eq(NOW), any(Instant.class))).thenReturn(Optional.of(lease));
         when(cipher.decrypt(any(byte[].class), any(byte[].class)))
-                .thenReturn("old-token".getBytes(), "old-refresh".getBytes());
+                .thenReturn("old-refresh".getBytes());
         when(cipher.encrypt(any(byte[].class), any(byte[].class)))
                 .thenReturn(new byte[]{11}, new byte[]{12});
         when(registrations.findByRegistrationId("customer-bff")).thenReturn(registration());
