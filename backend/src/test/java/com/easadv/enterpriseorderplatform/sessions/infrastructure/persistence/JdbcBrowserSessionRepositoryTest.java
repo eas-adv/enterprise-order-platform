@@ -93,6 +93,26 @@ class JdbcBrowserSessionRepositoryTest {
     }
 
     @Test
+    void resolvesAccessTokenExpiryOnlyForTheSelectedActiveAccount() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(17), now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+
+        assertTrue(repository.findActiveAccessTokenExpiresAt(accountId, now).isEmpty());
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now.plusSeconds(1)));
+        assertEquals(now.plusSeconds(300),
+                repository.findActiveAccessTokenExpiresAt(accountId, now.plusSeconds(2)).orElseThrow());
+
+        assertEquals(1, jdbc.update(
+                "UPDATE sessions.account_session SET status = 'REAUTH_REQUIRED' WHERE id = ?",
+                accountId
+        ));
+        assertTrue(repository.findActiveAccessTokenExpiresAt(accountId, now.plusSeconds(3)).isEmpty());
+    }
+
+    @Test
     void doesNotResolveBrowserSessionWhenSelectedAccountRequiresReauthentication() {
         Instant now = Instant.now();
         UUID sessionId = UUID.randomUUID();
