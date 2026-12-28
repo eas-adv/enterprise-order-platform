@@ -1,0 +1,218 @@
+package com.easadv.enterpriseorderplatform.security;
+
+import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionCredentials;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.CreatedBrowserSession;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseCookie;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
+import org.springframework.security.oauth2.client.authentication.OAuth2AuthenticationToken;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.core.OAuth2AccessToken;
+import org.springframework.security.oauth2.core.OAuth2RefreshToken;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.security.web.authentication.AuthenticationSuccessHandler;
+import org.springframework.stereotype.Component;
+
+import java.io.IOException;
+import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.Map;
+
+/**
+ * Converts a validated OIDC authorization-code callback into an opaque BFF browser session.
+ *
+ * <p>Only the two allowlisted registrations can create sessions. The ID token has already
+ * passed Spring Security's OIDC signature, issuer, audience, expiry and nonce validation;
+ * this handler additionally binds it to the expected registration and realm before token
+ * material is transferred to encrypted server-side persistence.</p>
+ */
+@Component
+@ConditionalOnProperty(prefix = "app.bff", name = "enabled", havingValue = "true")
+@ConditionalOnProperty(prefix = "app.bff.oauth2-client", name = "enabled", havingValue = "true")
+public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccessHandler {
+
+    private static final Map<String, String> REGISTRATION_REALMS = Map.of(
+            BffOAuth2ClientConfiguration.CUSTOMER_REGISTRATION_ID,
+            "enterprise-order-platform-customers",
+            BffOAuth2ClientConfiguration.STAFF_REGISTRATION_ID,
+            "enterprise-order-platform"
+    );
+
+    private final BrowserSessionApplicationService browserSessions;
+    private final OAuth2AuthorizedClientRepository authorizedClients;
+    private final BffSessionCookieCodec sessionCookieCodec;
+    private final String customerIssuer;
+    private final String staffIssuer;
+    private final String transactionCookieName;
+    private final boolean transactionCookieSecure;
+    private final URI successRedirect;
+    private final Duration sessionLifetime;
+
+    public BffOAuth2LoginSuccessHandler(
+            BrowserSessionApplicationService browserSessions,
+            OAuth2AuthorizedClientRepository authorizedClients,
+            BffSessionCookieCodec sessionCookieCodec,
+            @Value("${app.security.customer.issuer-uri}") String customerIssuer,
+            @Value("${app.security.staff.issuer-uri}") String staffIssuer,
+            @Value("${app.bff.oauth2-client.transaction-cookie.name:__Host-eop_oidc_tx}") String transactionCookieName,
+            @Value("${app.bff.oauth2-client.transaction-cookie.secure:true}") boolean transactionCookieSecure,
+            @Value("${app.bff.login.success-redirect-uri:http://localhost:4200/}") String successRedirect,
+            @Value("${app.bff.session.lifetime-seconds:28800}") long sessionLifetimeSeconds
+    ) {
+        if (transactionCookieName == null || transactionCookieName.isBlank()
+                || (transactionCookieName.startsWith("__Host-") && !transactionCookieSecure)
+                || sessionLifetimeSeconds < 300 || sessionLifetimeSeconds > 86400) {
+            throw new IllegalArgumentException("Invalid BFF OIDC login configuration");
+        }
+        this.browserSessions = browserSessions;
+        this.authorizedClients = authorizedClients;
+        this.sessionCookieCodec = sessionCookieCodec;
+        this.customerIssuer = customerIssuer;
+        this.staffIssuer = staffIssuer;
+        this.transactionCookieName = transactionCookieName;
+        this.transactionCookieSecure = transactionCookieSecure;
+        this.successRedirect = validatedRedirect(successRedirect);
+        this.sessionLifetime = Duration.ofSeconds(sessionLifetimeSeconds);
+    }
+
+    @Override
+    public void onAuthenticationSuccess(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Authentication authentication
+    ) throws IOException, ServletException {
+        if (!(authentication instanceof OAuth2AuthenticationToken oauth)
+                || !(oauth.getPrincipal() instanceof OidcUser oidcUser)) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+
+        String registrationId = oauth.getAuthorizedClientRegistrationId();
+        String expectedRealm = REGISTRATION_REALMS.get(registrationId);
+        String expectedIssuer = expectedIssuer(registrationId);
+        if (expectedRealm == null || expectedIssuer == null) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+
+        OAuth2AuthorizedClient authorizedClient =
+                authorizedClients.loadAuthorizedClient(registrationId, authentication, request);
+        if (authorizedClient == null
+                || !registrationId.equals(authorizedClient.getClientRegistration().getRegistrationId())
+                || !oauth.getName().equals(authorizedClient.getPrincipalName())
+                || !authorizedClient.getClientRegistration().getClientId().equals(
+                        oidcUser.getIdToken().getAudience().stream()
+                                .filter(authorizedClient.getClientRegistration().getClientId()::equals)
+                                .findFirst().orElse(null))) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+
+        OidcIdToken idToken = oidcUser.getIdToken();
+        Instant now = Instant.now();
+        OAuth2AccessToken accessToken = authorizedClient.getAccessToken();
+        OAuth2RefreshToken refreshToken = authorizedClient.getRefreshToken();
+        String subject = idToken.getSubject();
+
+        if (idToken.getIssuer() == null
+                || !expectedIssuer.equals(idToken.getIssuer().toString())
+                || subject == null || subject.isBlank()
+                || !subject.equals(oidcUser.getSubject())
+                || idToken.getExpiresAt() == null || !idToken.getExpiresAt().isAfter(now)
+                || accessToken == null || accessToken.getTokenValue().isBlank()
+                || accessToken.getExpiresAt() == null || !accessToken.getExpiresAt().isAfter(now)
+                || refreshToken == null || refreshToken.getTokenValue().isBlank()
+                || (refreshToken.getExpiresAt() != null && !refreshToken.getExpiresAt().isAfter(now))
+                || !expectedRealm.equals(realmFromIssuer(expectedIssuer))) {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+
+        byte[] accessTokenBytes = accessToken.getTokenValue().getBytes(StandardCharsets.UTF_8);
+        byte[] refreshTokenBytes = refreshToken.getTokenValue().getBytes(StandardCharsets.UTF_8);
+        try {
+            AccountSessionCredentials credentials = new AccountSessionCredentials(
+                    expectedIssuer,
+                    subject,
+                    authorizedClient.getClientRegistration().getClientId(),
+                    expectedRealm,
+                    accessTokenBytes,
+                    refreshTokenBytes,
+                    accessToken.getExpiresAt(),
+                    refreshToken.getExpiresAt()
+            );
+            Duration lifetime = sessionLifetime;
+            if (refreshToken.getExpiresAt() != null) {
+                Duration remaining = Duration.between(now, refreshToken.getExpiresAt());
+                if (remaining.compareTo(lifetime) < 0) {
+                    lifetime = remaining;
+                }
+            }
+
+            CreatedBrowserSession created = browserSessions.create(credentials, now, lifetime);
+            sessionCookieCodec.write(response, created.cookieValue(), lifetime);
+            clearTransactionCookie(response);
+            response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+            response.setHeader(HttpHeaders.PRAGMA, "no-cache");
+            response.setStatus(HttpServletResponse.SC_SEE_OTHER);
+            response.setHeader(HttpHeaders.LOCATION, successRedirect.toASCIIString());
+        } finally {
+            Arrays.fill(accessTokenBytes, (byte) 0);
+            Arrays.fill(refreshTokenBytes, (byte) 0);
+        }
+    }
+
+    private String expectedIssuer(String registrationId) {
+        return switch (registrationId) {
+            case BffOAuth2ClientConfiguration.CUSTOMER_REGISTRATION_ID -> customerIssuer;
+            case BffOAuth2ClientConfiguration.STAFF_REGISTRATION_ID -> staffIssuer;
+            default -> null;
+        };
+    }
+
+    private static String realmFromIssuer(String issuer) {
+        try {
+            URI uri = URI.create(issuer);
+            if (!uri.isAbsolute() || uri.getRawQuery() != null || uri.getRawFragment() != null) {
+                return null;
+            }
+            String[] segments = uri.getPath().split("/");
+            return segments.length == 3 && segments[1].equals("realms")
+                    ? segments[2] : null;
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    private static URI validatedRedirect(String value) {
+        URI uri = URI.create(value);
+        if (!uri.isAbsolute() || uri.getHost() == null || uri.getUserInfo() != null
+                || !("http".equalsIgnoreCase(uri.getScheme())
+                    || "https".equalsIgnoreCase(uri.getScheme()))) {
+            throw new IllegalArgumentException("BFF login success redirect must be an absolute HTTP(S) URI");
+        }
+        return uri;
+    }
+
+    private void clearTransactionCookie(HttpServletResponse response) {
+        response.addHeader(HttpHeaders.SET_COOKIE, ResponseCookie.from(transactionCookieName, "")
+                .httpOnly(true)
+                .secure(transactionCookieSecure)
+                .sameSite("Lax")
+                .path("/")
+                .maxAge(Duration.ZERO)
+                .build()
+                .toString());
+    }
+}
