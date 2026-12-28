@@ -89,7 +89,8 @@ class BffOAuth2LoginSuccessHandlerTest {
         assertThat(response.getStatus()).isEqualTo(303);
         assertThat(response.getHeader("Location")).isEqualTo("http://localhost:4200/");
         assertThat(response.getHeader("Cache-Control")).isEqualTo("no-store");
-        assertThat(response.getHeader("Set-Cookie"))
+        String setCookies = String.join(";", response.getHeaders("Set-Cookie"));
+        assertThat(setCookies)
                 .contains("EOP_BFF_SESSION_TEST=")
                 .contains("EOP_OIDC_TX_TEST=")
                 .contains("HttpOnly");
