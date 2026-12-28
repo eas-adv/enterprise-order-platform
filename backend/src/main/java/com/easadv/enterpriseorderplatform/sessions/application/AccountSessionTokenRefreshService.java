@@ -165,9 +165,9 @@ public class AccountSessionTokenRefreshService {
             return completed ? Result.REFRESHED : Result.STALE_LEASE;
         } catch (TokenRefreshException exception) {
             if (exception.outcome() == OidcRefreshTokenClient.Outcome.REJECTED) {
-                Optional<Instant> retryAfter = repository.recordProviderRejection(
+                Optional<Instant> recordedRetryAfter = repository.recordProviderRejection(
                         accountSessionId, lease.leaseId(), lease.rowVersion(), clock.instant());
-                return retryAfter.isPresent() ? Result.PROVIDER_REJECTED : Result.STALE_LEASE;
+                return recordedRetryAfter.isPresent() ? Result.PROVIDER_REJECTED : Result.STALE_LEASE;
             }
             repository.markReauthenticationRequired(
                     accountSessionId, lease.leaseId(), lease.rowVersion(), clock.instant());
