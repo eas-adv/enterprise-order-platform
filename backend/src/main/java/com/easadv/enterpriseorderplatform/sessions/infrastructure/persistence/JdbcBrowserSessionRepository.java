@@ -160,6 +160,52 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
     }
 
     @Override
+    public Optional<Instant> findActiveProviderRetryAfter(UUID accountSessionId, Instant now) {
+        if (accountSessionId == null || now == null) {
+            throw new IllegalArgumentException("Account session id and current time are required");
+        }
+        return jdbc.query("""
+                SELECT account.provider_retry_after
+                FROM sessions.account_session account
+                JOIN sessions.browser_session browser
+                  ON browser.id = account.browser_session_id
+                WHERE account.id = ?
+                  AND browser.active_account_id = account.id
+                  AND account.status = 'ACTIVE'
+                  AND browser.revoked_at IS NULL
+                  AND browser.expires_at > ?
+                  AND account.provider_retry_after > ?
+                """, rs -> rs.next()
+                        ? Optional.of(instant(rs, "provider_retry_after"))
+                        : Optional.empty(),
+                accountSessionId, timestamp(now), timestamp(now));
+    }
+
+    @Override
+    public Optional<Instant> recordProviderRejection(
+            UUID accountSessionId, UUID leaseId, long expectedRowVersion, Instant rejectedAt
+    ) {
+        if (accountSessionId == null || leaseId == null || expectedRowVersion < 0 || rejectedAt == null) {
+            throw new IllegalArgumentException("A valid refresh lease and rejection time are required");
+        }
+        return jdbc.query("""
+                UPDATE sessions.account_session
+                SET provider_rejection_count = LEAST(provider_rejection_count + 1, 6),
+                    provider_retry_after = ? + make_interval(secs =>
+                        LEAST(900, (30 * power(2, LEAST(provider_rejection_count, 5)))::integer)),
+                    refresh_lease_id = NULL, refresh_lease_until = NULL,
+                    updated_at = ?, row_version = row_version + 1
+                WHERE id = ? AND status = 'ACTIVE'
+                  AND refresh_lease_id = ? AND row_version = ?
+                RETURNING provider_retry_after
+                """, rs -> rs.next()
+                        ? Optional.of(instant(rs, "provider_retry_after"))
+                        : Optional.empty(),
+                timestamp(rejectedAt), timestamp(rejectedAt),
+                accountSessionId, leaseId, expectedRowVersion);
+    }
+
+    @Override
     public Optional<AccountSessionRefreshLease> claimRefreshLease(
             UUID accountSessionId, UUID leaseId, Instant now, Instant leaseUntil
     ) {
@@ -189,6 +235,8 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                   AND account.status = 'ACTIVE'
                   AND (account.refresh_lease_id IS NULL
                        OR account.refresh_lease_until <= ?)
+                  AND (account.provider_retry_after IS NULL
+                       OR account.provider_retry_after <= ?)
                 RETURNING account.id, account.browser_session_id, account.issuer,
                     account.subject, account.client_id, account.realm,
                     account.access_token_ciphertext, account.refresh_token_ciphertext,
@@ -209,7 +257,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 rs.getObject("refresh_lease_id", UUID.class),
                 instant(rs, "refresh_lease_until")),
                 accountSessionId, timestamp(now), leaseId, timestamp(leaseUntil),
-                accountSessionId, timestamp(now)
+                accountSessionId, timestamp(now), timestamp(now)
         ).stream().findFirst();
     }
 
@@ -235,7 +283,8 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                     encryption_key_id = ?, access_token_expires_at = ?,
                     refresh_token_expires_at = ?, last_refreshed_at = ?,
                     updated_at = ?, refresh_lease_id = NULL,
-                    refresh_lease_until = NULL, row_version = row_version + 1
+                    refresh_lease_until = NULL, provider_rejection_count = 0,
+                    provider_retry_after = NULL, row_version = row_version + 1
                 WHERE id = ? AND status = 'ACTIVE'
                   AND refresh_lease_id = ? AND row_version = ?
                 """,
