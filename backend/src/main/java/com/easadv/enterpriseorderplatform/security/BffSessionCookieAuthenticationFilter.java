@@ -61,7 +61,7 @@ final class BffSessionCookieAuthenticationFilter extends OncePerRequestFilter {
                         try {
                             result = refresher.refreshIfExpiring(resolved.activeAccountId(), now);
                         } catch (RuntimeException exception) {
-                            unavailable(response);
+                            unavailable(response, 1);
                             return;
                         }
 
