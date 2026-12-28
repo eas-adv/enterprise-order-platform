@@ -59,6 +59,21 @@ This accepted direction does not require a separate microservice. The BFF is the
 - Account identity is derived from validated claims as `(iss, sub)`. If that principal is already registered, the application must avoid duplicate entries and offer to activate the existing account.
 - Existing public Angular OIDC clients must not be converted, removed, or have their identifiers changed until an explicit migration/rollback plan covers customer Signup/Signin, callbacks, redirect URIs, audience mappers, existing sessions, and identity continuity.
 
+### OIDC authorization-code callback — implementation evidence (2026-12-28)
+
+The first backend OIDC login/callback slice is now implemented behind both explicit feature gates: `app.bff.enabled=true` and `app.bff.oauth2-client.enabled=true`. The two confidential registrations are isolated by realm/issuer: `customer-bff` for the customer realm and `staff-bff` for the staff realm. The existing Angular public clients and their flows are unchanged.
+
+The implementation now includes:
+- A stateless, dedicated Spring Security filter chain for `/oauth2/authorization/**` and `/login/oauth2/code/**`, separate from the existing bearer API and the `/bff/**` chain.
+- Authorization-request persistence encrypted through the configured token cipher, with hashed state and browser-transaction binding; the transaction cookie is short-lived, HttpOnly, host-only, and SameSite=Lax.
+- A request-scoped authorized-client repository; it does not use an HttpSession or a cross-request in-memory authorized-client store.
+- A success handler that accepts only the two allowlisted registration IDs, checks the configured issuer/realm, subject, audience and `azp` where applicable, validates token expiry, requires a refresh token, and creates the server-side browser/account session. It sets the opaque application-session cookie and redirects only to the configured fixed frontend URI. Rejected callbacks clear the transaction cookie and fail closed.
+- Automated handler tests for customer/staff success, unexpected issuer, and missing refresh token.
+
+**Validation evidence:** user-run `./mvnw -B clean verify` at commit `19f5ca9d200b11ba3e2a89d696d3514c43adbce7`, Java 25.0.5.1: 273 tests, 0 failures, 0 errors, 0 skipped; `BUILD SUCCESS`. This is backend build/test evidence, not a live browser-to-Keycloak callback acceptance test.
+
+**Remaining boundary:** this slice does not implement account enrollment into an existing registry, refresh/rotation, provider-side revocation, account removal, global logout, session-context/account APIs, cross-tab convergence, stale-request rejection, or production key management/restart recovery. The BFF gates remain disabled by default; no secrets were extracted and `offline_access` was not enabled. This callback slice does not satisfy or waive any acceptance gate in this ADR.
+
 ### 4. Token custody and authorization
 
 - Access and refresh tokens remain server-side. They are never returned to Angular, persisted in browser storage, placed in URLs, or sent through cross-tab messages.
@@ -122,7 +137,7 @@ As implemented and rolled out:
 | B — Cross-realm accounts | Customer and Staff coexist; positive and negative issuer/audience/role/ownership authorization tests pass. | POC coexistence passed; full integration matrix remains. |
 | C — Individual and global logout | Removing one account revokes only its intended provider session; another same-realm account remains usable; global logout terminates all EOP accounts. | **Open.** Individual revocation was not proven. |
 | D — Global browser context | Existing tabs automatically converge; new tabs recover context; stale writes are rejected and never execute as another principal. | **Open.** POC required refresh for existing tabs. |
-| E — Security and durability | Encrypted durable token storage, restart recovery, CSRF/cookie/CORS protections, callback validation, concurrency, session expiry, and secret-free telemetry pass. | **Open.** In-memory harness did not test production controls. |
+| E — Security and durability | Encrypted durable token storage, restart recovery, CSRF/cookie/CORS protections, callback validation, concurrency, session expiry, and secret-free telemetry pass. | **Open.** Encrypted authorization-request persistence, transaction binding, stateless callback chain, request-scoped authorized-client handling, callback claim checks, and unit tests are implemented; key management, recovery, full cookie/CSRF/deployment controls, concurrency, and live callback acceptance remain unproven. |
 | F — Migration and rollback | Signup/Signin, callback, issuer/audience, existing identity links, sessions, and rollback are covered without destructive changes. | **Open.** |
 
 Implementation proceeds incrementally while the gates are being addressed. A feature remains disabled or fails closed until its relevant gate passes. The BFF must not replace the current Angular OIDC flow or be enabled for normal users until the applicable security, migration, and rollback gates have passed. Any gate that cannot be proven must be reported with evidence and an alternative; it must not be silently waived.
