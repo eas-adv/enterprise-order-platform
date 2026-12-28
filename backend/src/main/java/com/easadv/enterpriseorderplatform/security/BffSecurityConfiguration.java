@@ -1,6 +1,8 @@
 package com.easadv.enterpriseorderplatform.security;
 
+import com.easadv.enterpriseorderplatform.sessions.application.AccountSessionTokenRefreshService;
 import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -40,7 +42,8 @@ public class BffSecurityConfiguration {
             @Value("${app.security.cors.allowed-origin}") String allowedOrigin,
             @Value("${app.bff.cookie.secure:true}") boolean secureCookie,
             BffSessionCookieCodec sessionCookieCodec,
-            BrowserSessionApplicationService browserSessions
+            BrowserSessionApplicationService browserSessions,
+            ObjectProvider<AccountSessionTokenRefreshService> tokenRefreshServices
     ) throws Exception {
         CookieCsrfTokenRepository csrfTokenRepository =
                 CookieCsrfTokenRepository.withHttpOnlyFalse();
@@ -71,7 +74,7 @@ public class BffSecurityConfiguration {
                         .anyRequest().authenticated())
                 .addFilterBefore(new BffRequestOriginFilter(allowedOrigin), CsrfFilter.class)
                 .addFilterBefore(new BffSessionCookieAuthenticationFilter(
-                        sessionCookieCodec, browserSessions
+                        sessionCookieCodec, browserSessions, tokenRefreshServices
                 ), AnonymousAuthenticationFilter.class)
                 .build();
     }
