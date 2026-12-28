@@ -548,12 +548,12 @@ class JdbcBrowserSessionRepositoryTest {
         assertFalse(accounts.get(0).active());
         assertEquals(secondAccountId, accounts.get(1).accountId());
         assertTrue(accounts.get(1).active());
-        assertThat(accounts).allSatisfy(account -> {
+        for (var account : accounts) {
             assertNotNull(account.issuer());
             assertNotNull(account.realm());
             assertNotNull(account.status());
             assertNotNull(account.accessTokenExpiresAt());
-        });
+        }
     }
 
     private static AccountSessionCredentials credentials(String suffix, Instant now) {

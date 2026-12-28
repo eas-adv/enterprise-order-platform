@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.PositiveOrZero;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -48,6 +49,7 @@ public class BrowserSessionController {
     }
 
     @GetMapping("/session")
+    @SecurityRequirement(name = "bffSessionCookie")
     @Operation(summary = "Get the authoritative browser session context", description = "Returns the active account, context version and non-secret metadata for registered accounts. Tokens and provider subject identifiers are never exposed.")
     public ResponseEntity<BrowserSessionContext> getSession(
             @AuthenticationPrincipal BrowserSessionPrincipal principal, HttpServletRequest request) {
@@ -63,6 +65,7 @@ public class BrowserSessionController {
     }
 
     @PostMapping("/accounts/select")
+    @SecurityRequirement(name = "bffSessionCookie")
     @Operation(summary = "Select the globally active account", description = "Uses optimistic context-version control. A stale tab receives HTTP 409 and must reload the authoritative session context.")
     public ResponseEntity<BrowserSessionContext> selectAccount(
             @AuthenticationPrincipal BrowserSessionPrincipal principal,
@@ -88,6 +91,7 @@ public class BrowserSessionController {
     }
 
     @PostMapping("/logout")
+    @SecurityRequirement(name = "bffSessionCookie")
     @Operation(summary = "Revoke the local BFF browser session", description = "Invalidates the opaque application session and clears its cookie. Provider-side Keycloak revocation is a separate lifecycle gate and is not implied by this local operation.")
     public ResponseEntity<Void> logout(
             @AuthenticationPrincipal BrowserSessionPrincipal principal,
