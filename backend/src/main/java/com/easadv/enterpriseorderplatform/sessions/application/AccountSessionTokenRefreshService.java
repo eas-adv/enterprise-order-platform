@@ -68,6 +68,14 @@ public class AccountSessionTokenRefreshService {
             throw new IllegalArgumentException("Account session id and current time are required");
         }
 
+        Optional<Instant> activeExpiry = repository.findActiveAccessTokenExpiresAt(accountSessionId, now);
+        if (activeExpiry.isEmpty()) {
+            return Result.SESSION_NOT_ACTIVE;
+        }
+        if (activeExpiry.get().isAfter(now.plus(ACCESS_TOKEN_REFRESH_SKEW))) {
+            return Result.NOT_REQUIRED;
+        }
+
         UUID leaseId = UUID.randomUUID();
         Optional<AccountSessionRefreshLease> claimed = repository.claimRefreshLease(
                 accountSessionId, leaseId, now, now.plus(REFRESH_LEASE_DURATION));
@@ -76,11 +84,6 @@ public class AccountSessionTokenRefreshService {
         }
 
         AccountSessionRefreshLease lease = claimed.get();
-        if (lease.accessTokenExpiresAt().isAfter(now.plus(ACCESS_TOKEN_REFRESH_SKEW))) {
-            repository.releaseRefreshLease(accountSessionId, lease.leaseId());
-            return Result.NOT_REQUIRED;
-        }
-
         ClientRegistration registration;
         try {
             registration = registrationFor(lease);
@@ -217,6 +220,7 @@ public class AccountSessionTokenRefreshService {
         REFRESHED,
         NOT_REQUIRED,
         LEASE_NOT_ACQUIRED,
+        SESSION_NOT_ACTIVE,
         REAUTHENTICATION_REQUIRED,
         PROVIDER_REJECTED,
         STALE_LEASE
