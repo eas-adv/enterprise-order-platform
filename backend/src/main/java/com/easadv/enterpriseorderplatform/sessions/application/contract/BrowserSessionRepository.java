@@ -52,7 +52,16 @@ public interface BrowserSessionRepository {
             Instant refreshTokenExpiresAt, Instant refreshedAt
     );
 
-    /** Releases a lease after a provider error without changing stored credentials. */
+    /**
+     * Permanently blocks the account from using its stored refresh token when the provider
+     * outcome is ambiguous or the provider invalidates the grant. The transition is guarded
+     * by the current lease and row version so a stale worker cannot invalidate newer state.
+     */
+    boolean markReauthenticationRequired(
+            UUID accountSessionId, UUID leaseId, long expectedRowVersion, Instant markedAt
+    );
+
+    /** Releases a lease only when the provider outcome is known not to have consumed the token. */
     boolean releaseRefreshLease(UUID accountSessionId, UUID leaseId);
 
     /** Revokes the browser session and invalidates its active-account context atomically. */
