@@ -271,6 +271,91 @@ class JdbcBrowserSessionRepositoryTest {
         assertFalse(applicationService.revokeLocalBrowserSession(cookieHash, now.plusSeconds(5)));
     }
 
+
+    @Test
+    void claimsRefreshLeaseOnceAndAtomicallyReplacesBothCiphertexts() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        UUID firstLeaseId = UUID.randomUUID();
+        byte[] cookieHash = hash(11);
+        repository.create(session(sessionId, cookieHash, now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now));
+
+        var lease = repository.claimRefreshLease(
+                accountId, firstLeaseId, now.plusSeconds(2), now.plusSeconds(30)
+        ).orElseThrow();
+
+        assertEquals(firstLeaseId, lease.leaseId());
+        assertEquals(1, lease.rowVersion());
+        assertArrayEquals(ENCRYPTED_REFRESH, lease.refreshTokenCiphertext());
+        assertTrue(repository.claimRefreshLease(
+                accountId, UUID.randomUUID(), now.plusSeconds(3), now.plusSeconds(30)
+        ).isEmpty());
+
+        byte[] newAccessCiphertext = new byte[]{31, 32, 33};
+        byte[] newRefreshCiphertext = new byte[]{41, 42, 43};
+        assertTrue(repository.completeTokenRefresh(
+                accountId, firstLeaseId, lease.rowVersion(),
+                newAccessCiphertext, newRefreshCiphertext, "test-key-v2",
+                now.plusSeconds(600), now.plusSeconds(3600), now.plusSeconds(4)
+        ));
+        assertFalse(repository.completeTokenRefresh(
+                accountId, firstLeaseId, lease.rowVersion(),
+                newAccessCiphertext, newRefreshCiphertext, "test-key-v2",
+                now.plusSeconds(600), now.plusSeconds(3600), now.plusSeconds(5)
+        ));
+
+        assertArrayEquals(newAccessCiphertext, jdbc.queryForObject(
+                "SELECT access_token_ciphertext FROM sessions.account_session WHERE id = ?",
+                byte[].class, accountId
+        ));
+        assertArrayEquals(newRefreshCiphertext, jdbc.queryForObject(
+                "SELECT refresh_token_ciphertext FROM sessions.account_session WHERE id = ?",
+                byte[].class, accountId
+        ));
+        assertEquals("test-key-v2", jdbc.queryForObject(
+                "SELECT encryption_key_id FROM sessions.account_session WHERE id = ?",
+                String.class, accountId
+        ));
+        assertNull(jdbc.queryForObject(
+                "SELECT refresh_lease_id FROM sessions.account_session WHERE id = ?",
+                UUID.class, accountId
+        ));
+        assertEquals(2L, jdbc.queryForObject(
+                "SELECT row_version FROM sessions.account_session WHERE id = ?",
+                Long.class, accountId
+        ));
+    }
+
+    @Test
+    void expiredRefreshLeaseCanBeTakenOverButOldLeaseCannotReleaseOrCompleteIt() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        UUID firstLeaseId = UUID.randomUUID();
+        UUID secondLeaseId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(12), now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+
+        var first = repository.claimRefreshLease(
+                accountId, firstLeaseId, now.plusSeconds(1), now.plusSeconds(5)
+        ).orElseThrow();
+        var second = repository.claimRefreshLease(
+                accountId, secondLeaseId, now.plusSeconds(6), now.plusSeconds(20)
+        ).orElseThrow();
+
+        assertEquals(2, second.rowVersion());
+        assertFalse(repository.releaseRefreshLease(accountId, firstLeaseId));
+        assertFalse(repository.completeTokenRefresh(
+                accountId, firstLeaseId, first.rowVersion(),
+                new byte[]{1}, new byte[]{2}, "test-key-v1",
+                now.plusSeconds(500), now.plusSeconds(1000), now.plusSeconds(7)
+        ));
+        assertTrue(repository.releaseRefreshLease(accountId, secondLeaseId));
+    }
+
     private static AccountSessionCredentials credentials(String suffix, Instant now) {
         return new AccountSessionCredentials(
                 "https://issuer.example/realm",
