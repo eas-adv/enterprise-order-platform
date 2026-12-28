@@ -14,6 +14,7 @@ import org.springframework.security.oauth2.client.web.AuthorizationRequestReposi
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -244,7 +245,7 @@ public class BffOAuth2AuthorizationRequestRepository
                     .additionalParameters(parameters -> parameters.putAll(payload.additionalParameters()))
                     .attributes(attributes -> attributes.putAll(payload.attributes()))
                     .build();
-        } catch (JsonProcessingException | RuntimeException exception) {
+        } catch (IOException | RuntimeException exception) {
             throw new IllegalStateException("Unable to restore OIDC authorization request", exception);
         }
     }
