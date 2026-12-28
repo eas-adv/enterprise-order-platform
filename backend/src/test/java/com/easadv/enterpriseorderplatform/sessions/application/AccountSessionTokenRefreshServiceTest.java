@@ -14,7 +14,9 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -40,7 +42,9 @@ class AccountSessionTokenRefreshServiceTest {
         cipher = mock(TokenCipher.class);
         registrations = mock(ClientRegistrationRepository.class);
         refreshClient = mock(OidcRefreshTokenClient.class);
-        service = new AccountSessionTokenRefreshService(repository, cipher, registrations, refreshClient);
+        service = new AccountSessionTokenRefreshService(
+                repository, cipher, registrations, refreshClient,
+                Clock.fixed(NOW, ZoneOffset.UTC));
         lease = new AccountSessionRefreshLease(
                 UUID.randomUUID(), UUID.randomUUID(), ISSUER, "subject-1",
                 "customer-client", "enterprise-order-platform-customers",
@@ -57,6 +61,30 @@ class AccountSessionTokenRefreshServiceTest {
         when(cipher.encrypt(any(byte[].class), any(byte[].class)))
                 .thenReturn(new byte[]{11}, new byte[]{12});
         when(registrations.findByRegistrationId("customer-bff")).thenReturn(registration());
+    }
+
+    @Test
+    void acquiresRefreshLeaseUsingFreshTimeInsteadOfRequestStartTime() {
+        Instant requestStartedAt = NOW.minusSeconds(120);
+        when(repository.findActiveAccessTokenExpiresAt(lease.accountSessionId(), requestStartedAt))
+                .thenReturn(Optional.of(NOW.minusSeconds(90)));
+        when(repository.claimRefreshLease(eq(lease.accountSessionId()), any(UUID.class),
+                eq(NOW), eq(NOW.plusSeconds(30)))).thenReturn(Optional.of(lease));
+        when(repository.completeTokenRefresh(
+                eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()),
+                any(byte[].class), any(byte[].class), eq(lease.encryptionKeyId()),
+                any(Instant.class), any(Instant.class), eq(NOW)))
+                .thenReturn(true);
+        when(refreshClient.refresh(any(ClientRegistration.class), eq("old-refresh")))
+                .thenReturn(new RefreshedTokens(
+                        "new-access", "new-refresh",
+                        NOW.plusSeconds(600), NOW.plusSeconds(2400)));
+
+        assertThat(service.refreshIfExpiring(lease.accountSessionId(), requestStartedAt))
+                .isEqualTo(AccountSessionTokenRefreshService.Result.REFRESHED);
+
+        verify(repository).claimRefreshLease(
+                eq(lease.accountSessionId()), any(UUID.class), eq(NOW), eq(NOW.plusSeconds(30)));
     }
 
     @Test
