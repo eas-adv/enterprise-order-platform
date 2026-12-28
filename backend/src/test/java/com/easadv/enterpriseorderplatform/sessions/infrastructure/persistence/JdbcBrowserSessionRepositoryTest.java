@@ -382,9 +382,17 @@ class JdbcBrowserSessionRepositoryTest {
         assertTrue(repository.claimRefreshLease(
                 accountId, UUID.randomUUID(), now.plusSeconds(3), now.plusSeconds(33)
         ).isEmpty());
-        assertTrue(repository.claimRefreshLease(
+        var secondLease = repository.claimRefreshLease(
                 accountId, UUID.randomUUID(), retryAfter, retryAfter.plusSeconds(30)
-        ).isPresent());
+        ).orElseThrow();
+        Instant secondRejectedAt = retryAfter.plusSeconds(1);
+        Instant secondRetryAfter = repository.recordProviderRejection(
+                accountId, secondLease.leaseId(), secondLease.rowVersion(), secondRejectedAt
+        ).orElseThrow();
+        assertEquals(secondRejectedAt.plusSeconds(60).toEpochMilli(), secondRetryAfter.toEpochMilli());
+        assertEquals(2, jdbc.queryForObject(
+                "SELECT provider_rejection_count FROM sessions.account_session WHERE id = ?",
+                Integer.class, accountId));
     }
 
     @Test
