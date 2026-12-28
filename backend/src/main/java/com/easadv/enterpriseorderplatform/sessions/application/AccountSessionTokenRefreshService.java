@@ -88,7 +88,7 @@ public class AccountSessionTokenRefreshService {
         try {
             registration = registrationFor(lease);
         } catch (RuntimeException exception) {
-            repository.releaseRefreshLease(accountSessionId, leaseId);
+            repository.releaseRefreshLease(accountSessionId, lease.leaseId());
             throw exception;
         }
 
