@@ -1,6 +1,6 @@
 package com.easadv.enterpriseorderplatform.sessions.infrastructure.persistence;
 
-import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;\nimport com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRefreshLease;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -135,6 +135,97 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                     row_version = row_version + 1
                 WHERE id = ? AND revoked_at IS NULL
                 """, timestamp(revokedAt), browserSessionId) == 1;
+    }
+
+    @Override
+    public Optional<AccountSessionRefreshLease> claimRefreshLease(
+            UUID accountSessionId, UUID leaseId, Instant now, Instant leaseUntil
+    ) {
+        if (accountSessionId == null || leaseId == null || now == null
+                || leaseUntil == null || !leaseUntil.isAfter(now)) {
+            throw new IllegalArgumentException("A valid account refresh lease is required");
+        }
+        return jdbc.query("""
+                UPDATE sessions.account_session account
+                SET refresh_lease_id = ?, refresh_lease_until = ?,
+                    row_version = row_version + 1
+                FROM sessions.browser_session browser
+                WHERE account.id = ?
+                  AND browser.id = account.browser_session_id
+                  AND account.status = 'ACTIVE'
+                  AND browser.revoked_at IS NULL
+                  AND browser.expires_at > ?
+                  AND (account.refresh_token_expires_at IS NULL
+                       OR account.refresh_token_expires_at > ?)
+                  AND (account.refresh_lease_id IS NULL
+                       OR account.refresh_lease_until <= ?)
+                RETURNING account.id, account.browser_session_id, account.issuer,
+                    account.subject, account.client_id, account.realm,
+                    account.access_token_ciphertext, account.refresh_token_ciphertext,
+                    account.encryption_key_id, account.access_token_expires_at,
+                    account.refresh_token_expires_at, account.row_version,
+                    account.refresh_lease_id, account.refresh_lease_until
+                """, (rs, row) -> new AccountSessionRefreshLease(
+                rs.getObject("id", UUID.class),
+                rs.getObject("browser_session_id", UUID.class),
+                rs.getString("issuer"), rs.getString("subject"),
+                rs.getString("client_id"), rs.getString("realm"),
+                rs.getBytes("access_token_ciphertext"),
+                rs.getBytes("refresh_token_ciphertext"),
+                rs.getString("encryption_key_id"),
+                instant(rs, "access_token_expires_at"),
+                instantNullable(rs, "refresh_token_expires_at"),
+                rs.getLong("row_version"),
+                rs.getObject("refresh_lease_id", UUID.class),
+                instant(rs, "refresh_lease_until")),
+                leaseId, timestamp(leaseUntil), accountSessionId,
+                timestamp(now), timestamp(now), timestamp(now)
+        ).stream().findFirst();
+    }
+
+    @Override
+    public boolean completeTokenRefresh(
+            UUID accountSessionId, UUID leaseId, long expectedRowVersion,
+            byte[] accessTokenCiphertext, byte[] refreshTokenCiphertext,
+            String encryptionKeyId, Instant accessTokenExpiresAt,
+            Instant refreshTokenExpiresAt, Instant refreshedAt
+    ) {
+        if (accountSessionId == null || leaseId == null || expectedRowVersion < 0
+                || accessTokenCiphertext == null || accessTokenCiphertext.length == 0
+                || refreshTokenCiphertext == null || refreshTokenCiphertext.length == 0
+                || encryptionKeyId == null || encryptionKeyId.isBlank()
+                || accessTokenExpiresAt == null || refreshedAt == null
+                || !accessTokenExpiresAt.isAfter(refreshedAt)
+                || (refreshTokenExpiresAt != null && !refreshTokenExpiresAt.isAfter(refreshedAt))) {
+            throw new IllegalArgumentException("Invalid refreshed account token material");
+        }
+        return jdbc.update("""
+                UPDATE sessions.account_session
+                SET access_token_ciphertext = ?, refresh_token_ciphertext = ?,
+                    encryption_key_id = ?, access_token_expires_at = ?,
+                    refresh_token_expires_at = ?, last_refreshed_at = ?,
+                    updated_at = ?, refresh_lease_id = NULL,
+                    refresh_lease_until = NULL, row_version = row_version + 1
+                WHERE id = ? AND status = 'ACTIVE'
+                  AND refresh_lease_id = ? AND row_version = ?
+                """,
+                accessTokenCiphertext.clone(), refreshTokenCiphertext.clone(),
+                encryptionKeyId, timestamp(accessTokenExpiresAt),
+                timestamp(refreshTokenExpiresAt), timestamp(refreshedAt),
+                timestamp(refreshedAt), accountSessionId, leaseId, expectedRowVersion) == 1;
+    }
+
+    @Override
+    public boolean releaseRefreshLease(UUID accountSessionId, UUID leaseId) {
+        if (accountSessionId == null || leaseId == null) {
+            throw new IllegalArgumentException("Account and lease identifiers are required");
+        }
+        return jdbc.update("""
+                UPDATE sessions.account_session
+                SET refresh_lease_id = NULL, refresh_lease_until = NULL,
+                    row_version = row_version + 1
+                WHERE id = ? AND refresh_lease_id = ?
+                """, accountSessionId, leaseId) == 1;
     }
 
     private static BrowserSessionRecord mapBrowserSession(ResultSet rs) throws SQLException {
