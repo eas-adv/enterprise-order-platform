@@ -18,7 +18,7 @@ class FlywayPostgreSQLIntegrationTest {
   Flyway flyway=Flyway.configure().dataSource(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword())
    .locations("classpath:db/migration").load();
   flyway.migrate();
-  assertEquals(12,flyway.info().applied().length,"All global migrations through the BFF OIDC authorization request store V12 must be applied");
+  assertEquals(13,flyway.info().applied().length,"All global migrations through the BFF account token refresh lease V13 must be applied");
   String query="""
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
    ('identity','customers','catalog','inventory','orders','processing','notifications','audit','sessions')
