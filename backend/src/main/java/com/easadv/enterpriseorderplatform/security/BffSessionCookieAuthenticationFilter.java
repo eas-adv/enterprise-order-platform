@@ -1,11 +1,13 @@
 package com.easadv.enterpriseorderplatform.security;
 
+import com.easadv.enterpriseorderplatform.sessions.application.AccountSessionTokenRefreshService;
 import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -24,13 +26,16 @@ final class BffSessionCookieAuthenticationFilter extends OncePerRequestFilter {
 
     private final BffSessionCookieCodec cookieCodec;
     private final BrowserSessionApplicationService sessions;
+    private final ObjectProvider<AccountSessionTokenRefreshService> tokenRefreshServices;
 
     BffSessionCookieAuthenticationFilter(
             BffSessionCookieCodec cookieCodec,
-            BrowserSessionApplicationService sessions
+            BrowserSessionApplicationService sessions,
+            ObjectProvider<AccountSessionTokenRefreshService> tokenRefreshServices
     ) {
         this.cookieCodec = cookieCodec;
         this.sessions = sessions;
+        this.tokenRefreshServices = tokenRefreshServices;
     }
 
     @Override
@@ -44,26 +49,68 @@ final class BffSessionCookieAuthenticationFilter extends OncePerRequestFilter {
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
             byte[] hash = cookieHash.get();
             try {
-                Optional<BrowserSessionRecord> active = sessions.findActiveBrowserSession(
-                        hash, Instant.now()
-                );
-                active.filter(session -> session.activeAccountId() != null && session.contextVersion() > 0)
-                        .ifPresent(session -> SecurityContextHolder.getContext().setAuthentication(
-                                UsernamePasswordAuthenticationToken.authenticated(
-                                        new BrowserSessionPrincipal(
-                                                session.id(),
-                                                session.activeAccountId(),
-                                                session.contextVersion()
-                                        ),
-                                        null,
-                                        List.of()
-                                )
-                        ));
+                Instant now = Instant.now();
+                Optional<BrowserSessionRecord> active = sessions.findActiveBrowserSession(hash, now);
+                if (active.isPresent()
+                        && active.get().activeAccountId() != null
+                        && active.get().contextVersion() > 0) {
+                    BrowserSessionRecord resolved = active.get();
+                    AccountSessionTokenRefreshService refresher = tokenRefreshServices.getIfAvailable();
+                    if (refresher != null) {
+                        AccountSessionTokenRefreshService.Result result;
+                        try {
+                            result = refresher.refreshIfExpiring(resolved.activeAccountId(), now);
+                        } catch (RuntimeException exception) {
+                            unavailable(response);
+                            return;
+                        }
+
+                        if (result == AccountSessionTokenRefreshService.Result.LEASE_NOT_ACQUIRED
+                                || result == AccountSessionTokenRefreshService.Result.PROVIDER_REJECTED) {
+                            unavailable(response);
+                            return;
+                        }
+                        if (result == AccountSessionTokenRefreshService.Result.SESSION_NOT_ACTIVE
+                                || result == AccountSessionTokenRefreshService.Result.REAUTHENTICATION_REQUIRED) {
+                            filterChain.doFilter(request, response);
+                            return;
+                        }
+
+                        Optional<BrowserSessionRecord> current =
+                                sessions.findActiveBrowserSession(hash, Instant.now());
+                        if (current.isEmpty()
+                                || !current.get().id().equals(resolved.id())
+                                || !current.get().activeAccountId().equals(resolved.activeAccountId())
+                                || current.get().contextVersion() != resolved.contextVersion()) {
+                            filterChain.doFilter(request, response);
+                            return;
+                        }
+                        resolved = current.get();
+                    }
+
+                    SecurityContextHolder.getContext().setAuthentication(
+                            UsernamePasswordAuthenticationToken.authenticated(
+                                    new BrowserSessionPrincipal(
+                                            resolved.id(),
+                                            resolved.activeAccountId(),
+                                            resolved.contextVersion()
+                                    ),
+                                    null,
+                                    List.of()
+                            )
+                    );
+                }
             } finally {
                 Arrays.fill(hash, (byte) 0);
             }
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private static void unavailable(HttpServletResponse response) {
+        response.setHeader("Cache-Control", "no-store");
+        response.setHeader("Retry-After", "1");
+        response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
     }
 }
