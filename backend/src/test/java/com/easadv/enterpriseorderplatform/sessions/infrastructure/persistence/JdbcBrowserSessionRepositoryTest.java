@@ -351,6 +351,26 @@ class JdbcBrowserSessionRepositoryTest {
     }
 
     @Test
+    void doesNotClaimRefreshLeaseForAnAccountThatIsNoLongerSelected() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID firstAccountId = UUID.randomUUID();
+        UUID secondAccountId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(19), now));
+        assertTrue(repository.addAccount(account(firstAccountId, sessionId, now), now));
+        assertTrue(repository.addAccount(account(secondAccountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, firstAccountId, 0, now));
+        assertTrue(repository.selectActiveAccount(sessionId, secondAccountId, 1, now.plusSeconds(1)));
+
+        assertTrue(repository.claimRefreshLease(
+                firstAccountId, UUID.randomUUID(), now.plusSeconds(2), now.plusSeconds(30)
+        ).isEmpty());
+        assertTrue(repository.claimRefreshLease(
+                secondAccountId, UUID.randomUUID(), now.plusSeconds(2), now.plusSeconds(30)
+        ).isPresent());
+    }
+
+    @Test
     void claimsExpiredRefreshTokenSoItCanBeMarkedForReauthentication() {
         Instant now = Instant.now();
         UUID sessionId = UUID.randomUUID();
@@ -358,6 +378,7 @@ class JdbcBrowserSessionRepositoryTest {
         UUID leaseId = UUID.randomUUID();
         repository.create(session(sessionId, hash(18), now));
         assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now));
         Instant expiredAt = now.minusSeconds(1);
         assertEquals(1, jdbc.update(
                 "UPDATE sessions.account_session SET refresh_token_expires_at = ? WHERE id = ?",
@@ -418,6 +439,7 @@ class JdbcBrowserSessionRepositoryTest {
         UUID secondLeaseId = UUID.randomUUID();
         repository.create(session(sessionId, hash(14), now));
         assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now));
 
         var first = repository.claimRefreshLease(
                 accountId, firstLeaseId, now.plusSeconds(1), now.plusSeconds(5)
@@ -444,6 +466,7 @@ class JdbcBrowserSessionRepositoryTest {
         UUID secondLeaseId = UUID.randomUUID();
         repository.create(session(sessionId, hash(12), now));
         assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now));
 
         var first = repository.claimRefreshLease(
                 accountId, firstLeaseId, now.plusSeconds(1), now.plusSeconds(5)
