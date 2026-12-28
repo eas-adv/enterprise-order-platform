@@ -77,7 +77,7 @@ public class AccountSessionTokenRefreshService {
 
         AccountSessionRefreshLease lease = claimed.get();
         if (lease.accessTokenExpiresAt().isAfter(now.plus(ACCESS_TOKEN_REFRESH_SKEW))) {
-            repository.releaseRefreshLease(accountSessionId, leaseId);
+            repository.releaseRefreshLease(accountSessionId, lease.leaseId());
             return Result.NOT_REQUIRED;
         }
 
