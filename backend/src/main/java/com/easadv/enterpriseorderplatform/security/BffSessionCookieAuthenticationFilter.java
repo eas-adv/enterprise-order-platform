@@ -66,6 +66,7 @@ final class BffSessionCookieAuthenticationFilter extends OncePerRequestFilter {
                         }
 
                         if (result == AccountSessionTokenRefreshService.Result.LEASE_NOT_ACQUIRED
+                                || result == AccountSessionTokenRefreshService.Result.STALE_LEASE
                                 || result == AccountSessionTokenRefreshService.Result.PROVIDER_REJECTED) {
                             unavailable(response);
                             return;
