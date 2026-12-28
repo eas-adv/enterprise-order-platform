@@ -147,6 +147,9 @@ class AccountSessionTokenRefreshServiceTest {
     void definitiveProviderRejectionReleasesLeaseWithoutInvalidatingAccount() {
         when(refreshClient.refresh(any(ClientRegistration.class), anyString()))
                 .thenThrow(new TokenRefreshException(Outcome.REJECTED, "rejected"));
+        when(repository.recordProviderRejection(
+                eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()), any(Instant.class)))
+                .thenReturn(Optional.of(NOW.plusSeconds(30)));
 
         assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
                 .isEqualTo(AccountSessionTokenRefreshService.Result.PROVIDER_REJECTED);
