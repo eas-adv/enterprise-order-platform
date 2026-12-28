@@ -98,7 +98,10 @@ public class AccountSessionTokenRefreshService {
         Optional<AccountSessionRefreshLease> claimed = repository.claimRefreshLease(
                 accountSessionId, leaseId, claimTime, claimTime.plus(REFRESH_LEASE_DURATION));
         if (claimed.isEmpty()) {
-            return Result.LEASE_NOT_ACQUIRED;
+            Optional<Instant> concurrentRetryAfter =
+                    repository.findActiveProviderRetryAfter(accountSessionId, claimTime);
+            return concurrentRetryAfter.filter(value -> value.isAfter(claimTime)).isPresent()
+                    ? Result.PROVIDER_COOLDOWN : Result.LEASE_NOT_ACQUIRED;
         }
 
         AccountSessionRefreshLease lease = claimed.get();
