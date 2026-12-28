@@ -98,6 +98,22 @@ class AccountSessionTokenRefreshServiceTest {
     }
 
     @Test
+    void invalidGrantRequiresReauthenticationWithoutReleasingLease() {
+        when(refreshClient.refresh(any(ClientRegistration.class), anyString()))
+                .thenThrow(new TokenRefreshException(Outcome.INVALID_GRANT, "invalid grant"));
+
+        assertThat(service.refreshIfExpiring(lease.accountSessionId(), NOW))
+                .isEqualTo(AccountSessionTokenRefreshService.Result.REAUTHENTICATION_REQUIRED);
+
+        verify(repository).markReauthenticationRequired(
+                eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()),
+                any(Instant.class));
+        verify(repository, never()).releaseRefreshLease(any(), any());
+        verify(repository, never()).completeTokenRefresh(
+                any(), any(), anyLong(), any(), any(), anyString(), any(), any(), any());
+    }
+
+    @Test
     void definitiveProviderRejectionReleasesLeaseWithoutInvalidatingAccount() {
         when(refreshClient.refresh(any(ClientRegistration.class), anyString()))
                 .thenThrow(new TokenRefreshException(Outcome.REJECTED, "rejected"));
