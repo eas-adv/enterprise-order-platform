@@ -41,7 +41,8 @@ public class ProviderSessionRevocationWorker {
         this.clock = clock;
     }
 
-    @Scheduled(fixedDelayString = "${app.bff.provider-revocation.poll-interval-ms:5000}")
+    @Scheduled(fixedDelayString = "${app.bff.provider-revocation.poll-interval-ms:5000}",
+            initialDelayString = "${app.bff.provider-revocation.initial-delay-ms:5000}")
     public void processPendingRevocations() {
         for (int index = 0; index < MAX_BATCH_SIZE; index++) {
             Instant now = clock.instant();
