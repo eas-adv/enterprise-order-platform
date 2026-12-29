@@ -2,6 +2,7 @@ package com.easadv.enterpriseorderplatform.sessions.infrastructure.persistence;
 
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.ActiveAccountTokenContext;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionTokenKeyRotation;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRefreshLease;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRevocationTask;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
@@ -394,6 +395,124 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 task.accountSessionId(), task.leaseId(), task.rowVersion()) == 1;
     }
 
+
+    @Override
+    public boolean revokeBrowserSessionLocally(UUID browserSessionId, Instant revokedAt) {
+        if (browserSessionId == null || revokedAt == null) {
+            throw new IllegalArgumentException("Browser session and revocation time are required");
+        }
+        return jdbc.query("""
+                WITH locked_browser AS (
+                    SELECT id
+                    FROM sessions.browser_session
+                    WHERE id = ? AND revoked_at IS NULL
+                    FOR UPDATE
+                ),
+                revoked AS (
+                    UPDATE sessions.browser_session browser
+                    SET revoked_at = ?, active_account_id = NULL,
+                        context_version = context_version + 1,
+                        row_version = row_version + 1
+                    FROM locked_browser
+                    WHERE browser.id = locked_browser.id
+                    RETURNING browser.id
+                ),
+                deleted_accounts AS (
+                    DELETE FROM sessions.account_session account
+                    USING revoked
+                    WHERE account.browser_session_id = revoked.id
+                    RETURNING account.id
+                )
+                SELECT revoked.id
+                FROM revoked
+                CROSS JOIN (SELECT COUNT(*) FROM deleted_accounts) cleanup
+                """, rs -> rs.next(), browserSessionId, timestamp(revokedAt));
+    }
+
+    @Override
+    public Optional<AccountSessionTokenKeyRotation> findNextAccountForTokenKeyRotation(
+            String activeKeyId, Instant now
+    ) {
+        if (activeKeyId == null || activeKeyId.isBlank() || now == null) {
+            throw new IllegalArgumentException("Active encryption key id and current time are required");
+        }
+        return jdbc.query("""
+                SELECT account.id, account.browser_session_id, account.issuer, account.subject,
+                       account.client_id, account.realm, account.access_token_ciphertext,
+                       account.refresh_token_ciphertext, account.encryption_key_id,
+                       account.access_token_expires_at, account.refresh_token_expires_at,
+                       account.row_version
+                FROM sessions.account_session account
+                JOIN sessions.browser_session browser
+                  ON browser.id = account.browser_session_id
+                WHERE account.encryption_key_id <> ?
+                  AND account.status IN ('ACTIVE', 'REAUTH_REQUIRED')
+                  AND (account.refresh_lease_id IS NULL OR account.refresh_lease_until <= ?)
+                  AND browser.revoked_at IS NULL
+                  AND browser.expires_at > ?
+                ORDER BY account.updated_at, account.id
+                LIMIT 1
+                FOR UPDATE OF account SKIP LOCKED
+                """, rs -> rs.next()
+                        ? Optional.of(new AccountSessionTokenKeyRotation(
+                                rs.getObject("id", UUID.class),
+                                rs.getObject("browser_session_id", UUID.class),
+                                rs.getString("issuer"),
+                                rs.getString("subject"),
+                                rs.getString("client_id"),
+                                rs.getString("realm"),
+                                rs.getBytes("access_token_ciphertext"),
+                                rs.getBytes("refresh_token_ciphertext"),
+                                rs.getString("encryption_key_id"),
+                                instant(rs, "access_token_expires_at"),
+                                instantNullable(rs, "refresh_token_expires_at"),
+                                rs.getLong("row_version")))
+                        : Optional.empty(),
+                activeKeyId, timestamp(now), timestamp(now));
+    }
+
+    @Override
+    public boolean rotateAccountTokenCiphertexts(
+            UUID accountSessionId, long expectedRowVersion,
+            byte[] accessTokenCiphertext, byte[] refreshTokenCiphertext,
+            String activeKeyId, Instant rotatedAt
+    ) {
+        if (accountSessionId == null || expectedRowVersion < 0
+                || accessTokenCiphertext == null || accessTokenCiphertext.length == 0
+                || refreshTokenCiphertext == null || refreshTokenCiphertext.length == 0
+                || activeKeyId == null || activeKeyId.isBlank() || rotatedAt == null) {
+            throw new IllegalArgumentException("Invalid account token key-rotation update");
+        }
+        byte[] accessCopy = accessTokenCiphertext.clone();
+        byte[] refreshCopy = refreshTokenCiphertext.clone();
+        try {
+            return jdbc.update("""
+                    UPDATE sessions.account_session
+                    SET access_token_ciphertext = ?, refresh_token_ciphertext = ?,
+                        encryption_key_id = ?, updated_at = ?, row_version = row_version + 1
+                    WHERE id = ? AND row_version = ? AND encryption_key_id <> ?
+                      AND status IN ('ACTIVE', 'REAUTH_REQUIRED')
+                      AND (refresh_lease_id IS NULL OR refresh_lease_until <= ?)
+                    """,
+                    accessCopy, refreshCopy,
+                    activeKeyId, timestamp(rotatedAt), accountSessionId, expectedRowVersion,
+                    activeKeyId, timestamp(rotatedAt)) == 1;
+        } finally {
+            java.util.Arrays.fill(accessCopy, (byte) 0);
+            java.util.Arrays.fill(refreshCopy, (byte) 0);
+        }
+    }
+
+    @Override
+    public long countAccountsUsingEncryptionKey(String keyId) {
+        if (keyId == null || keyId.isBlank()) {
+            throw new IllegalArgumentException("Encryption key id is required");
+        }
+        Long count = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sessions.account_session WHERE encryption_key_id = ?",
+                Long.class, keyId);
+        return count == null ? 0 : count;
+    }
 
     @Override
     public Optional<ActiveAccountTokenContext> findActiveAccessTokenContext(
