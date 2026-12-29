@@ -1,8 +1,9 @@
 import { HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
-import { switchMap, take } from 'rxjs';
+import { catchError, switchMap, take, takeUntil, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { AuthService } from '../auth/auth.service';
+import { BffSessionService } from '../auth/bff-session.service';
 import { API_AUTH_IDENTITY } from './api-auth-context';
 
 const RELATIVE_API_ORIGIN = 'https://same-origin.invalid';
@@ -36,6 +37,36 @@ export function isApiRequest(
 }
 
 export const bearerTokenInterceptor: HttpInterceptorFn = (request, next) => {
+  if (environment.bffEnabled) {
+    if (!isApiRequest(request.url, '')) return next(request);
+
+    const bff = inject(BffSessionService);
+    return bff.context$.pipe(
+      take(1),
+      switchMap((context) => {
+        if (!context) {
+          return throwError(() => new Error('A sessão BFF ainda não está disponível.'));
+        }
+        const bffRequest = request.clone({
+          withCredentials: true,
+          headers: request.headers.delete('Authorization'),
+          setHeaders: {
+            'X-EOP-Context-Version': String(context.contextVersion),
+          },
+        });
+        return next(bffRequest).pipe(
+          takeUntil(bff.contextVersionChanged$),
+          catchError((error: unknown) => {
+            if ((error as { status?: number } | null)?.status === 409) {
+              bff.refreshContext().subscribe();
+            }
+            return throwError(() => error);
+          }),
+        );
+      }),
+    );
+  }
+
   if (!isApiRequest(request.url) || request.headers.has('Authorization')) {
     return next(request);
   }
