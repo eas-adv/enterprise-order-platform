@@ -103,6 +103,22 @@ public interface BrowserSessionRepository {
     /** Revokes the browser session immediately and queues all its account provider sessions for cleanup. */
     boolean revokeBrowserSessionAndMarkAccountsPending(UUID browserSessionId, Instant revokedAt);
 
+    /** Invalidates a browser session and deletes local account token material when provider revocation is unavailable. */
+    boolean revokeBrowserSessionLocally(UUID browserSessionId, Instant revokedAt);
+
+    /** Locks the next live account row encrypted with a non-active key, using SKIP LOCKED across instances. */
+    Optional<AccountSessionTokenKeyRotation> findNextAccountForTokenKeyRotation(
+            String activeKeyId, Instant now);
+
+    /** Re-encrypts both account tokens and changes the persisted key id under an optimistic row-version check. */
+    boolean rotateAccountTokenCiphertexts(
+            UUID accountSessionId, long expectedRowVersion,
+            byte[] accessTokenCiphertext, byte[] refreshTokenCiphertext,
+            String activeKeyId, Instant rotatedAt);
+
+    /** Counts account rows still encrypted with a retired key id for rotation runbook verification. */
+    long countAccountsUsingEncryptionKey(String keyId);
+
     /** Claims one pending provider-session revocation using a lease, safe across application instances. */
     Optional<AccountSessionRevocationTask> claimNextAccountRevocation(UUID leaseId, Instant now, Instant leaseUntil);
 
