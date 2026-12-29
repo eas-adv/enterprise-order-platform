@@ -65,7 +65,8 @@
               "buildTarget": "enterprise-order-platform:build:production"
             },
             "development": {
-              "buildTarget": "enterprise-order-platform:build:development"
+              "buildTarget": "enterprise-order-platform:build:development",
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"
