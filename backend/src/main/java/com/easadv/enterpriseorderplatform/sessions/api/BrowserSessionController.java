@@ -1,6 +1,5 @@
 package com.easadv.enterpriseorderplatform.sessions.api;
 
-import com.easadv.enterpriseorderplatform.security.BffSessionCookieCodec;
 import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
 import com.easadv.enterpriseorderplatform.sessions.application.BrowserAccountLifecycleService;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
@@ -33,12 +32,12 @@ import java.util.UUID;
 public class BrowserSessionController {
 
     private final BrowserSessionApplicationService sessions;
-    private final BffSessionCookieCodec cookieCodec;
+    private final BrowserSessionCookie cookieCodec;
     private final BrowserAccountLifecycleService accountLifecycle;
 
     public BrowserSessionController(
             BrowserSessionApplicationService sessions,
-            BffSessionCookieCodec cookieCodec,
+            BrowserSessionCookie cookieCodec,
             BrowserAccountLifecycleService accountLifecycle
     ) {
         this.sessions = sessions;
