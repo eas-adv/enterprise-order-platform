@@ -47,6 +47,10 @@ public interface BrowserSessionRepository {
     /** Lists non-revoked safe account metadata for a valid browser session. */
     List<BrowserSessionAccount> findAccounts(UUID browserSessionId, UUID activeAccountId, Instant now);
 
+    /** Resolves encrypted access-token material for the cookie-bound active account and expected context version. */
+    Optional<ActiveAccountTokenContext> findActiveAccessTokenContext(
+            byte[] cookieHash, long expectedContextVersion, Instant now);
+
     /** Returns the expiry of an active account selected by a valid browser session. */
     Optional<Instant> findActiveAccessTokenExpiresAt(UUID accountSessionId, Instant now);
 
