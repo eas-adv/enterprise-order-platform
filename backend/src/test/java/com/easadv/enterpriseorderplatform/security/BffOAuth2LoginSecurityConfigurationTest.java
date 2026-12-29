@@ -23,6 +23,7 @@ class BffOAuth2LoginSecurityConfigurationTest {
 
         assertThat(resolved).isNotNull();
         assertThat(resolved.getAdditionalParameters()).containsEntry("prompt", "create");
+        assertThat(resolved.getAuthorizationRequestUri()).contains("prompt=create").doesNotContain("prompt=login");
         assertThat(resolved.getAttributes()).containsEntry(
                 BffOAuth2AuthorizationRequestRepository.SIGNUP_INTENT_ATTRIBUTE, Boolean.TRUE);
         assertThat(resolved.getAttributes()).containsKey("code_verifier");
@@ -37,6 +38,7 @@ class BffOAuth2LoginSecurityConfigurationTest {
         var staff = resolver.resolve(authorizationRequest("/oauth2/authorization/staff-bff"));
 
         assertThat(customer.getAdditionalParameters()).containsEntry("prompt", "login");
+        assertThat(customer.getAuthorizationRequestUri()).contains("prompt=login");
         assertThat(staff.getAdditionalParameters()).containsEntry("prompt", "login");
         assertThat(customer.getAttributes())
                 .doesNotContainKey(BffOAuth2AuthorizationRequestRepository.SIGNUP_INTENT_ATTRIBUTE);
