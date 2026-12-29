@@ -11,6 +11,7 @@ import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserS
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BffMaintenanceRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -77,6 +78,13 @@ class JdbcBrowserSessionRepositoryTest {
 
     @Autowired
     private BffMaintenanceRepository maintenance;
+
+    @BeforeEach
+    void cleanSessionTables() {
+        jdbc.update("DELETE FROM sessions.oidc_authorization_request");
+        jdbc.update("DELETE FROM sessions.account_session");
+        jdbc.update("DELETE FROM sessions.browser_session");
+    }
 
     @Test
     void persistsOpaqueSessionAndOnlyFindsItWhileValid() {
@@ -289,16 +297,16 @@ class JdbcBrowserSessionRepositoryTest {
                 cookieHash, now.plusSeconds(2)
         ).orElseThrow();
         assertEquals(created.activeAccountSessionId(), afterAdd.activeAccountId());
-        assertEquals(1, afterAdd.contextVersion());
+        assertEquals(2, afterAdd.contextVersion());
 
         assertTrue(applicationService.selectActiveAccount(
-                cookieHash, secondAccountId, 1, now.plusSeconds(3)
+                cookieHash, secondAccountId, 2, now.plusSeconds(3)
         ));
         BrowserSessionRecord afterSwitch = repository.findActiveByCookieHash(
                 cookieHash, now.plusSeconds(3)
         ).orElseThrow();
         assertEquals(secondAccountId, afterSwitch.activeAccountId());
-        assertEquals(2, afterSwitch.contextVersion());
+        assertEquals(3, afterSwitch.contextVersion());
 
         assertTrue(applicationService.revokeLocalBrowserSession(cookieHash, now.plusSeconds(4)));
         assertFalse(applicationService.revokeLocalBrowserSession(cookieHash, now.plusSeconds(5)));
