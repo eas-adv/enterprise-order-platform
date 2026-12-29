@@ -13,10 +13,10 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -42,8 +42,13 @@ class BrowserSessionAccessTokenResolutionTest {
                 "eop-bff-customer", "customers", ciphertext, "key-v1", expiry);
         when(repository.findActiveAccessTokenContext(any(byte[].class), eq(9L), any(Instant.class)))
                 .thenReturn(Optional.of(context));
-        when(cipher.decrypt(any(byte[].class), any(byte[].class)))
-                .thenReturn("opaque-access-token".getBytes(StandardCharsets.UTF_8));
+        AtomicReference<byte[]> capturedCiphertext = new AtomicReference<>();
+        AtomicReference<byte[]> capturedAssociatedData = new AtomicReference<>();
+        when(cipher.decrypt(any(byte[].class), any(byte[].class))).thenAnswer(invocation -> {
+            capturedCiphertext.set(invocation.getArgument(0, byte[].class).clone());
+            capturedAssociatedData.set(invocation.getArgument(1, byte[].class).clone());
+            return "opaque-access-token".getBytes(StandardCharsets.UTF_8);
+        });
 
         Optional<String> token = service.resolveActiveAccessToken(
                 new byte[32], 9, Instant.parse("2026-12-28T12:00:00Z"));
@@ -52,9 +57,9 @@ class BrowserSessionAccessTokenResolutionTest {
         byte[] expectedAad = expectedAssociatedData(
                 browserId, accountId, context.issuer(), context.subject(), context.clientId(),
                 context.realm(), "key-v1", "access");
-        verify(cipher).decrypt(
-                argThat(value -> Arrays.equals(value, ciphertext)),
-                argThat(value -> Arrays.equals(value, expectedAad)));
+        verify(cipher).decrypt(any(byte[].class), any(byte[].class));
+        assertEquals(true, Arrays.equals(ciphertext, capturedCiphertext.get()));
+        assertEquals(true, Arrays.equals(expectedAad, capturedAssociatedData.get()));
     }
 
     private static byte[] expectedAssociatedData(
