@@ -15,7 +15,7 @@
 | 3 | Provider lifecycle and authorization | Same-realm session policy, cross-realm authorization matrix, targeted account revocation, global provider logout | Source committed; local validation deferred; admin permission decision and live Keycloak proof pending |
 | 4 | Angular BFF integration | Session bootstrap, account selector, cross-tab synchronization, stale-request rejection, direct-OIDC migration | Source committed; local validation deferred; manual browser acceptance pending |
 | 5 | Security and operations | Key management, restart recovery, cleanup, CSRF/cookie/CORS/headers, telemetry, concurrency and multi-instance readiness | Source committed; local validation deferred |
-| 6 | Migration and acceptance | Signup/Signin continuity, staged cutover, regression suite, browser acceptance, rollback, ADR 0013 supersession | Pending |
+| 6 | Migration and acceptance | Signup/Signin continuity, staged cutover, regression suite, browser acceptance, rollback, ADR 0013 supersession | Source committed; local validation and live acceptance deferred |
 
 ## Delivery 1 — HTTP contract
 
@@ -90,3 +90,15 @@ Implementation status is not acceptance evidence. Each gate remains open until t
 - Key rotation and retention SQL are covered by PostgreSQL integration tests; unit tests cover key-ring rotation/restart recovery, token re-encryption, active-key refresh persistence and the local-only logout fallback. These tests have not been run; local execution remains deferred until all six deliveries are complete.
 - The provider-revocation gate remains disabled. No Keycloak permission, client, realm, user or session was changed. Gate E remains pending until the full local validation and deployment-secret/restart exercise are completed.
 - Operations procedure: [BFF security and operations runbook](../operations/bff-security-operations.md).
+
+
+## Delivery 6 — migration and rollback preparation
+
+- Confirmed the Angular BFF mode is selected only by the compile-time `bffEnabled` environment flag. Both development and production environments remain `false`; the legacy Customer and Staff OIDC providers remain registered when the flag is false and are not registered when it is true.
+- Preserved separate Customer and Staff OIDC authorities, public-client baseline configuration, role allowlists, and the Customer Signup email-verification handoff. In BFF mode, Signup uses the Customer confidential registration and explicit `SIGN_UP` intent; the authenticated commercial onboarding remains a separate PostgreSQL workflow.
+- Added `docs/operations/bff-migration-and-rollback.md` with preconditions, Gate A–F evidence requirements, controlled cohort cutover, rollback triggers, return to the ADR 0013 browser-OIDC baseline, schema/key retention rules, and release evidence checklist.
+- The cutover instructions explicitly retain existing public OIDC clients and callbacks, do not transfer BFF tokens into browser storage, do not enable `offline_access`, and do not grant broad Keycloak user-management permissions.
+- Rollback retains BFF schema, encrypted records, keyring material, and pending revocation audit data; it does not attempt destructive Flyway rollback or user-wide Keycloak logout.
+- No feature gate was enabled and no Keycloak realm, client, user, credential, or session was modified.
+- Source implementation and migration/rollback procedure are committed. Local validation, browser acceptance, live Keycloak gates, and an executed rollback rehearsal remain deferred by the agreed sequence. ADR 0013 remains the operational baseline; Gate F is not declared passed.
+
