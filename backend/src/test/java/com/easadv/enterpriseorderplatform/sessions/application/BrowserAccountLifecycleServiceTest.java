@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -64,7 +65,7 @@ class BrowserAccountLifecycleServiceTest {
 
         boolean revoked = service.logoutAll(cookieHash, now);
 
-        org.assertj.core.api.Assertions.assertThat(revoked).isTrue();
+        assertThat(revoked).isTrue();
         verify(repository).revokeBrowserSessionLocally(sessionId, now);
         verify(repository, never()).revokeBrowserSessionAndMarkAccountsPending(any(), any());
     }
