@@ -39,7 +39,8 @@ public class BffDataRetentionWorker {
         this.providerRevocationAvailable = oauth2ClientEnabled && providerRevocationEnabled;
     }
 
-    @Scheduled(fixedDelayString = "${app.bff.maintenance.poll-interval-ms:60000}")
+    @Scheduled(fixedDelayString = "${app.bff.maintenance.poll-interval-ms:60000}",
+            initialDelayString = "${app.bff.maintenance.initial-delay-ms:60000}")
     public void cleanupExpiredData() {
         Instant now = clock.instant();
         int expiredTransactions = repository.purgeExpiredOidcAuthorizationRequests(now, batchSize);
