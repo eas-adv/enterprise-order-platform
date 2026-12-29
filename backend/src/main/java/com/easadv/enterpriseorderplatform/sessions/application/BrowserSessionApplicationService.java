@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.sessions.application;
 
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionCredentials;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.ActiveAccountTokenContext;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionCredentialIssuer;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
@@ -21,6 +22,7 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -103,6 +105,44 @@ public class BrowserSessionApplicationService {
         return new CreatedBrowserSession(
                 browserSessionId, accountSessionId, issued.cookieValue(), 1
         );
+    }
+
+    /**
+     * Decrypts the access token only for the cookie-bound, globally selected account
+     * and the exact context version supplied by the browser. The token is returned
+     * only to the server-side API authentication filter; it is never serialized to HTTP.
+     */
+    public Optional<String> resolveActiveAccessToken(
+            byte[] cookieHash, long expectedContextVersion, Instant now
+    ) {
+        if (cookieHash == null || cookieHash.length != 32
+                || expectedContextVersion < 1 || now == null) {
+            throw new IllegalArgumentException("Cookie hash, context version and current time are required");
+        }
+        Optional<ActiveAccountTokenContext> resolved = repository.findActiveAccessTokenContext(
+                cookieHash, expectedContextVersion, now);
+        if (resolved.isEmpty()) {
+            return Optional.empty();
+        }
+
+        ActiveAccountTokenContext context = resolved.orElseThrow();
+        byte[] ciphertext = context.accessTokenCiphertext();
+        byte[] aad = associatedData(
+                context.browserSessionId(), context.accountSessionId(), context.issuer(),
+                context.subject(), context.clientId(), context.realm(),
+                context.encryptionKeyId(), "access");
+        byte[] plaintext = null;
+        try {
+            plaintext = tokenCipher.decrypt(ciphertext, aad);
+            String accessToken = new String(plaintext, StandardCharsets.UTF_8);
+            return accessToken.isBlank() ? Optional.empty() : Optional.of(accessToken);
+        } finally {
+            Arrays.fill(ciphertext, (byte) 0);
+            Arrays.fill(aad, (byte) 0);
+            if (plaintext != null) {
+                Arrays.fill(plaintext, (byte) 0);
+            }
+        }
     }
 
     /** Resolves only a currently valid browser session from a SHA-256 cookie digest. */
@@ -273,16 +313,25 @@ public class BrowserSessionApplicationService {
             String encryptionKeyId,
             String tokenPurpose
     ) {
+        return associatedData(browserSessionId, accountSessionId,
+                credentials.issuer(), credentials.subject(), credentials.clientId(),
+                credentials.realm(), encryptionKeyId, tokenPurpose);
+    }
+
+    private static byte[] associatedData(
+            UUID browserSessionId, UUID accountSessionId, String issuer, String subject,
+            String clientId, String realm, String encryptionKeyId, String tokenPurpose
+    ) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream data = new DataOutputStream(bytes)) {
                 data.writeUTF(AAD_VERSION);
                 data.writeUTF(browserSessionId.toString());
                 data.writeUTF(accountSessionId.toString());
-                data.writeUTF(credentials.issuer());
-                data.writeUTF(credentials.subject());
-                data.writeUTF(credentials.clientId());
-                data.writeUTF(credentials.realm());
+                data.writeUTF(issuer);
+                data.writeUTF(subject);
+                data.writeUTF(clientId);
+                data.writeUTF(realm);
                 data.writeUTF(encryptionKeyId);
                 data.writeUTF(tokenPurpose);
             }
