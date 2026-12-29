@@ -72,7 +72,7 @@ class AccountSessionTokenRefreshServiceTest {
                 eq(NOW), eq(NOW.plusSeconds(30)))).thenReturn(Optional.of(lease));
         when(repository.completeTokenRefresh(
                 eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()),
-                any(byte[].class), any(byte[].class), eq(lease.encryptionKeyId()),
+                any(byte[].class), any(byte[].class), eq("key-v2"),
                 any(Instant.class), any(Instant.class), eq(NOW)))
                 .thenReturn(true);
         when(refreshClient.refresh(any(ClientRegistration.class), eq("old-refresh")))
@@ -89,9 +89,10 @@ class AccountSessionTokenRefreshServiceTest {
 
     @Test
     void persistsBothRotatedTokensUnderTheClaimedLease() {
+        when(cipher.activeKeyId()).thenReturn("key-v2");
         when(repository.completeTokenRefresh(
                 eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()),
-                any(byte[].class), any(byte[].class), eq(lease.encryptionKeyId()),
+                any(byte[].class), any(byte[].class), eq("key-v2"),
                 eq(NOW.plusSeconds(600)), eq(NOW.plusSeconds(2400)), any(Instant.class)))
                 .thenReturn(true);
         when(refreshClient.refresh(any(ClientRegistration.class), eq("old-refresh")))
@@ -104,7 +105,7 @@ class AccountSessionTokenRefreshServiceTest {
 
         verify(repository).completeTokenRefresh(
                 eq(lease.accountSessionId()), eq(lease.leaseId()), eq(lease.rowVersion()),
-                any(byte[].class), any(byte[].class), eq(lease.encryptionKeyId()),
+                any(byte[].class), any(byte[].class), eq("key-v2"),
                 eq(NOW.plusSeconds(600)), eq(NOW.plusSeconds(2400)), any(Instant.class));
         verify(repository, never()).markReauthenticationRequired(
                 any(), any(), anyLong(), any());
