@@ -103,11 +103,12 @@ class BffOAuth2AuthorizationRequestRepositoryTest {
         OAuth2AuthorizationRequest authorizationRequest = OAuth2AuthorizationRequest.authorizationCode()
                 .authorizationUri("https://issuer.example/authorize")
                 .clientId("eop-bff-client")
-                .redirectUri("http://localhost:8080/login/oauth2/code/staff-bff")
+                .redirectUri("http://localhost:8080/login/oauth2/code/customer-bff")
                 .scopes(Set.of("openid", "profile"))
                 .state("bound-state-value")
                 .additionalParameters(Map.of("code_challenge", "challenge"))
-                .attributes(Map.of("code_verifier", "verifier", "nonce", "nonce", "registration_id", "staff-bff"))
+                .attributes(Map.of("code_verifier", "verifier", "nonce", "nonce", "registration_id", "customer-bff",
+                        BffOAuth2AuthorizationRequestRepository.SIGNUP_INTENT_ATTRIBUTE, Boolean.TRUE))
                 .build();
 
         repository.saveAuthorizationRequest(authorizationRequest, request, response);
@@ -130,6 +131,9 @@ class BffOAuth2AuthorizationRequestRepositoryTest {
         assertThat(callback.getAttribute(
                 BffOAuth2AuthorizationRequestRepository.CALLBACK_SESSION_COOKIE_HASH_ATTRIBUTE))
                 .isEqualTo(expected);
+        assertThat(callback.getAttribute(
+                BffOAuth2AuthorizationRequestRepository.CALLBACK_SIGNUP_INTENT_ATTRIBUTE))
+                .isEqualTo(Boolean.TRUE);
         verify(sessions).findBrowserSessionForEnrollment(any(byte[].class), any(Instant.class));
     }
 
