@@ -56,12 +56,14 @@ export class BffSessionService {
   private readonly http = inject(HttpClient);
   private readonly contextSubject = new BehaviorSubject<BffSessionContext | null>(null);
   private readonly identitySubject = new BehaviorSubject<BffIdentityContext | null>(null);
+  private readonly initializedSubject = new BehaviorSubject<boolean>(!environment.bffEnabled);
   private readonly contextVersionChangedSubject = new Subject<void>();
   private channel: BroadcastChannel | null = null;
   private listenersInstalled = false;
 
   readonly context$ = this.contextSubject.asObservable();
   readonly identity$ = this.identitySubject.asObservable();
+  readonly initialized$ = this.initializedSubject.asObservable();
   readonly contextVersionChanged$ = this.contextVersionChangedSubject.asObservable();
 
   get currentContext(): BffSessionContext | null {
@@ -78,12 +80,17 @@ export class BffSessionService {
   }
 
   async initialize(): Promise<void> {
-    if (!environment.bffEnabled) return;
+    if (!environment.bffEnabled) {
+      this.initializedSubject.next(true);
+      return;
+    }
     this.installCrossTabSynchronization();
     try {
       await firstValueFrom(this.ensureCsrf().pipe(switchMap(() => this.refreshContext())));
     } catch {
       this.clearContext();
+    } finally {
+      this.initializedSubject.next(true);
     }
   }
 
