@@ -153,4 +153,44 @@ class BrowserSessionControllerTest {
         request.setCookies(new Cookie(COOKIE_NAME, COOKIE_VALUE));
         return request;
     }
+    @Test
+    void customerSignupIntentUsesTheKeycloakRegistrationPrompt() {
+        BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
+        BrowserSessionController controller = controller(sessions);
+        Instant now = Instant.now();
+        when(sessions.findBrowserSessionForEnrollment(any(byte[].class), any(Instant.class)))
+                .thenReturn(Optional.of(new BrowserSessionRecord(
+                        UUID.randomUUID(), new byte[32], UUID.randomUUID(), 3,
+                        now.minusSeconds(60), now.minusSeconds(30), now.plusSeconds(3600), null)));
+        MockHttpServletRequest signupRequest = request();
+        signupRequest.setParameter("intent", "SIGN_UP");
+
+        var response = controller.authorizeAccount(
+                new BrowserSessionController.AccountAuthorizationRequest(
+                        BrowserSessionController.AccountRealm.CUSTOMER), signupRequest);
+
+        assertThat(response.getBody().authorizationPath())
+                .isEqualTo("/oauth2/authorization/customer-bff?prompt=create");
+    }
+
+    @Test
+    void signupIntentIsRejectedForStaffRealm() {
+        BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
+        BrowserSessionController controller = controller(sessions);
+        Instant now = Instant.now();
+        when(sessions.findBrowserSessionForEnrollment(any(byte[].class), any(Instant.class)))
+                .thenReturn(Optional.of(new BrowserSessionRecord(
+                        UUID.randomUUID(), new byte[32], UUID.randomUUID(), 3,
+                        now.minusSeconds(60), now.minusSeconds(30), now.plusSeconds(3600), null)));
+        MockHttpServletRequest signupRequest = request();
+        signupRequest.setParameter("intent", "SIGN_UP");
+
+        assertThatThrownBy(() -> controller.authorizeAccount(
+                new BrowserSessionController.AccountAuthorizationRequest(
+                        BrowserSessionController.AccountRealm.STAFF), signupRequest))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST));
+    }
+
+
 }
