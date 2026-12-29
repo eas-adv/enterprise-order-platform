@@ -2,6 +2,7 @@ package com.easadv.enterpriseorderplatform.sessions.api;
 
 import com.easadv.enterpriseorderplatform.security.BffSessionCookieCodec;
 import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
+import com.easadv.enterpriseorderplatform.sessions.application.BrowserAccountLifecycleService;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccount;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
@@ -21,6 +22,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -94,15 +96,44 @@ class BrowserSessionControllerTest {
     }
 
     @Test
+    void accountRemovalQueuesProviderRevocationAndReturnsAcceptedContext() {
+        BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
+        BrowserAccountLifecycleService lifecycle = mock(BrowserAccountLifecycleService.class);
+        BrowserSessionController controller = new BrowserSessionController(
+                sessions, new BffSessionCookieCodec(COOKIE_NAME, false), lifecycle);
+        UUID browserId = UUID.randomUUID();
+        UUID activeAccountId = UUID.randomUUID();
+        UUID removedAccountId = UUID.randomUUID();
+        BrowserSessionContext context = new BrowserSessionContext(browserId, activeAccountId, 5,
+                Instant.now().plusSeconds(3600), List.of(
+                new BrowserSessionAccount(activeAccountId, "https://issuer.example/realms/staff",
+                        "staff", "ACTIVE", Instant.now().minusSeconds(10),
+                        Instant.now().plusSeconds(300), true),
+                new BrowserSessionAccount(removedAccountId, "https://issuer.example/realms/staff",
+                        "staff", "REVOCATION_PENDING", Instant.now().minusSeconds(20),
+                        Instant.now().plusSeconds(300), false)));
+        when(lifecycle.removeAccount(any(byte[].class), eq(removedAccountId), any(Instant.class))).thenReturn(true);
+        when(sessions.getContext(any(byte[].class), any(Instant.class))).thenReturn(Optional.of(context));
+
+        var response = controller.removeAccount(removedAccountId, request());
+
+        assertThat(response.getStatusCode().value()).isEqualTo(202);
+        assertThat(response.getBody().accounts()).hasSize(2);
+        verify(lifecycle).removeAccount(any(byte[].class), eq(removedAccountId), any(Instant.class));
+    }
+
+    @Test
     void logoutRevokesLocalSessionAndClearsTheOpaqueCookie() {
         BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
-        BrowserSessionController controller = controller(sessions);
-        when(sessions.revokeLocalBrowserSession(any(byte[].class), any(Instant.class))).thenReturn(true);
+        BrowserAccountLifecycleService lifecycle = mock(BrowserAccountLifecycleService.class);
+        BrowserSessionController controller = new BrowserSessionController(
+                sessions, new BffSessionCookieCodec(COOKIE_NAME, false), lifecycle);
+        when(lifecycle.logoutAll(any(byte[].class), any(Instant.class))).thenReturn(true);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
         controller.logout(request(), response);
 
-        verify(sessions).revokeLocalBrowserSession(any(byte[].class), any(Instant.class));
+        verify(lifecycle).logoutAll(any(byte[].class), any(Instant.class));
         assertThat(response.getHeaders("Set-Cookie").toString()).contains(COOKIE_NAME).contains("Max-Age=0");
     }
 
@@ -114,7 +145,7 @@ class BrowserSessionControllerTest {
     }
 
     private static BrowserSessionController controller(BrowserSessionApplicationService sessions) {
-        return new BrowserSessionController(sessions, new BffSessionCookieCodec(COOKIE_NAME, false));
+        return new BrowserSessionController(sessions, new BffSessionCookieCodec(COOKIE_NAME, false), mock(BrowserAccountLifecycleService.class));
     }
 
     private static MockHttpServletRequest request() {

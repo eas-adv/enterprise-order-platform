@@ -100,15 +100,19 @@ Do not request `offline_access`, change realm/client scope assignments, or alter
 The following operations are distinct:
 
 1. **Switch active account:** changes only the active account; other registered account sessions remain available.
-2. **Remove one account:** must terminate/revoke that account's provider-side session/token as supported, delete its server-side token material, and remove its registry entry. It must not terminate another retained account.
-3. **Global logout:** invalidates the application browser session, removes all account token material, and performs the approved provider-side termination/revocation behavior for all associated accounts.
+2. **Remove one account:** marks only that account `REVOCATION_PENDING`, prevents further BFF use/refresh, and switches the active context to another ACTIVE account where possible. Encrypted token material and the account row are deleted only after exact provider-session revocation is confirmed.
+3. **Global logout:** immediately invalidates the browser session and cookie, marks every associated account `REVOCATION_PENDING`, and queues targeted provider-session cleanup. Provider token material remains encrypted and inaccessible until the provider confirms removal; the worker then deletes it.
 4. **Provider-initiated logout/expiry:** the BFF detects failed refresh or invalid session state and marks the affected account as requiring authentication without silently switching to another identity.
 
-**Mandatory implementation gate:** the POC's RFC 7009 revocation request returned success while Keycloak's Admin API still reported one offline session for the removed account. Therefore no account-specific revocation algorithm is selected or accepted here. Implement the candidate only behind tests and fail-closed behavior; before enabling account removal in the application, demonstrate targeted revocation of exactly the intended account/session and prove that another account in the same realm remains refreshable and usable. Do not treat HTTP 200 from the revocation endpoint as sufficient proof.
+**Implemented local lifecycle:** `DELETE /bff/accounts/{accountId}` returns HTTP 202 while targeted provider cleanup is pending and fails closed with HTTP 503 unless provider revocation is explicitly enabled. `POST /bff/logout` invalidates the local browser session immediately and queues all provider sessions even if Keycloak is unavailable. The durable worker uses a database lease and bounded retry; it never deletes encrypted tokens before provider-side confirmation.
 
-**Documented candidate for in-project integration verification — not yet validated:** Keycloak's Admin REST API documents `GET /admin/realms/{realm}/users/{user-id}/offline-sessions/{clientUuid}`, which lists offline sessions for a specific user and client, and `DELETE /admin/realms/{realm}/sessions/{session}?isOffline=true`, which removes one identified offline session. The returned `UserSessionRepresentation` includes `id` and `userId`. A possible targeted flow is to resolve the user from the validated `(iss, sub)`, list sessions for the exact BFF client, correlate the exact session ID to the account entry, delete only that session with `isOffline=true`, then verify its absence and verify another same-realm account still refreshes. The correlation step, exact behavior on Keycloak 26.8.3, required least-privilege Admin API permissions, and effects on other browser sessions remain unproven. Do not substitute the per-user logout or realm-wide logout endpoints: those are broader operations.
+**Implemented Keycloak online-session adapter — not enabled or live-validated:** the OIDC callback persists the validated Keycloak `sid`. The adapter looks up the exact user's sessions, matches `sid`, `userId` and the BFF client, calls `DELETE /admin/realms/{realm}/sessions/{session}`, then re-reads the user's sessions and confirms that the BFF client session is absent. It does not call user-wide, client-wide or realm-wide logout. No `offline_access` scope is requested.
 
-References: [Keycloak 26.8.3 `RealmAdminResource` API](https://www.keycloak.org/docs-api/latest/javadocs/org/keycloak/services/resources/admin/RealmAdminResource.html), [Keycloak 26.8.3 `UserResource` API](https://www.keycloak.org/docs-api/latest/javadocs/org/keycloak/services/resources/admin/UserResource.html), [Keycloak Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html).
+**Mandatory security limitation:** Keycloak's `RealmAdminResource.deleteSession` implementation calls `auth.users().requireManage()`; this requires realm-level user-management permission. No `manage-users`/Users.manage permission has been granted or configured. The provider-revocation feature flag remains disabled by default, and account removal returns HTTP 503 until a least-privilege permission decision is explicitly approved. Do not grant the broad permission without that approval. Global logout remains locally effective while provider cleanup stays queued.
+
+The targeted DELETE removes the exact Keycloak user session, which may also terminate other client sessions attached to that same user session. Its effects on non-EOP clients and the isolation of another same-realm EOP user must be verified against Keycloak 26.8.3 before enabling the feature. Automated HTTP tests are not live provider acceptance evidence.
+
+References: [Keycloak 26.8.3 RealmAdminResource API](https://www.keycloak.org/docs-api/latest/javadocs/org/keycloak/services/resources/admin/RealmAdminResource.html), [Keycloak Admin REST API](https://www.keycloak.org/docs-api/latest/rest-api/index.html).
 
 ### 7. Cookie, CSRF, CORS, and deployment
 
@@ -152,6 +156,20 @@ The second delivery adds the account-enrollment path without replacing the curre
 - No `offline_access` scope was added and no Keycloak realm/client configuration was changed.
 
 **Validation status:** source and automated tests are committed; local execution remains deferred until all six deliveries are implemented. This is not live Keycloak 26.8.3 acceptance evidence. Gate A remains open until two or more same-realm Staff sessions are demonstrated to refresh independently; Gates C–F remain open.
+
+### Delivery 3 — account lifecycle and targeted provider-session revocation
+
+The third delivery implements local account removal, global logout, and a durable provider-revocation queue:
+- OIDC callback now requires a Keycloak UUID `sid` claim and persists it with the account record. Raw access/refresh tokens remain encrypted; session identifiers are redacted from record/task string representations.
+- Migration V15 adds the provider session identifier, revocation lease, retry schedule, and `REVOCATION_PENDING` lifecycle state.
+- `DELETE /bff/accounts/{accountId}` disables the account immediately, switches the active identity to another usable account when possible, increments `contextVersion`, and returns HTTP 202 while provider revocation is pending. It returns HTTP 503 unless provider revocation is explicitly enabled.
+- `POST /bff/logout` immediately revokes the browser cookie/session and queues all account sessions for provider cleanup. The local browser session cannot be reused even if Keycloak is temporarily unavailable.
+- A multi-instance-safe worker claims one account at a time with `SKIP LOCKED` leases, retries with bounded exponential backoff (30 seconds through 15 minutes), and deletes encrypted token material/account rows only after the exact provider session is confirmed absent.
+- The Keycloak adapter resolves the exact user session from validated `(iss, sub, client_id, sid)`, deletes only that session, and verifies that the BFF client session is absent. It does not call user-wide, client-wide, or realm-wide logout. No `offline_access` scope was added.
+
+**Mandatory security limitation:** Keycloak's Admin REST implementation of `DELETE /admin/realms/{realm}/sessions/{session}` calls `auth.users().requireManage()` (realm-level user-management authority). No `manage-users`/Users.manage permission was granted or configured. The provider-revocation feature flag therefore remains disabled by default; account removal fails closed until a least-privilege authorization decision is explicitly approved. Global logout still invalidates the local browser session immediately and retains encrypted provider cleanup work. The adapter is code/test coverage, not proof of live Keycloak 26.8.3 revocation.
+
+**Validation status:** source and automated tests are committed; local execution remains deferred until all six deliveries are implemented. Gate C remains open pending the required permission decision and live isolation proof. Gate A remains open pending same-realm independent refresh proof.
 
 ## Required implementation acceptance gates
 

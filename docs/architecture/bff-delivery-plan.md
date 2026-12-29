@@ -4,7 +4,7 @@
 - Target branch: `main` only; no feature branches.
 - Implement and review each delivery in GitHub before starting the next.
 - User-requested local build/test execution is deferred until all six deliveries are implemented.
-- BFF feature gates remain disabled by default. No primary Keycloak changes, no `offline_access`, no destructive user/session operations, and no claim that provider gates passed without evidence.
+- BFF feature gates remain disabled by default. No primary Keycloak configuration or user/session operation has been executed. No `offline_access` was added, and no provider gate is claimed as passed without evidence.
 
 ## Delivery status
 
@@ -12,7 +12,7 @@
 |---|---|---|---|
 | 1 | BFF HTTP session API | CSRF bootstrap, authoritative session context, safe account metadata, context-version selection, local logout | Source committed; local validation deferred |
 | 2 | Multi-account OIDC enrollment | Bind authorization transaction to existing browser session; add another identity without replacing the first; duplicate-principal handling | Source committed; local validation deferred; live Keycloak acceptance pending |
-| 3 | Provider lifecycle and authorization | Same-realm session policy, cross-realm authorization matrix, targeted account revocation, global provider logout | Pending; requires provider evidence and explicit policy decision |
+| 3 | Provider lifecycle and authorization | Same-realm session policy, cross-realm authorization matrix, targeted account revocation, global provider logout | Source committed; local validation deferred; admin permission decision and live Keycloak proof pending |
 | 4 | Angular BFF integration | Session bootstrap, account selector, cross-tab synchronization, stale-request rejection, direct-OIDC migration | Pending |
 | 5 | Security and operations | Key management, restart recovery, cleanup, CSRF/cookie/CORS/headers, telemetry, concurrency and multi-instance readiness | Pending |
 | 6 | Migration and acceptance | Signup/Signin continuity, staged cutover, regression suite, browser acceptance, rollback, ADR 0013 supersession | Pending |
@@ -22,8 +22,8 @@
 - `GET /bff/csrf`: materializes and returns the Spring Security CSRF token and header metadata; does not require an authenticated browser session.
 - `GET /bff/session`: returns browser session ID, active account ID, context version, expiry and non-secret account metadata. It never returns subject identifiers, token values, ciphertext or cookie material.
 - `POST /bff/accounts/select`: selects a registered account using optimistic context-version control; stale requests return HTTP 409.
-- `POST /bff/logout`: revokes the local BFF browser session and clears the opaque cookie. This is not provider-side Keycloak logout.
-- State-changing routes remain behind the BFF CSRF and origin filters. Only the CSRF bootstrap GET is explicitly permitted without authentication.
+- `POST /bff/logout`: immediately revokes the local BFF browser session, queues each exact provider session for asynchronous cleanup, and clears the opaque cookie. Provider cleanup is not claimed complete until Keycloak confirms the targeted session is absent.
+- Session-management routes validate the opaque cookie hash directly and remain behind CSRF/origin protection for state changes. Context recovery, account selection, enrollment initiation, and logout remain available even when the active account requires reauthentication.
 - All routes remain behind `app.bff.enabled=true`; no runtime feature gate was enabled.
 - Account enrollment is intentionally implemented in Delivery 2 because the current OIDC callback creates a new browser session instead of attaching a second identity to an existing session.
 
@@ -49,3 +49,16 @@ Implementation status is not acceptance evidence. Each gate remains open until t
 - No `offline_access` scope or primary Keycloak configuration changes were introduced.
 - Local build/test execution remains deferred. Automated tests were added for request binding, explicit login prompt, same-origin authorization navigation, callback enrollment, and reauthentication without duplicate account rows.
 - This implementation does not prove independent same-realm Keycloak refresh or provider-side revocation; Gate A and Gate C remain open.
+
+## Delivery 3 — account lifecycle and provider revocation
+
+- Persist the validated Keycloak OIDC `sid` on every BFF account. The callback fails closed if `sub` or `sid` is not a Keycloak UUID.
+- Migration V15 adds `provider_session_id`, revocation lease/retry columns, the `REVOCATION_PENDING` state and a partial work-queue index.
+- `DELETE /bff/accounts/{accountId}` disables the account locally immediately, moves the global active context to another ACTIVE account when available, and returns HTTP 202 while provider cleanup runs. It returns HTTP 503 when provider revocation is not explicitly enabled.
+- `POST /bff/logout` invalidates the local browser session/cookie immediately and queues every account for provider cleanup.
+- A leased worker uses `FOR UPDATE SKIP LOCKED`, 60-second leases, and bounded exponential retries from 30 seconds to 15 minutes. Encrypted tokens/account rows are deleted only after targeted provider-session absence is verified.
+- The Keycloak adapter uses the exact OIDC `sid`, subject and BFF client; it never calls user-wide or realm-wide logout.
+- Provider revocation is gated by `app.bff.provider-revocation.enabled=true` and separate per-realm admin service-account environment variables: `KEYCLOAK_BFF_CUSTOMER_ADMIN_CLIENT_ID`, `KEYCLOAK_BFF_CUSTOMER_ADMIN_CLIENT_SECRET`, `KEYCLOAK_BFF_STAFF_ADMIN_CLIENT_ID`, `KEYCLOAK_BFF_STAFF_ADMIN_CLIENT_SECRET`.
+- **No admin role was granted.** Keycloak's exact-session DELETE endpoint currently requires `auth.users().requireManage()`, which is broader than the previously accepted permission boundary. Do not grant realm-wide `manage-users`/Users.manage without explicit approval. The feature remains disabled until a least-privilege permission decision is made.
+- No Keycloak realm/client configuration was changed and no `offline_access` scope was introduced.
+- Local build/test execution remains deferred; automated tests cover session selection, queued revocation, lease/backoff, worker outcomes, and the Keycloak HTTP adapter. Gate C and live Keycloak acceptance remain open.

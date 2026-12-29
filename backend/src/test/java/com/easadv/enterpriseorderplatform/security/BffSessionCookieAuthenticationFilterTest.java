@@ -80,6 +80,28 @@ class BffSessionCookieAuthenticationFilterTest {
     }
 
     @Test
+    void accountRemovalCanProceedWithoutRefreshingTheCurrentlySelectedAccount() throws Exception {
+        BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
+        AccountSessionTokenRefreshService refresher = mock(AccountSessionTokenRefreshService.class);
+        BrowserSessionRecord record = sessionRecord(3);
+        when(sessions.findActiveBrowserSession(any(byte[].class), any(Instant.class)))
+                .thenReturn(Optional.of(record));
+
+        BffSessionCookieAuthenticationFilter filter = new BffSessionCookieAuthenticationFilter(
+                new BffSessionCookieCodec(COOKIE_NAME, false), sessions, provider(refresher));
+        MockHttpServletRequest request = request();
+        request.setMethod("DELETE");
+        request.setServletPath("/bff/accounts/" + UUID.randomUUID());
+        AtomicBoolean chainInvoked = new AtomicBoolean();
+
+        filter.doFilter(request, new MockHttpServletResponse(), chain(chainInvoked));
+
+        assertThat(chainInvoked).isTrue();
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
+        verifyNoInteractions(refresher);
+    }
+
+    @Test
     void doesNotAuthenticateAContextThatChangedDuringTokenRefresh() throws Exception {
         BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
         AccountSessionTokenRefreshService refresher = mock(AccountSessionTokenRefreshService.class);

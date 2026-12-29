@@ -10,10 +10,10 @@ public record BrowserSessionContext(
         Instant expiresAt, List<BrowserSessionAccount> accounts
 ) {
     public BrowserSessionContext {
-        if (browserSessionId == null || activeAccountId == null || contextVersion < 1
-                || expiresAt == null || accounts == null
-                || accounts.stream().noneMatch(account -> account.active()
-                    && account.accountId().equals(activeAccountId))) {
+        if (browserSessionId == null || contextVersion < 1 || expiresAt == null || accounts == null
+                || (activeAccountId == null && accounts.stream().anyMatch(BrowserSessionAccount::active))
+                || (activeAccountId != null && accounts.stream().noneMatch(account -> account.active()
+                    && account.accountId().equals(activeAccountId)))) {
             throw new IllegalArgumentException("Invalid browser session context");
         }
         accounts = List.copyOf(accounts);

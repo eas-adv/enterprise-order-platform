@@ -14,13 +14,24 @@ public record AccountSessionCredentials(
         byte[] accessToken,
         byte[] refreshToken,
         Instant accessTokenExpiresAt,
-        Instant refreshTokenExpiresAt
+        Instant refreshTokenExpiresAt,
+        String providerSessionId
 ) {
+    public AccountSessionCredentials(
+            String issuer, String subject, String clientId, String realm,
+            byte[] accessToken, byte[] refreshToken,
+            Instant accessTokenExpiresAt, Instant refreshTokenExpiresAt
+    ) {
+        this(issuer, subject, clientId, realm, accessToken, refreshToken,
+                accessTokenExpiresAt, refreshTokenExpiresAt, null);
+    }
+
     public AccountSessionCredentials {
         if (blank(issuer) || blank(subject) || blank(clientId) || blank(realm)
                 || accessToken == null || accessToken.length == 0
                 || refreshToken == null || refreshToken.length == 0
-                || accessTokenExpiresAt == null) {
+                || accessTokenExpiresAt == null
+                || (providerSessionId != null && !providerSessionId.matches("[A-Fa-f0-9-]{36}"))) {
             throw new IllegalArgumentException("Invalid authenticated account credentials");
         }
         accessToken = accessToken.clone();

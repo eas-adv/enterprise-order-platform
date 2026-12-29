@@ -18,7 +18,7 @@ class FlywayPostgreSQLIntegrationTest {
   Flyway flyway=Flyway.configure().dataSource(POSTGRES.getJdbcUrl(),POSTGRES.getUsername(),POSTGRES.getPassword())
    .locations("classpath:db/migration").load();
   flyway.migrate();
-  assertEquals(14,flyway.info().applied().length,"All global migrations through the provider refresh rejection cooldown V14 must be applied");
+  assertEquals(15,flyway.info().applied().length,"All global migrations through provider session revocation V15 must be applied");
   String query="""
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
    ('identity','customers','catalog','inventory','orders','processing','notifications','audit','sessions')

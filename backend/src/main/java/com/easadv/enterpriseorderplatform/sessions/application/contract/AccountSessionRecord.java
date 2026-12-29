@@ -17,19 +17,37 @@ public record AccountSessionRecord(
         Instant accessTokenExpiresAt,
         Instant refreshTokenExpiresAt,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        String providerSessionId
 ) {
+    public AccountSessionRecord(
+            UUID id, UUID browserSessionId, String issuer, String subject, String clientId, String realm,
+            byte[] accessTokenCiphertext, byte[] refreshTokenCiphertext, String encryptionKeyId,
+            Instant accessTokenExpiresAt, Instant refreshTokenExpiresAt, Instant createdAt, Instant updatedAt
+    ) {
+        this(id, browserSessionId, issuer, subject, clientId, realm,
+                accessTokenCiphertext, refreshTokenCiphertext, encryptionKeyId,
+                accessTokenExpiresAt, refreshTokenExpiresAt, createdAt, updatedAt, null);
+    }
+
     public AccountSessionRecord {
         if (id == null || browserSessionId == null || blank(issuer) || blank(subject)
                 || blank(clientId) || blank(realm) || accessTokenCiphertext == null
                 || accessTokenCiphertext.length == 0 || refreshTokenCiphertext == null
                 || refreshTokenCiphertext.length == 0 || blank(encryptionKeyId)
                 || accessTokenExpiresAt == null || createdAt == null || updatedAt == null
-                || updatedAt.isBefore(createdAt)) {
+                || updatedAt.isBefore(createdAt)
+                || (providerSessionId != null && !providerSessionId.matches("[A-Fa-f0-9-]{36}"))) {
             throw new IllegalArgumentException("Invalid account session record");
         }
         accessTokenCiphertext = accessTokenCiphertext.clone();
         refreshTokenCiphertext = refreshTokenCiphertext.clone();
+    }
+
+    @Override
+    public String toString() {
+        return "AccountSessionRecord[id=" + id + ", browserSessionId=" + browserSessionId
+                + ", providerIdentity=<redacted>, tokenMaterial=<redacted>, providerSessionId=<redacted>]";
     }
 
     @Override

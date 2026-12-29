@@ -2,6 +2,7 @@ package com.easadv.enterpriseorderplatform.sessions.api;
 
 import com.easadv.enterpriseorderplatform.security.BffSessionCookieCodec;
 import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
+import com.easadv.enterpriseorderplatform.sessions.application.BrowserAccountLifecycleService;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -33,10 +34,16 @@ public class BrowserSessionController {
 
     private final BrowserSessionApplicationService sessions;
     private final BffSessionCookieCodec cookieCodec;
+    private final BrowserAccountLifecycleService accountLifecycle;
 
-    public BrowserSessionController(BrowserSessionApplicationService sessions, BffSessionCookieCodec cookieCodec) {
+    public BrowserSessionController(
+            BrowserSessionApplicationService sessions,
+            BffSessionCookieCodec cookieCodec,
+            BrowserAccountLifecycleService accountLifecycle
+    ) {
         this.sessions = sessions;
         this.cookieCodec = cookieCodec;
+        this.accountLifecycle = accountLifecycle;
     }
 
     @GetMapping("/csrf")
@@ -104,13 +111,43 @@ public class BrowserSessionController {
         }
     }
 
+    @DeleteMapping("/accounts/{accountId}")
+    @SecurityRequirement(name = "bffSessionCookie")
+    @Operation(summary = "Remove one registered account", description = "Immediately disables the account in this browser session and queues exact provider-session revocation. The account and encrypted tokens are deleted only after Keycloak confirms that the targeted session is absent.")
+    public ResponseEntity<BrowserSessionContext> removeAccount(
+            @PathVariable("accountId") UUID accountId, HttpServletRequest request) {
+        byte[] cookieHash = requireCookieHash(request);
+        try {
+            Instant now = Instant.now();
+            boolean queued;
+            try {
+                queued = accountLifecycle.removeAccount(cookieHash, accountId, now);
+            } catch (BrowserAccountLifecycleService.ProviderRevocationUnavailableException unavailable) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Targeted provider-session revocation is not configured");
+            }
+            BrowserSessionContext context = sessions.getContext(cookieHash, Instant.now())
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+            boolean alreadyPending = context.accounts().stream().anyMatch(account ->
+                    account.accountId().equals(accountId) && "REVOCATION_PENDING".equals(account.status()));
+            if (!queued && !alreadyPending) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND,
+                        "Account is not registered in this browser session");
+            }
+            return ResponseEntity.status(HttpStatus.ACCEPTED)
+                    .cacheControl(CacheControl.noStore()).body(context);
+        } finally {
+            Arrays.fill(cookieHash, (byte) 0);
+        }
+    }
+
     @PostMapping("/logout")
     @SecurityRequirement(name = "bffSessionCookie")
-    @Operation(summary = "Revoke the local BFF browser session", description = "Invalidates the opaque application session and clears its cookie. Provider-side Keycloak revocation is a separate lifecycle gate and is not implied by this local operation.")
+    @Operation(summary = "Revoke the local BFF browser session", description = "Immediately invalidates the local browser session and cookie, marks all accounts pending, and queues exact provider-session cleanup. Provider-side deletion completes asynchronously after Keycloak confirms the targeted sessions are absent.")
     public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
         Optional<byte[]> cookieHash = cookieCodec.hashFrom(request);
         try {
-            cookieHash.ifPresent(hash -> sessions.revokeLocalBrowserSession(hash, Instant.now()));
+            cookieHash.ifPresent(hash -> accountLifecycle.logoutAll(hash, Instant.now()));
         } finally {
             cookieHash.ifPresent(hash -> Arrays.fill(hash, (byte) 0));
             cookieCodec.clear(response);

@@ -121,6 +121,7 @@ final class BffSessionCookieAuthenticationFilter extends OncePerRequestFilter {
                 || "/bff/session".equals(path)
                 || "/bff/accounts/authorize".equals(path)
                 || "/bff/accounts/select".equals(path)
+                || (request.getMethod().equalsIgnoreCase("DELETE") && path.startsWith("/bff/accounts/"))
                 || "/bff/logout".equals(path);
     }
 

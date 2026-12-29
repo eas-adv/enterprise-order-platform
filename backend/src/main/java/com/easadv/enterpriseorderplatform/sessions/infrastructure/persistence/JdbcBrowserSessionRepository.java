@@ -2,6 +2,7 @@ package com.easadv.enterpriseorderplatform.sessions.infrastructure.persistence;
 
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRefreshLease;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRevocationTask;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccount;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccountIdentity;
@@ -83,13 +84,6 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 WHERE browser.cookie_hash = ?
                   AND browser.revoked_at IS NULL
                   AND browser.expires_at > ?
-                  AND browser.active_account_id IS NOT NULL
-                  AND EXISTS (
-                      SELECT 1 FROM sessions.account_session account
-                      WHERE account.id = browser.active_account_id
-                        AND account.browser_session_id = browser.id
-                        AND account.status <> 'REVOKED'
-                  )
                 """, (rs, row) -> mapBrowserSession(rs),
                 cookieHash.clone(), timestamp(now)).stream().findFirst();
     }
@@ -127,7 +121,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 )
                 UPDATE sessions.account_session account
                 SET access_token_ciphertext = ?, refresh_token_ciphertext = ?,
-                    encryption_key_id = ?, access_token_expires_at = ?,
+                    encryption_key_id = ?, provider_session_id = ?, access_token_expires_at = ?,
                     refresh_token_expires_at = ?, status = 'ACTIVE',
                     refresh_lease_id = NULL, refresh_lease_until = NULL,
                     provider_rejection_count = 0, provider_retry_after = NULL,
@@ -141,7 +135,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 """,
                 account.browserSessionId(), timestamp(now),
                 account.accessTokenCiphertext(), account.refreshTokenCiphertext(),
-                account.encryptionKeyId(), timestamp(account.accessTokenExpiresAt()),
+                account.encryptionKeyId(), account.providerSessionId(), timestamp(account.accessTokenExpiresAt()),
                 timestamp(account.refreshTokenExpiresAt()), timestamp(now),
                 account.id(), account.issuer(), account.subject(),
                 expectedRowVersion, timestamp(now)) == 1;
@@ -151,8 +145,8 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
     public List<BrowserSessionAccount> findAccounts(
             UUID browserSessionId, UUID activeAccountId, Instant now
     ) {
-        if (browserSessionId == null || activeAccountId == null || now == null) {
-            throw new IllegalArgumentException("Browser session, active account and current time are required");
+        if (browserSessionId == null || now == null) {
+            throw new IllegalArgumentException("Browser session and current time are required");
         }
         return jdbc.query("""
                 SELECT account.id, account.issuer, account.realm, account.status,
@@ -180,24 +174,33 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
             throw new IllegalArgumentException("Account session and current time are required");
         }
         return jdbc.update("""
-                INSERT INTO sessions.account_session
-                    (id, browser_session_id, issuer, subject, client_id, realm,
-                     access_token_ciphertext, refresh_token_ciphertext, encryption_key_id,
-                     access_token_expires_at, refresh_token_expires_at, status,
-                     created_at, updated_at)
-                SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?
-                FROM sessions.browser_session browser
-                WHERE browser.id = ?
-                  AND browser.revoked_at IS NULL
-                  AND browser.expires_at > ?
-                FOR UPDATE OF browser
-                ON CONFLICT (browser_session_id, issuer, subject) DO NOTHING
+                WITH inserted AS (
+                    INSERT INTO sessions.account_session (
+                        id, browser_session_id, issuer, subject, client_id, realm,
+                        access_token_ciphertext, refresh_token_ciphertext, encryption_key_id, provider_session_id,
+                        access_token_expires_at, refresh_token_expires_at, status, created_at, updated_at
+                    )
+                    SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, ?
+                    FROM sessions.browser_session browser
+                    WHERE browser.id = ?
+                      AND browser.revoked_at IS NULL
+                      AND browser.expires_at > ?
+                    FOR UPDATE OF browser
+                    ON CONFLICT (browser_session_id, issuer, subject) DO NOTHING
+                    RETURNING browser_session_id
+                )
+                UPDATE sessions.browser_session browser
+                SET context_version = CASE WHEN browser.context_version > 0
+                                           THEN browser.context_version + 1
+                                           ELSE browser.context_version END,
+                    row_version = browser.row_version + 1
+                FROM inserted
+                WHERE browser.id = inserted.browser_session_id
                 """,
                 account.id(), account.browserSessionId(), account.issuer(), account.subject(),
                 account.clientId(), account.realm(), account.accessTokenCiphertext(),
-                account.refreshTokenCiphertext(), account.encryptionKeyId(),
-                timestamp(account.accessTokenExpiresAt()),
-                timestamp(account.refreshTokenExpiresAt()),
+                account.refreshTokenCiphertext(), account.encryptionKeyId(), account.providerSessionId(),
+                timestamp(account.accessTokenExpiresAt()), timestamp(account.refreshTokenExpiresAt()),
                 timestamp(account.createdAt()), timestamp(account.updatedAt()),
                 account.browserSessionId(), timestamp(now)) == 1;
     }
@@ -233,18 +236,161 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
     }
 
     @Override
-    public boolean revoke(UUID browserSessionId, Instant revokedAt) {
-        if (browserSessionId == null || revokedAt == null) {
-            throw new IllegalArgumentException("Session id and revocation time are required");
+    public boolean markAccountRevocationPending(UUID browserSessionId, UUID accountSessionId, Instant now) {
+        if (browserSessionId == null || accountSessionId == null || now == null) {
+            throw new IllegalArgumentException("Browser session, account and current time are required");
         }
-        return jdbc.update("""
-                UPDATE sessions.browser_session
+        return jdbc.query("""
+                WITH locked_browser AS (
+                    SELECT id, active_account_id
+                    FROM sessions.browser_session
+                    WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
+                    FOR UPDATE
+                ),
+                target AS (
+                    SELECT account.id, account.browser_session_id
+                    FROM sessions.account_session account
+                    JOIN locked_browser browser ON browser.id = account.browser_session_id
+                    WHERE account.id = ?
+                      AND account.status IN ('ACTIVE', 'REAUTH_REQUIRED')
+                    FOR UPDATE OF account
+                ),
+                fallback AS (
+                    SELECT candidate.id
+                    FROM sessions.account_session candidate
+                    JOIN target ON target.browser_session_id = candidate.browser_session_id
+                    WHERE candidate.id <> target.id AND candidate.status = 'ACTIVE'
+                    ORDER BY candidate.created_at, candidate.id
+                    LIMIT 1
+                ),
+                marked AS (
+                    UPDATE sessions.account_session account
+                    SET status = 'REVOCATION_PENDING',
+                        refresh_lease_id = NULL, refresh_lease_until = NULL,
+                        provider_retry_after = NULL,
+                        revocation_lease_id = NULL, revocation_lease_until = NULL,
+                        revocation_attempt_count = 0, revocation_next_attempt_at = ?,
+                        updated_at = ?, row_version = row_version + 1
+                    FROM target
+                    WHERE account.id = target.id
+                    RETURNING account.id, account.browser_session_id
+                )
+                UPDATE sessions.browser_session browser
+                SET active_account_id = CASE
+                        WHEN browser.active_account_id = marked.id
+                        THEN (SELECT id FROM fallback)
+                        ELSE browser.active_account_id
+                    END,
+                    context_version = context_version + 1,
+                    row_version = row_version + 1,
+                    last_seen_at = GREATEST(last_seen_at, ?)
+                FROM marked
+                WHERE browser.id = marked.browser_session_id
+                """, rs -> rs.next(), browserSessionId, timestamp(now), accountSessionId,
+                timestamp(now), timestamp(now), timestamp(now));
+    }
+
+    @Override
+    public boolean revokeBrowserSessionAndMarkAccountsPending(UUID browserSessionId, Instant revokedAt) {
+        if (browserSessionId == null || revokedAt == null) {
+            throw new IllegalArgumentException("Browser session and revocation time are required");
+        }
+        return jdbc.query("""
+                WITH locked_browser AS (
+                    SELECT id
+                    FROM sessions.browser_session
+                    WHERE id = ? AND revoked_at IS NULL
+                    FOR UPDATE
+                ),
+                marked AS (
+                    UPDATE sessions.account_session account
+                    SET status = 'REVOCATION_PENDING',
+                        refresh_lease_id = NULL, refresh_lease_until = NULL,
+                        provider_retry_after = NULL,
+                        revocation_lease_id = NULL, revocation_lease_until = NULL,
+                        revocation_attempt_count = 0, revocation_next_attempt_at = ?,
+                        updated_at = ?, row_version = row_version + 1
+                    FROM locked_browser browser
+                    WHERE account.browser_session_id = browser.id
+                      AND account.status IN ('ACTIVE', 'REAUTH_REQUIRED')
+                    RETURNING account.id
+                )
+                UPDATE sessions.browser_session browser
                 SET revoked_at = ?, active_account_id = NULL,
                     context_version = context_version + 1,
                     row_version = row_version + 1
-                WHERE id = ? AND revoked_at IS NULL
-                """, timestamp(revokedAt), browserSessionId) == 1;
+                FROM locked_browser
+                WHERE browser.id = locked_browser.id
+                """, rs -> rs.next(), browserSessionId,
+                timestamp(revokedAt), timestamp(revokedAt), timestamp(revokedAt));
     }
+
+    @Override
+    public Optional<AccountSessionRevocationTask> claimNextAccountRevocation(
+            UUID leaseId, Instant now, Instant leaseUntil
+    ) {
+        if (leaseId == null || now == null || leaseUntil == null || !leaseUntil.isAfter(now)) {
+            throw new IllegalArgumentException("A valid provider-revocation lease is required");
+        }
+        return jdbc.query("""
+                WITH candidate AS (
+                    SELECT id
+                    FROM sessions.account_session
+                    WHERE status = 'REVOCATION_PENDING'
+                      AND (revocation_next_attempt_at IS NULL OR revocation_next_attempt_at <= ?)
+                      AND (revocation_lease_id IS NULL OR revocation_lease_until <= ?)
+                    ORDER BY COALESCE(revocation_next_attempt_at, created_at), created_at, id
+                    LIMIT 1
+                    FOR UPDATE SKIP LOCKED
+                )
+                UPDATE sessions.account_session account
+                SET revocation_lease_id = ?, revocation_lease_until = ?,
+                    row_version = row_version + 1
+                FROM candidate
+                WHERE account.id = candidate.id
+                RETURNING account.id, account.browser_session_id, account.issuer,
+                    account.subject, account.client_id, account.realm, account.provider_session_id,
+                    account.revocation_lease_id, account.row_version
+                """, (rs, row) -> new AccountSessionRevocationTask(
+                rs.getObject("id", UUID.class), rs.getObject("browser_session_id", UUID.class),
+                rs.getString("issuer"), rs.getString("subject"), rs.getString("client_id"),
+                rs.getString("realm"), rs.getString("provider_session_id"),
+                rs.getObject("revocation_lease_id", UUID.class), rs.getLong("row_version")),
+                timestamp(now), timestamp(now), leaseId, timestamp(leaseUntil));
+    }
+
+    @Override
+    public boolean completeAccountRevocation(AccountSessionRevocationTask task, Instant revokedAt) {
+        if (task == null || revokedAt == null) {
+            throw new IllegalArgumentException("Revocation task and completion time are required");
+        }
+        return jdbc.update("""
+                DELETE FROM sessions.account_session
+                WHERE id = ? AND browser_session_id = ?
+                  AND status = 'REVOCATION_PENDING'
+                  AND revocation_lease_id = ? AND row_version = ?
+                """, task.accountSessionId(), task.browserSessionId(),
+                task.leaseId(), task.rowVersion()) == 1;
+    }
+
+    @Override
+    public boolean deferAccountRevocation(AccountSessionRevocationTask task, Instant failedAt) {
+        if (task == null || failedAt == null) {
+            throw new IllegalArgumentException("Revocation task and failure time are required");
+        }
+        return jdbc.update("""
+                UPDATE sessions.account_session
+                SET revocation_attempt_count = LEAST(revocation_attempt_count + 1, 10),
+                    revocation_next_attempt_at = ? + make_interval(secs =>
+                        LEAST(900, (30 * power(2, LEAST(revocation_attempt_count, 5)))::integer)),
+                    revocation_lease_id = NULL, revocation_lease_until = NULL,
+                    updated_at = ?, row_version = row_version + 1
+                WHERE id = ? AND status = 'REVOCATION_PENDING'
+                  AND revocation_lease_id = ? AND row_version = ?
+                """, timestamp(failedAt), timestamp(failedAt),
+                task.accountSessionId(), task.leaseId(), task.rowVersion()) == 1;
+    }
+
 
     @Override
     public Optional<Instant> findActiveAccessTokenExpiresAt(UUID accountSessionId, Instant now) {

@@ -5,7 +5,10 @@ import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApp
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionCredentials;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.CreatedBrowserSession;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRevocationTask;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccount;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,6 +26,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.sql.Timestamp;
 import java.util.Base64;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -87,7 +91,7 @@ class JdbcBrowserSessionRepositoryTest {
         assertEquals(accountId, found.activeAccountId());
         assertEquals(1, found.contextVersion());
         assertTrue(repository.findActiveByCookieHash(cookieHash, now.plusSeconds(7200)).isEmpty());
-        assertTrue(repository.revoke(sessionId, now.plusSeconds(2)));
+        assertTrue(repository.revokeBrowserSessionAndMarkAccountsPending(sessionId, now.plusSeconds(2)));
         assertTrue(repository.findActiveByCookieHash(cookieHash, now.plusSeconds(3)).isEmpty());
         assertFalse(repository.revoke(sessionId, now.plusSeconds(4)));
     }
@@ -605,6 +609,112 @@ class JdbcBrowserSessionRepositoryTest {
         } catch (NoSuchAlgorithmException exception) {
             throw new IllegalStateException("SHA-256 is unavailable", exception);
         }
+    }
+
+    @Test
+    void accountRemovalSwitchesActiveContextAndRetriesExactProviderRevocationBeforeDeletingTokens() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID firstAccountId = UUID.randomUUID();
+        UUID secondAccountId = UUID.randomUUID();
+        UUID firstSid = UUID.randomUUID();
+        repository.create(session(sessionId, hash(41), now));
+        AccountSessionRecord first = account(firstAccountId, sessionId, now);
+        AccountSessionRecord firstWithSid = new AccountSessionRecord(
+                first.id(), first.browserSessionId(), first.issuer(), first.subject(), first.clientId(), first.realm(),
+                first.accessTokenCiphertext(), first.refreshTokenCiphertext(), first.encryptionKeyId(),
+                first.accessTokenExpiresAt(), first.refreshTokenExpiresAt(), first.createdAt(), first.updatedAt(),
+                firstSid.toString());
+        assertTrue(repository.addAccount(firstWithSid, now));
+        assertTrue(repository.addAccount(account(secondAccountId, sessionId, now.plusSeconds(1)), now));
+        assertTrue(repository.selectActiveAccount(sessionId, firstAccountId, 0, now.plusSeconds(2)));
+
+        assertTrue(repository.markAccountRevocationPending(sessionId, firstAccountId, now.plusSeconds(3)));
+        BrowserSessionRecord switched = repository.findForAccountEnrollment(
+                hash(41), now.plusSeconds(4)).orElseThrow();
+        assertEquals(secondAccountId, switched.activeAccountId());
+        assertEquals(2, switched.contextVersion());
+
+        AccountSessionRevocationTask firstLease = repository.claimNextAccountRevocation(
+                UUID.randomUUID(), now.plusSeconds(4), now.plusSeconds(70)).orElseThrow();
+        assertEquals(firstAccountId, firstLease.accountSessionId());
+        assertEquals(firstSid.toString(), firstLease.providerSessionId());
+        assertTrue(repository.deferAccountRevocation(firstLease, now.plusSeconds(5)));
+        assertTrue(repository.claimNextAccountRevocation(
+                UUID.randomUUID(), now.plusSeconds(6), now.plusSeconds(30)).isEmpty());
+
+        AccountSessionRevocationTask retry = repository.claimNextAccountRevocation(
+                UUID.randomUUID(), now.plusSeconds(36), now.plusSeconds(90)).orElseThrow();
+        assertEquals(firstAccountId, retry.accountSessionId());
+        assertTrue(repository.completeAccountRevocation(retry, now.plusSeconds(37)));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT count(*) FROM sessions.account_session WHERE id = ?",
+                Integer.class, firstAccountId));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM sessions.account_session WHERE browser_session_id = ?",
+                Integer.class, sessionId));
+    }
+
+    @Test
+    void globalLogoutRevokesBrowserCookieAndQueuesEveryProviderSessionForCleanup() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(42), now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now.plusSeconds(1)));
+
+        assertTrue(repository.revokeBrowserSessionAndMarkAccountsPending(sessionId, now.plusSeconds(2)));
+
+        assertNotNull(jdbc.queryForObject(
+                "SELECT revoked_at FROM sessions.browser_session WHERE id = ?",
+                Timestamp.class, sessionId));
+        assertEquals("REVOCATION_PENDING", jdbc.queryForObject(
+                "SELECT status FROM sessions.account_session WHERE id = ?",
+                String.class, accountId));
+        assertTrue(repository.findForAccountEnrollment(hash(42), now.plusSeconds(3)).isEmpty());
+    }
+
+    @Test
+    void removingTheOnlyActiveAccountLeavesAValidSessionWithNoActiveIdentity() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(43), now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now.plusSeconds(1)));
+
+        assertTrue(repository.markAccountRevocationPending(sessionId, accountId, now.plusSeconds(2)));
+
+        BrowserSessionRecord session = repository.findForAccountEnrollment(
+                hash(43), now.plusSeconds(3)).orElseThrow();
+        assertNull(session.activeAccountId());
+        assertEquals(2, session.contextVersion());
+        var accounts = repository.findAccounts(sessionId, null, now.plusSeconds(3));
+        assertEquals(1, accounts.size());
+        assertEquals("REVOCATION_PENDING", accounts.getFirst().status());
+        assertFalse(accounts.getFirst().active());
+        BrowserSessionContext context = new BrowserSessionContext(
+                sessionId, null, session.contextVersion(), session.expiresAt(), accounts);
+        assertNull(context.activeAccountId());
+    }
+
+    @Test
+    void addingAnotherAccountIncrementsTheGlobalContextVersionWithoutSwitchingIdentity() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID activeAccountId = UUID.randomUUID();
+        UUID addedAccountId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(44), now));
+        assertTrue(repository.addAccount(account(activeAccountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, activeAccountId, 0, now.plusSeconds(1)));
+
+        assertTrue(repository.addAccount(account(addedAccountId, sessionId, now.plusSeconds(2)), now.plusSeconds(2)));
+
+        BrowserSessionRecord context = repository.findForAccountEnrollment(
+                hash(44), now.plusSeconds(3)).orElseThrow();
+        assertEquals(2, context.contextVersion());
+        assertEquals(activeAccountId, context.activeAccountId());
     }
 
     private static BrowserSessionRecord session(UUID id, byte[] hash, Instant now) {

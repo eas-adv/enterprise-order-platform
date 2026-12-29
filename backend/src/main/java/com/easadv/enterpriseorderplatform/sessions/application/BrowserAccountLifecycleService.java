@@ -1,0 +1,74 @@
+package com.easadv.enterpriseorderplatform.sessions.application;
+
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+/**
+ * Starts provider-session revocation without holding a database transaction across provider I/O.
+ * Accounts become unusable immediately; a leased worker removes their exact Keycloak sessions
+ * and deletes encrypted token material only after provider-side absence is confirmed.
+ */
+@Service
+@ConditionalOnProperty(prefix = "app.bff", name = "enabled", havingValue = "true")
+public class BrowserAccountLifecycleService {
+
+    private final BrowserSessionRepository repository;
+    private final boolean oauth2ClientEnabled;
+    private final boolean providerRevocationEnabled;
+
+    public BrowserAccountLifecycleService(
+            BrowserSessionRepository repository,
+            @Value("${app.bff.oauth2-client.enabled:false}") boolean oauth2ClientEnabled,
+            @Value("${app.bff.provider-revocation.enabled:false}") boolean providerRevocationEnabled
+    ) {
+        this.repository = repository;
+        this.oauth2ClientEnabled = oauth2ClientEnabled;
+        this.providerRevocationEnabled = providerRevocationEnabled;
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public boolean removeAccount(byte[] cookieHash, UUID accountSessionId, Instant now) {
+        validate(cookieHash, now);
+        if (accountSessionId == null) {
+            throw new IllegalArgumentException("Account session id is required");
+        }
+        Optional<BrowserSessionRecord> session = repository.findForAccountEnrollment(cookieHash, now);
+        if (session.isEmpty()) {
+            return false;
+        }
+        if (!oauth2ClientEnabled || !providerRevocationEnabled) {
+            throw new ProviderRevocationUnavailableException(
+                    "Targeted provider-session revocation is not enabled");
+        }
+        return repository.markAccountRevocationPending(session.orElseThrow().id(), accountSessionId, now);
+    }
+
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
+    public boolean logoutAll(byte[] cookieHash, Instant now) {
+        validate(cookieHash, now);
+        Optional<BrowserSessionRecord> session = repository.findForAccountEnrollment(cookieHash, now);
+        return session.isPresent()
+                && repository.revokeBrowserSessionAndMarkAccountsPending(session.orElseThrow().id(), now);
+    }
+
+    private static void validate(byte[] cookieHash, Instant now) {
+        if (cookieHash == null || cookieHash.length != 32 || now == null) {
+            throw new IllegalArgumentException("A SHA-256 browser cookie hash and current time are required");
+        }
+    }
+
+    public static final class ProviderRevocationUnavailableException extends RuntimeException {
+        public ProviderRevocationUnavailableException(String message) {
+            super(message);
+        }
+    }
+}

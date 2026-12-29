@@ -92,6 +92,18 @@ public interface BrowserSessionRepository {
     /** Releases a lease only when the provider outcome is known not to have consumed the token. */
     boolean releaseRefreshLease(UUID accountSessionId, UUID leaseId);
 
-    /** Revokes the browser session and invalidates its active-account context atomically. */
-    boolean revoke(UUID browserSessionId, Instant revokedAt);
+    /** Marks one account pending provider revocation and selects a remaining ACTIVE account if needed. */
+    boolean markAccountRevocationPending(UUID browserSessionId, UUID accountSessionId, Instant now);
+
+    /** Revokes the browser session immediately and queues all its account provider sessions for cleanup. */
+    boolean revokeBrowserSessionAndMarkAccountsPending(UUID browserSessionId, Instant revokedAt);
+
+    /** Claims one pending provider-session revocation using a lease, safe across application instances. */
+    Optional<AccountSessionRevocationTask> claimNextAccountRevocation(UUID leaseId, Instant now, Instant leaseUntil);
+
+    /** Deletes token material and the account row only after targeted provider-session revocation succeeds. */
+    boolean completeAccountRevocation(AccountSessionRevocationTask task, Instant revokedAt);
+
+    /** Releases a failed revocation lease and schedules bounded exponential retry. */
+    boolean deferAccountRevocation(AccountSessionRevocationTask task, Instant failedAt);
 }

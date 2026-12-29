@@ -27,7 +27,7 @@ class SpringBootPersistenceIntegrationTest {
  @Autowired private Environment environment;
  @Test void shouldStartSpringContextAndApplyFlywayMigrations() {
   assertNotNull(jdbcTemplate);assertNotNull(flyway);
-  assertEquals(14,flyway.info().applied().length,"Spring Boot must apply all fourteen migrations through the provider refresh rejection cooldown V14");
+  assertEquals(15,flyway.info().applied().length,"Spring Boot must apply all fifteen migrations through provider session revocation V15");
   Integer schemaCount=jdbcTemplate.queryForObject("""
    SELECT COUNT(*) FROM pg_namespace WHERE nspname IN
    ('identity','customers','catalog','inventory','orders','processing','notifications','audit','sessions')

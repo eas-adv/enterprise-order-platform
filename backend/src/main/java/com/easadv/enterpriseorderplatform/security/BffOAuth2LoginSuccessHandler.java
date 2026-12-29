@@ -124,10 +124,12 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
         OAuth2AccessToken accessToken = authorizedClient.getAccessToken();
         OAuth2RefreshToken refreshToken = authorizedClient.getRefreshToken();
         String subject = idToken.getSubject();
+        String providerSessionId = idToken.getClaimAsString("sid");
 
         if (idToken.getIssuer() == null
                 || !expectedIssuer.equals(idToken.getIssuer().toString())
-                || subject == null || subject.isBlank()
+                || !isUuid(subject)
+                || !isUuid(providerSessionId)
                 || !subject.equals(oidcUser.getSubject())
                 || idToken.getExpiresAt() == null || !idToken.getExpiresAt().isAfter(now)
                 || accessToken == null || accessToken.getTokenValue().isBlank()
@@ -150,7 +152,8 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
                     accessTokenBytes,
                     refreshTokenBytes,
                     accessToken.getExpiresAt(),
-                    refreshToken.getExpiresAt()
+                    refreshToken.getExpiresAt(),
+                    providerSessionId
             );
             Duration lifetime = sessionLifetime;
             if (refreshToken.getExpiresAt() != null) {
@@ -188,6 +191,15 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
         } finally {
             Arrays.fill(accessTokenBytes, (byte) 0);
             Arrays.fill(refreshTokenBytes, (byte) 0);
+        }
+    }
+
+    private static boolean isUuid(String value) {
+        try {
+            java.util.UUID.fromString(value);
+            return true;
+        } catch (RuntimeException exception) {
+            return false;
         }
     }
 

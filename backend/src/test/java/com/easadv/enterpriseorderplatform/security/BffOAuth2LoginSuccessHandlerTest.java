@@ -39,7 +39,7 @@ class BffOAuth2LoginSuccessHandlerTest {
             "http://localhost:8081/realms/enterprise-order-platform-customers";
     private static final String CUSTOMER_CLIENT =
             "enterprise-order-platform-bff-customer";
-    private static final String SUBJECT = "customer-subject-123";
+    private static final String SUBJECT = "00000000-0000-0000-0000-000000000123";
     private static final String STAFF_ISSUER =
             "http://localhost:8081/realms/enterprise-order-platform";
     private static final String STAFF_CLIENT = "enterprise-order-platform-bff-staff";
@@ -105,7 +105,7 @@ class BffOAuth2LoginSuccessHandlerTest {
     void validatedStaffCallbackUsesTheStaffIssuerAndClientRegistration() throws Exception {
         Instant now = Instant.now();
         OAuth2AuthenticationToken authentication = authentication(
-                STAFF_ISSUER, STAFF_CLIENT, "staff-subject-456", now, "staff-bff");
+                STAFF_ISSUER, STAFF_CLIENT, "00000000-0000-0000-0000-000000000456", now, "staff-bff");
         OAuth2AuthorizedClient authorizedClient = authorizedClient(
                 STAFF_CLIENT, "staff-subject-456", now, true);
         when(authorizedClients.loadAuthorizedClient(
@@ -131,7 +131,7 @@ class BffOAuth2LoginSuccessHandlerTest {
     void validatedCallbackAddsAccountToBoundBrowserSessionWithoutIssuingAnotherCookie() throws Exception {
         Instant now = Instant.now();
         OAuth2AuthenticationToken authentication = authentication(
-                STAFF_ISSUER, STAFF_CLIENT, "staff-subject-789", now, "staff-bff");
+                STAFF_ISSUER, STAFF_CLIENT, "00000000-0000-0000-0000-000000000789", now, "staff-bff");
         OAuth2AuthorizedClient authorizedClient = authorizedClient(
                 STAFF_CLIENT, "staff-subject-789", now, true);
         when(authorizedClients.loadAuthorizedClient(eq("staff-bff"), eq(authentication), any()))
@@ -200,7 +200,8 @@ class BffOAuth2LoginSuccessHandlerTest {
                         "sub", subject,
                         "aud", List.of(clientId),
                         "iat", now.minusSeconds(30),
-                        "exp", now.plusSeconds(300)
+                        "exp", now.plusSeconds(300),
+                        "sid", java.util.UUID.randomUUID().toString()
                 )
         );
         var authority = new OidcUserAuthority(idToken);

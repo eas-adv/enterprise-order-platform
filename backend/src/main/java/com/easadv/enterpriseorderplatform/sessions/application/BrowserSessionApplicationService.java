@@ -209,8 +209,8 @@ public class BrowserSessionApplicationService {
     }
 
     /**
-     * Revokes only the local BFF browser-session record. This does not prove or
-     * perform revocation of any identity-provider session or offline token.
+     * Immediately revokes the local browser session and queues all associated provider
+     * sessions for targeted asynchronous cleanup. Provider completion is not implied.
      */
     public boolean revokeLocalBrowserSession(byte[] cookieHash, Instant now) {
         if (cookieHash == null || cookieHash.length != 32 || now == null) {
@@ -218,7 +218,7 @@ public class BrowserSessionApplicationService {
         }
         BrowserSessionRecord browserSession = repository.findForAccountEnrollment(cookieHash, now)
                 .orElse(null);
-        return browserSession != null && repository.revoke(browserSession.id(), now);
+        return browserSession != null && repository.revokeBrowserSessionAndMarkAccountsPending(browserSession.id(), now);
     }
 
     private AccountSessionRecord encryptCredentials(
@@ -251,7 +251,8 @@ public class BrowserSessionApplicationService {
                     credentials.accessTokenExpiresAt(),
                     credentials.refreshTokenExpiresAt(),
                     now,
-                    now
+                    now,
+                    credentials.providerSessionId()
             );
         } finally {
             Arrays.fill(accessToken, (byte) 0);
