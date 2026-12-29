@@ -26,6 +26,8 @@ import java.util.Optional;
  */
 final class BffApiAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final int HTTP_PRECONDITION_REQUIRED = 428;
+
     static final String CONTEXT_VERSION_HEADER = "X-EOP-Context-Version";
 
     private final BffSessionCookieCodec cookieCodec;
@@ -65,7 +67,7 @@ final class BffApiAuthenticationFilter extends OncePerRequestFilter {
 
         String rawVersion = request.getHeader(CONTEXT_VERSION_HEADER);
         if (rawVersion == null || rawVersion.isBlank()) {
-            response.sendError(HttpServletResponse.SC_PRECONDITION_REQUIRED,
+            response.sendError(HTTP_PRECONDITION_REQUIRED,
                     "The active browser context version is required");
             return;
         }
