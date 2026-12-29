@@ -13,7 +13,7 @@
 | 1 | BFF HTTP session API | CSRF bootstrap, authoritative session context, safe account metadata, context-version selection, local logout | Source committed; local validation deferred |
 | 2 | Multi-account OIDC enrollment | Bind authorization transaction to existing browser session; add another identity without replacing the first; duplicate-principal handling | Source committed; local validation deferred; live Keycloak acceptance pending |
 | 3 | Provider lifecycle and authorization | Same-realm session policy, cross-realm authorization matrix, targeted account revocation, global provider logout | Source committed; local validation deferred; admin permission decision and live Keycloak proof pending |
-| 4 | Angular BFF integration | Session bootstrap, account selector, cross-tab synchronization, stale-request rejection, direct-OIDC migration | Pending |
+| 4 | Angular BFF integration | Session bootstrap, account selector, cross-tab synchronization, stale-request rejection, direct-OIDC migration | Source committed; local validation deferred |
 | 5 | Security and operations | Key management, restart recovery, cleanup, CSRF/cookie/CORS/headers, telemetry, concurrency and multi-instance readiness | Pending |
 | 6 | Migration and acceptance | Signup/Signin continuity, staged cutover, regression suite, browser acceptance, rollback, ADR 0013 supersession | Pending |
 
@@ -63,3 +63,16 @@ Implementation status is not acceptance evidence. Each gate remains open until t
 - **No admin role was granted.** Keycloak's exact-session DELETE endpoint currently requires `auth.users().requireManage()`, which is broader than the previously accepted permission boundary. Do not grant realm-wide `manage-users`/Users.manage without explicit approval. The feature remains disabled until a least-privilege permission decision is made.
 - No Keycloak realm/client configuration was changed and no `offline_access` scope was introduced.
 - Local build/test execution remains deferred; automated tests cover session selection, queued revocation, lease/backoff, worker outcomes, and the Keycloak HTTP adapter. Gate C and live Keycloak acceptance remain open.
+
+## Delivery 4 — Angular BFF integration
+
+- BffSessionService bootstraps the CSRF cookie and authoritative /bff/session context during Angular application initialization. It keeps session metadata and the current safe identity summary in memory only.
+- GET /api/auth/context returns only the active identity's username, issuer and realm-allowlisted application roles. It never returns a subject identifier or token.
+- AuthService selects the BFF session as the source of authentication and role state when environment.bffEnabled=true. The Angular OIDC provider is not registered in that mode, and getAccessToken returns an empty value.
+- The API interceptor removes any browser-supplied Authorization header, sends the opaque cookie with credentials and adds X-EOP-Context-Version. It cancels in-flight API calls when the global context changes and refreshes the authoritative context after HTTP 409.
+- The account selector supports selecting an active account, adding customer/staff identities, reauthentication, and account removal. The shell returns to the home route after an identity-context change so stale role-specific screens are not retained.
+- BroadcastChannel synchronizes account changes and logout across tabs; focus and visibility refresh provide a fallback for tabs that miss notifications.
+- Customer self-registration preserves Keycloak prompt=create and redirects the callback to the existing email-verification handoff route. Ordinary sign-in and account enrollment retain prompt=login.
+- The Angular development server proxies /api, /bff and /oauth2 to the backend. Both environment files keep bffEnabled=false by default; no cutover has been activated.
+- Automated tests were added for BFF session bootstrap, context-version account selection, the BFF interceptor boundary, signup callback intent, and the safe identity summary. They have not been executed; local build/test remains deferred until all six deliveries are complete.
+- Gate D remains open until the full browser multi-tab acceptance is executed. Gate B still requires live customer/staff realm evidence; no Keycloak environment was changed.
