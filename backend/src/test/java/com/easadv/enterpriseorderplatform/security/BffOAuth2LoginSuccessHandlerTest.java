@@ -63,6 +63,7 @@ class BffOAuth2LoginSuccessHandlerTest {
                 "EOP_OIDC_TX_TEST",
                 false,
                 "http://localhost:4200/",
+                "http://localhost:4200/auth/customer/verification-return",
                 3600
         );
     }
@@ -244,4 +245,30 @@ class BffOAuth2LoginSuccessHandlerTest {
                 : null;
         return new OAuth2AuthorizedClient(registration, principalName, accessToken, refreshToken);
     }
+    @Test
+    void signupCallbackRedirectsToCustomerVerificationHandoff() throws Exception {
+        Instant now = Instant.now();
+        OAuth2AuthenticationToken authentication = authentication(
+                CUSTOMER_ISSUER, CUSTOMER_CLIENT, SUBJECT, now, "customer-bff");
+        OAuth2AuthorizedClient authorizedClient = authorizedClient(CUSTOMER_CLIENT, SUBJECT, now, true);
+        when(authorizedClients.loadAuthorizedClient(eq("customer-bff"), eq(authentication), any()))
+                .thenReturn(authorizedClient);
+        when(browserSessions.create(any(AccountSessionCredentials.class), any(Instant.class), any(Duration.class)))
+                .thenReturn(new CreatedBrowserSession(
+                        java.util.UUID.randomUUID(), java.util.UUID.randomUUID(),
+                        "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", 1));
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(
+                BffOAuth2AuthorizationRequestRepository.CALLBACK_SIGNUP_INTENT_ATTRIBUTE, Boolean.TRUE);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getStatus()).isEqualTo(303);
+        assertThat(response.getHeader("Location"))
+                .isEqualTo("http://localhost:4200/auth/customer/verification-return");
+    }
+
+
 }
