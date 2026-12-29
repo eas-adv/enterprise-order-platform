@@ -14,7 +14,7 @@ import java.time.Clock;
 @ConditionalOnProperty(prefix = "app.bff", name = "enabled", havingValue = "true")
 public class BrowserSessionTokenKeyRotationWorker {
 
-    private static final Logger LOGGER = LoggerFactory.getLogger(BrowserSessionTokenKeyRotationWorker);
+    private static final Logger LOGGER = LoggerFactory.getLogger(BrowserSessionTokenKeyRotationWorker.class);
 
     private final BrowserSessionTokenKeyRotationService rotationService;
     private final Clock clock;
