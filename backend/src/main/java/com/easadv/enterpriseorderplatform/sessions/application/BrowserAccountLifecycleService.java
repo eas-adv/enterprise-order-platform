@@ -13,9 +13,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * Starts provider-session revocation without holding a database transaction across provider I/O.
- * Accounts become unusable immediately; a leased worker removes their exact Keycloak sessions
- * and deletes encrypted token material only after provider-side absence is confirmed.
+ * Applies immediate local invalidation for account and browser-session lifecycle operations.
+ * When exact provider revocation is enabled, account cleanup is queued for a leased worker;
+ * otherwise global logout deletes local encrypted token material immediately.
  */
 @Service
 @ConditionalOnProperty(prefix = "app.bff", name = "enabled", havingValue = "true")
@@ -66,8 +66,14 @@ public class BrowserAccountLifecycleService {
     public boolean logoutAll(byte[] cookieHash, Instant now) {
         validate(cookieHash, now);
         Optional<BrowserSessionRecord> session = repository.findForAccountEnrollment(cookieHash, now);
-        return session.isPresent()
-                && repository.revokeBrowserSessionAndMarkAccountsPending(session.orElseThrow().id(), now);
+        if (session.isEmpty()) return false;
+        UUID browserSessionId = session.orElseThrow().id();
+        if (oauth2ClientEnabled && providerRevocationEnabled) {
+            return repository.revokeBrowserSessionAndMarkAccountsPending(browserSessionId, now);
+        }
+        // Provider cleanup is not enabled: invalidate the local session and erase its
+        // encrypted credentials immediately instead of leaving permanent pending rows.
+        return repository.revokeBrowserSessionLocally(browserSessionId, now);
     }
 
     private static void validate(byte[] cookieHash, Instant now) {
