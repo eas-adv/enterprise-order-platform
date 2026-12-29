@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.sessions.infrastructure.persistence;
 
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRecord;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.ActiveAccountTokenContext;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRefreshLease;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRevocationTask;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
@@ -391,6 +392,51 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 task.accountSessionId(), task.leaseId(), task.rowVersion()) == 1;
     }
 
+
+    @Override
+    public Optional<ActiveAccountTokenContext> findActiveAccessTokenContext(
+            byte[] cookieHash, long expectedContextVersion, Instant now
+    ) {
+        if (cookieHash == null || cookieHash.length != 32
+                || expectedContextVersion < 1 || now == null) {
+            throw new IllegalArgumentException("Cookie hash, context version and current time are required");
+        }
+        return jdbc.query("""
+                SELECT browser.id AS browser_session_id,
+                       account.id AS account_session_id,
+                       browser.context_version,
+                       account.issuer,
+                       account.subject,
+                       account.client_id,
+                       account.realm,
+                       account.access_token_ciphertext,
+                       account.encryption_key_id,
+                       account.access_token_expires_at
+                FROM sessions.browser_session browser
+                JOIN sessions.account_session account
+                  ON account.browser_session_id = browser.id
+                 AND account.id = browser.active_account_id
+                WHERE browser.cookie_hash = ?
+                  AND browser.context_version = ?
+                  AND browser.revoked_at IS NULL
+                  AND browser.expires_at > ?
+                  AND account.status = 'ACTIVE'
+                  AND account.access_token_expires_at > ?
+                """, rs -> rs.next()
+                        ? Optional.of(new ActiveAccountTokenContext(
+                                rs.getObject("browser_session_id", UUID.class),
+                                rs.getObject("account_session_id", UUID.class),
+                                rs.getLong("context_version"),
+                                rs.getString("issuer"),
+                                rs.getString("subject"),
+                                rs.getString("client_id"),
+                                rs.getString("realm"),
+                                rs.getBytes("access_token_ciphertext"),
+                                rs.getString("encryption_key_id"),
+                                instant(rs, "access_token_expires_at")))
+                        : Optional.empty(),
+                cookieHash, expectedContextVersion, timestamp(now), timestamp(now));
+    }
 
     @Override
     public Optional<Instant> findActiveAccessTokenExpiresAt(UUID accountSessionId, Instant now) {
