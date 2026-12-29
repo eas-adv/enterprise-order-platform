@@ -103,10 +103,7 @@ export class BffSessionService {
 
   refreshContext(): Observable<BffSessionContext | null> {
     if (!environment.bffEnabled) return of(null);
-    return this.http.get<BffSessionContext>('/bff/session', {
-      withCredentials: true,
-      headers: new HttpHeaders({ 'Cache-Control': 'no-store' }),
-    }).pipe(
+    return this.fetchContext().pipe(
       tap((context) => this.applyContext(context)),
       switchMap((context) => this.loadIdentity(context).pipe(
         tap((identity) => this.identitySubject.next(identity)),
@@ -212,8 +209,25 @@ export class BffSessionService {
       }),
     }).pipe(catchError((error: unknown) => {
       const status = (error as { status?: number } | null)?.status;
-      return status === 401 || status === 409 ? of(null) : throwError(() => error);
+      if (status === 401) {
+        return this.fetchContext().pipe(
+          tap((context) => this.applyContext(context)),
+          map(() => null),
+          catchError(() => {
+            this.clearContext();
+            return of(null);
+          }),
+        );
+      }
+      return status === 409 ? of(null) : throwError(() => error);
     }));
+  }
+
+  private fetchContext(): Observable<BffSessionContext> {
+    return this.http.get<BffSessionContext>('/bff/session', {
+      withCredentials: true,
+      headers: new HttpHeaders({ 'Cache-Control': 'no-store' }),
+    });
   }
 
   private applyContext(context: BffSessionContext): void {
