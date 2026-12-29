@@ -58,6 +58,7 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
     private final String transactionCookieName;
     private final boolean transactionCookieSecure;
     private final URI successRedirect;
+    private final URI signupSuccessRedirect;
     private final Duration sessionLifetime;
 
     public BffOAuth2LoginSuccessHandler(
@@ -69,6 +70,7 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
             @Value("${app.bff.oauth2-client.transaction-cookie.name:__Host-eop_oidc_tx}") String transactionCookieName,
             @Value("${app.bff.oauth2-client.transaction-cookie.secure:true}") boolean transactionCookieSecure,
             @Value("${app.bff.login.success-redirect-uri:http://localhost:4200/}") String successRedirect,
+            @Value("${app.bff.signup.success-redirect-uri:http://localhost:4200/auth/customer/verification-return}") String signupSuccessRedirect,
             @Value("${app.bff.session.lifetime-seconds:28800}") long sessionLifetimeSeconds
     ) {
         if (transactionCookieName == null || transactionCookieName.isBlank()
@@ -84,6 +86,7 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
         this.transactionCookieName = transactionCookieName;
         this.transactionCookieSecure = transactionCookieSecure;
         this.successRedirect = validatedRedirect(successRedirect);
+        this.signupSuccessRedirect = validatedRedirect(signupSuccessRedirect);
         this.sessionLifetime = Duration.ofSeconds(sessionLifetimeSeconds);
     }
 
@@ -187,7 +190,10 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
             response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
             response.setHeader(HttpHeaders.PRAGMA, "no-cache");
             response.setStatus(HttpServletResponse.SC_SEE_OTHER);
-            response.setHeader(HttpHeaders.LOCATION, successRedirect.toASCIIString());
+            URI redirect = Boolean.TRUE.equals(request.getAttribute(
+                    BffOAuth2AuthorizationRequestRepository.CALLBACK_SIGNUP_INTENT_ATTRIBUTE))
+                    ? signupSuccessRedirect : successRedirect;
+            response.setHeader(HttpHeaders.LOCATION, redirect.toASCIIString());
         } finally {
             Arrays.fill(accessTokenBytes, (byte) 0);
             Arrays.fill(refreshTokenBytes, (byte) 0);
