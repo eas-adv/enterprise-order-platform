@@ -46,8 +46,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         webEnvironment = SpringBootTest.WebEnvironment.MOCK,
         properties = {
                 "app.bff.enabled=true",
-                "app.bff.token-encryption-key=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
-                "app.bff.token-encryption-key-id=bff-security-test-key",
+                "EOP_BFF_TOKEN_ENCRYPTION_ACTIVE_KEY_ID=bff-security-test-key",
+                "EOP_BFF_TOKEN_ENCRYPTION_KEYS_JSON={\"bff-security-test-key\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=\"}",
                 "app.bff.cookie.secure=false",
                 "app.bff.cookie.name=EOP_BFF_SESSION_TEST"
         }
