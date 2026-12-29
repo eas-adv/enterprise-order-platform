@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { combineLatest, filter, map, of, shareReplay, take } from 'rxjs';
+import { combineLatest, filter, map, of, shareReplay, switchMap, take } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { BffSessionService } from './bff-session.service';
 
@@ -62,14 +62,18 @@ export class AuthService {
     userData: unknown;
     allUserData: { configId: string; userData: unknown }[];
   }> = environment.bffEnabled
-    ? this.bff.identity$.pipe(map((identity) => ({
+    ? this.bff.initialized$.pipe(
+        filter((initialized) => initialized),
+        switchMap(() => this.bff.identity$),
+        map((identity) => ({
         userData: identity ? {
           preferred_username: identity.username,
           iss: identity.issuer,
           realm_access: { roles: identity.roles },
         } : null,
-        allUserData: [] as { configId: string; userData: unknown }[],
-      })))
+          allUserData: [] as { configId: string; userData: unknown }[],
+        })),
+      )
     : this.oidc!.userData$;
 
   readonly customerIsAuthenticated$ = environment.bffEnabled
