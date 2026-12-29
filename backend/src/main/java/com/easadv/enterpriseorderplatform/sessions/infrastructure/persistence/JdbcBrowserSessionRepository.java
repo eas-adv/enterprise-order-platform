@@ -11,6 +11,7 @@ import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserS
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.ResultSetExtractor;
 import org.springframework.stereotype.Repository;
 
 import java.sql.ResultSet;
@@ -290,7 +291,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                     last_seen_at = GREATEST(last_seen_at, ?)
                 FROM marked
                 WHERE browser.id = marked.browser_session_id
-                """, rs -> rs.next(), browserSessionId, timestamp(now), expectedContextVersion,
+                """, (ResultSetExtractor<Boolean>) ResultSet::next, browserSessionId, timestamp(now), expectedContextVersion,
                 accountSessionId, timestamp(now), timestamp(now), timestamp(now));
     }
 
@@ -325,7 +326,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                     row_version = row_version + 1
                 FROM locked_browser
                 WHERE browser.id = locked_browser.id
-                """, rs -> rs.next(), browserSessionId,
+                """, (ResultSetExtractor<Boolean>) ResultSet::next, browserSessionId,
                 timestamp(revokedAt), timestamp(revokedAt), timestamp(revokedAt));
     }
 
@@ -360,7 +361,8 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 rs.getString("issuer"), rs.getString("subject"), rs.getString("client_id"),
                 rs.getString("realm"), rs.getString("provider_session_id"),
                 rs.getObject("revocation_lease_id", UUID.class), rs.getLong("row_version")),
-                timestamp(now), timestamp(now), leaseId, timestamp(leaseUntil));
+                timestamp(now), timestamp(now), leaseId, timestamp(leaseUntil)
+        ).stream().findFirst();
     }
 
     @Override
@@ -426,7 +428,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                 SELECT revoked.id
                 FROM revoked
                 CROSS JOIN (SELECT COUNT(*) FROM deleted_accounts) cleanup
-                """, rs -> rs.next(), browserSessionId, timestamp(revokedAt));
+                """, (ResultSetExtractor<Boolean>) ResultSet::next, browserSessionId, timestamp(revokedAt));
     }
 
     @Override
