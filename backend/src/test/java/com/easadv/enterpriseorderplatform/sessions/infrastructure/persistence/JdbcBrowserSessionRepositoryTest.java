@@ -61,7 +61,9 @@ class JdbcBrowserSessionRepositoryTest {
         registry.add("EOP_BFF_TOKEN_ENCRYPTION_KEYS_JSON",
                 () -> "{\"test-key-v1\":\"MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\"}");
         registry.add("app.bff.maintenance.poll-interval-ms", () -> "3600000");
+        registry.add("app.bff.maintenance.initial-delay-ms", () -> "3600000");
         registry.add("app.bff.token-encryption.rotation-poll-interval-ms", () -> "3600000");
+        registry.add("app.bff.token-encryption.rotation-initial-delay-ms", () -> "3600000");
     }
 
     @Autowired
