@@ -1,5 +1,7 @@
 package com.easadv.enterpriseorderplatform.security;
 
+import com.easadv.enterpriseorderplatform.sessions.api.BrowserSessionCookie;
+
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -20,7 +22,7 @@ import java.util.regex.Pattern;
  * <p>The raw cookie is accepted only at this HTTP boundary. Persistence and
  * application services receive its SHA-256 digest, never the raw value.</p>
  */
-public final class BffSessionCookieCodec {
+public final class BffSessionCookieCodec implements BrowserSessionCookie {
 
     private static final int SECRET_BYTES = 32;
     private static final int ENCODED_LENGTH = 43;
@@ -43,6 +45,7 @@ public final class BffSessionCookieCodec {
         this.secure = secure;
     }
 
+    @Override
     public Optional<byte[]> hashFrom(HttpServletRequest request) {
         if (request == null) {
             return Optional.empty();
@@ -115,6 +118,7 @@ public final class BffSessionCookieCodec {
         response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
     }
 
+    @Override
     public void clear(HttpServletResponse response) {
         if (response == null) {
             throw new IllegalArgumentException("HTTP response is required");
