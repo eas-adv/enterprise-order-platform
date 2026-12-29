@@ -100,12 +100,21 @@ public class BrowserSessionController {
             if (sessions.findBrowserSessionForEnrollment(cookieHash, Instant.now()).isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
             }
+            String intent = request.getParameter("intent");
+            if (intent != null && !intent.equals("SIGN_IN") && !intent.equals("SIGN_UP")) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unsupported account authorization intent");
+            }
+            if ("SIGN_UP".equals(intent) && enrollment.realm() != AccountRealm.CUSTOMER) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Self-registration is available only for customer accounts");
+            }
             String registrationId = switch (enrollment.realm()) {
                 case CUSTOMER -> "customer-bff";
                 case STAFF -> "staff-bff";
             };
+            String authorizationPath = "/oauth2/authorization/" + registrationId
+                    + ("SIGN_UP".equals(intent) ? "?prompt=create" : "");
             return ResponseEntity.ok().cacheControl(CacheControl.noStore())
-                    .body(new AuthorizationStartResponse("/oauth2/authorization/" + registrationId));
+                    .body(new AuthorizationStartResponse(authorizationPath));
         } finally {
             Arrays.fill(cookieHash, (byte) 0);
         }
