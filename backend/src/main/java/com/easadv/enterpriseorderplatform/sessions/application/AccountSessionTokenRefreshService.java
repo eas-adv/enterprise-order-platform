@@ -142,10 +142,14 @@ public class AccountSessionTokenRefreshService {
             newAccessToken = refreshed.accessToken().getBytes(StandardCharsets.UTF_8);
             newRefreshToken = refreshed.refreshToken().getBytes(StandardCharsets.UTF_8);
 
+            String targetEncryptionKeyId = tokenCipher.activeKeyId();
+            if (targetEncryptionKeyId == null || targetEncryptionKeyId.isBlank()) {
+                targetEncryptionKeyId = lease.encryptionKeyId();
+            }
             encryptedAccessToken = tokenCipher.encrypt(
-                    newAccessToken, associatedData(lease, "access"));
+                    newAccessToken, associatedData(lease, targetEncryptionKeyId, "access"));
             encryptedRefreshToken = tokenCipher.encrypt(
-                    newRefreshToken, associatedData(lease, "refresh"));
+                    newRefreshToken, associatedData(lease, targetEncryptionKeyId, "refresh"));
 
             Instant completedAt = clock.instant();
             Instant refreshExpiresAt = refreshed.refreshTokenExpiresAt() != null
@@ -157,7 +161,7 @@ public class AccountSessionTokenRefreshService {
                     lease.rowVersion(),
                     encryptedAccessToken,
                     encryptedRefreshToken,
-                    lease.encryptionKeyId(),
+                    targetEncryptionKeyId,
                     refreshed.accessTokenExpiresAt(),
                     refreshExpiresAt,
                     completedAt
@@ -220,6 +224,12 @@ public class AccountSessionTokenRefreshService {
     }
 
     private static byte[] associatedData(AccountSessionRefreshLease lease, String purpose) {
+        return associatedData(lease, lease.encryptionKeyId(), purpose);
+    }
+
+    private static byte[] associatedData(
+            AccountSessionRefreshLease lease, String encryptionKeyId, String purpose
+    ) {
         try {
             ByteArrayOutputStream bytes = new ByteArrayOutputStream();
             try (DataOutputStream data = new DataOutputStream(bytes)) {
@@ -230,7 +240,7 @@ public class AccountSessionTokenRefreshService {
                 data.writeUTF(lease.subject());
                 data.writeUTF(lease.clientId());
                 data.writeUTF(lease.realm());
-                data.writeUTF(lease.encryptionKeyId());
+                data.writeUTF(encryptionKeyId);
                 data.writeUTF(purpose);
             }
             return bytes.toByteArray();
