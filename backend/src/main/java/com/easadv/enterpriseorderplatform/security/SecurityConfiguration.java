@@ -2,6 +2,7 @@ package com.easadv.enterpriseorderplatform.security;
 
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.annotation.Order;
 import org.springframework.context.annotation.Bean;
@@ -20,11 +21,14 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationProvider;
 import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerAuthenticationManagerResolver;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.web.csrf.CookieCsrfTokenRepository;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Map;
 
 @Configuration
@@ -112,10 +116,30 @@ public class SecurityConfiguration {
     SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             AuthenticationManagerResolver<HttpServletRequest> authenticationManagerResolver,
-            @Qualifier("corsConfigurationSource") CorsConfigurationSource corsConfigurationSource
+            @Qualifier("corsConfigurationSource") CorsConfigurationSource corsConfigurationSource,
+            @Value("${app.bff.enabled:false}") boolean bffEnabled,
+            @Value("${app.bff.cookie.secure:true}") boolean secureBffCookie,
+            @Value("${app.security.cors.allowed-origin}") String allowedOrigin,
+            ObjectProvider<BffSessionCookieCodec> sessionCookieCodecs,
+            ObjectProvider<com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService> browserSessions,
+            ObjectProvider<com.easadv.enterpriseorderplatform.sessions.application.AccountSessionTokenRefreshService> tokenRefreshServices
     ) throws Exception {
-        return http
-                .csrf(csrf -> csrf.disable())
+        HttpSecurity configured = http
+                .csrf(csrf -> {
+                    if (bffEnabled) {
+                        CookieCsrfTokenRepository csrfTokenRepository =
+                                CookieCsrfTokenRepository.withHttpOnlyFalse();
+                        csrfTokenRepository.setCookiePath("/");
+                        csrfTokenRepository.setCookieCustomizer(cookie -> cookie
+                                .path("/")
+                                .secure(secureBffCookie)
+                                .sameSite("Strict"));
+                        csrf.csrfTokenRepository(csrfTokenRepository)
+                                .csrfTokenRequestHandler(new BffSpaCsrfTokenRequestHandler());
+                    } else {
+                        csrf.disable();
+                    }
+                })
                 .cors(cors -> cors.configurationSource(corsConfigurationSource))
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -126,23 +150,37 @@ public class SecurityConfiguration {
                         .requestMatchers("/api/**").authenticated()
                         .anyRequest().denyAll())
                 .oauth2ResourceServer(resourceServer -> resourceServer
-                        .authenticationManagerResolver(authenticationManagerResolver))
-                .build();
+                        .authenticationManagerResolver(authenticationManagerResolver));
+
+        if (bffEnabled) {
+            BffApiAuthenticationFilter bffApiFilter = new BffApiAuthenticationFilter(
+                    Objects.requireNonNull(sessionCookieCodecs.getIfAvailable(),
+                            "BFF session cookie codec is required when BFF is enabled"),
+                    Objects.requireNonNull(browserSessions.getIfAvailable(),
+                            "BFF browser session service is required when BFF is enabled"),
+                    tokenRefreshServices
+            );
+            configured.addFilterBefore(new BffRequestOriginFilter(allowedOrigin), CsrfFilter.class);
+            configured.addFilterBefore(bffApiFilter, BearerTokenAuthenticationFilter.class);
+        }
+        return configured.build();
     }
 
     @Bean
     CorsConfigurationSource corsConfigurationSource(
-            @Value("${app.security.cors.allowed-origin}") String allowedOrigin
+            @Value("${app.security.cors.allowed-origin}") String allowedOrigin,
+            @Value("${app.bff.enabled:false}") boolean bffEnabled
     ) {
         CorsConfiguration configuration = new CorsConfiguration();
         configuration.setAllowedOrigins(List.of(allowedOrigin));
         configuration.setAllowedMethods(
                 List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
         );
-        configuration.setAllowedHeaders(
-                List.of("Authorization", "Content-Type", "Accept", "Idempotency-Key")
-        );
-        configuration.setAllowCredentials(false);
+        configuration.setAllowedHeaders(bffEnabled
+                ? List.of("Content-Type", "Accept", "Idempotency-Key",
+                    "X-EOP-Context-Version", "X-XSRF-TOKEN", "X-Requested-With")
+                : List.of("Authorization", "Content-Type", "Accept", "Idempotency-Key"));
+        configuration.setAllowCredentials(bffEnabled);
         configuration.setMaxAge(3600L);
 
         UrlBasedCorsConfigurationSource source =
