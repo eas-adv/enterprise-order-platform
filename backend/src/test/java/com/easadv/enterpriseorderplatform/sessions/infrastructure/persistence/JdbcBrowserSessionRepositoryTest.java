@@ -10,6 +10,7 @@ import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserS
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccount;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BffMaintenanceRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -56,9 +57,11 @@ class JdbcBrowserSessionRepositoryTest {
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
         registry.add("app.bff.enabled", () -> "true");
-        registry.add("app.bff.token-encryption-key",
-                () -> "MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=");
-        registry.add("app.bff.token-encryption-key-id", () -> "test-key-v1");
+        registry.add("EOP_BFF_TOKEN_ENCRYPTION_ACTIVE_KEY_ID", () -> "test-key-v1");
+        registry.add("EOP_BFF_TOKEN_ENCRYPTION_KEYS_JSON",
+                () -> "{\"test-key-v1\":\"MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY=\"}");
+        registry.add("app.bff.maintenance.poll-interval-ms", () -> "3600000");
+        registry.add("app.bff.token-encryption.rotation-poll-interval-ms", () -> "3600000");
     }
 
     @Autowired
@@ -69,6 +72,9 @@ class JdbcBrowserSessionRepositoryTest {
 
     @Autowired
     private JdbcTemplate jdbc;
+
+    @Autowired
+    private BffMaintenanceRepository maintenance;
 
     @Test
     void persistsOpaqueSessionAndOnlyFindsItWhileValid() {
@@ -737,8 +743,124 @@ class JdbcBrowserSessionRepositoryTest {
                 String.class, accountId));
     }
 
+    @Test
+    void localLogoutDeletesEncryptedAccountRowsAndRetentionRemovesTheRevokedSession() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(51), now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+
+        assertTrue(repository.revokeBrowserSessionLocally(sessionId, now.plusSeconds(1)));
+
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sessions.account_session WHERE browser_session_id = ?",
+                Integer.class, sessionId));
+        assertNotNull(jdbc.queryForObject(
+                "SELECT revoked_at FROM sessions.browser_session WHERE id = ?",
+                Timestamp.class, sessionId));
+        assertEquals(1, maintenance.purgeRevokedBrowserSessionsWithoutAccounts(10));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sessions.browser_session WHERE id = ?",
+                Integer.class, sessionId));
+    }
+
+    @Test
+    void expiredBrowserSessionDeletesLocalTokensWhenProviderRevocationIsUnavailable() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        repository.create(new BrowserSessionRecord(
+                sessionId, hash(52), null, 0, now.minusSeconds(60), now,
+                now.plusSeconds(1), null));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+
+        assertEquals(1, maintenance.expireBrowserSessions(now.plusSeconds(2), 10, false));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sessions.account_session WHERE id = ?",
+                Integer.class, accountId));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sessions.browser_session WHERE id = ?",
+                Integer.class, sessionId));
+    }
+
+    @Test
+    void expiredBrowserSessionQueuesProviderRevocationUntilTheWorkerCompletes() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        repository.create(new BrowserSessionRecord(
+                sessionId, hash(53), null, 0, now.minusSeconds(60), now,
+                now.plusSeconds(1), null));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+
+        assertEquals(1, maintenance.expireBrowserSessions(now.plusSeconds(2), 10, true));
+        assertEquals("REVOCATION_PENDING", jdbc.queryForObject(
+                "SELECT status FROM sessions.account_session WHERE id = ?",
+                String.class, accountId));
+        assertNotNull(jdbc.queryForObject(
+                "SELECT revoked_at FROM sessions.browser_session WHERE id = ?",
+                Timestamp.class, sessionId));
+        assertEquals(0, maintenance.purgeRevokedBrowserSessionsWithoutAccounts(10));
+
+        jdbc.update("DELETE FROM sessions.account_session WHERE id = ?", accountId);
+        assertEquals(1, maintenance.purgeRevokedBrowserSessionsWithoutAccounts(10));
+    }
+
+    @Test
+    void purgesExpiredOidcTransactionsWithoutDeletingLiveTransactions() {
+        Instant now = Instant.now();
+        byte[] expiredState = hash(54);
+        byte[] liveState = hash(55);
+        byte[] transactionHash = hash(56);
+        byte[] encryptedRequest = new byte[] { 1, 2, 3 };
+        jdbc.update("""
+                INSERT INTO sessions.oidc_authorization_request(
+                    state_hash, browser_transaction_hash, request_ciphertext, created_at, expires_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """, expiredState, transactionHash, encryptedRequest,
+                Timestamp.from(now.minusSeconds(120)), Timestamp.from(now.minusSeconds(60)));
+        jdbc.update("""
+                INSERT INTO sessions.oidc_authorization_request(
+                    state_hash, browser_transaction_hash, request_ciphertext, created_at, expires_at
+                ) VALUES (?, ?, ?, ?, ?)
+                """, liveState, hash(57), encryptedRequest,
+                Timestamp.from(now.minusSeconds(30)), Timestamp.from(now.plusSeconds(60)));
+
+        assertEquals(1, maintenance.purgeExpiredOidcAuthorizationRequests(now, 10));
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sessions.oidc_authorization_request WHERE state_hash = ?",
+                Integer.class, expiredState));
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM sessions.oidc_authorization_request WHERE state_hash = ?",
+                Integer.class, liveState));
+    }
+
     private static BrowserSessionRecord session(UUID id, byte[] hash, Instant now) {
         return new BrowserSessionRecord(id, hash, null, 0, now, now, now.plusSeconds(3600), null);
+    }
+
+    @Test
+    void rotatesAccountCiphertextsAndPersistsTheNewKeyIdentifier() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(58), now));
+        AccountSessionRecord retiredKeyAccount = new AccountSessionRecord(
+                accountId, sessionId, "https://issuer.example/realm", "subject-" + accountId,
+                "eop-bff", "realm", "Rotation test account",
+                ENCRYPTED_ACCESS, ENCRYPTED_REFRESH, "test-key-v0",
+                now.plusSeconds(300), now.plusSeconds(1800), now, now, null);
+        assertTrue(repository.addAccount(retiredKeyAccount, now));
+
+        var candidate = repository.findNextAccountForTokenKeyRotation("test-key-v1", now).orElseThrow();
+
+        assertTrue(repository.rotateAccountTokenCiphertexts(
+                candidate.accountSessionId(), candidate.rowVersion(),
+                new byte[] { 31, 32, 33 }, new byte[] { 41, 42, 43 },
+                "test-key-v1", now.plusSeconds(1)));
+        assertEquals(0, repository.countAccountsUsingEncryptionKey("test-key-v0"));
+        assertEquals(1, repository.countAccountsUsingEncryptionKey("test-key-v1"));
     }
 
     private static AccountSessionRecord account(UUID id, UUID sessionId, Instant now) {
