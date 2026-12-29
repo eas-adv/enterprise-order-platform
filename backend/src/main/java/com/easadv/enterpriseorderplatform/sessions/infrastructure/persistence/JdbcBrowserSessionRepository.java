@@ -291,6 +291,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                     last_seen_at = GREATEST(last_seen_at, ?)
                 FROM marked
                 WHERE browser.id = marked.browser_session_id
+                RETURNING browser.id
                 """, (ResultSetExtractor<Boolean>) ResultSet::next, browserSessionId, timestamp(now), expectedContextVersion,
                 accountSessionId, timestamp(now), timestamp(now), timestamp(now));
     }
@@ -326,6 +327,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                     row_version = row_version + 1
                 FROM locked_browser
                 WHERE browser.id = locked_browser.id
+                RETURNING browser.id
                 """, (ResultSetExtractor<Boolean>) ResultSet::next, browserSessionId,
                 timestamp(revokedAt), timestamp(revokedAt), timestamp(revokedAt));
     }
