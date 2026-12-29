@@ -112,7 +112,7 @@ class BffOAuth2LoginSuccessHandlerTest {
         OAuth2AuthenticationToken authentication = authentication(
                 STAFF_ISSUER, STAFF_CLIENT, "00000000-0000-0000-0000-000000000456", now, "staff-bff");
         OAuth2AuthorizedClient authorizedClient = authorizedClient(
-                STAFF_CLIENT, "staff-subject-456", now, true);
+                STAFF_CLIENT, "00000000-0000-0000-0000-000000000456", now, true);
         when(authorizedClients.loadAuthorizedClient(
                 eq("staff-bff"), eq(authentication), any()))
                 .thenReturn(authorizedClient);
@@ -138,7 +138,7 @@ class BffOAuth2LoginSuccessHandlerTest {
         OAuth2AuthenticationToken authentication = authentication(
                 STAFF_ISSUER, STAFF_CLIENT, "00000000-0000-0000-0000-000000000789", now, "staff-bff");
         OAuth2AuthorizedClient authorizedClient = authorizedClient(
-                STAFF_CLIENT, "staff-subject-789", now, true);
+                STAFF_CLIENT, "00000000-0000-0000-0000-000000000789", now, true);
         when(authorizedClients.loadAuthorizedClient(eq("staff-bff"), eq(authentication), any()))
                 .thenReturn(authorizedClient);
         var request = new MockHttpServletRequest();
