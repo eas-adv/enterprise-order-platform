@@ -14,7 +14,7 @@
 | 2 | Multi-account OIDC enrollment | Bind authorization transaction to existing browser session; add another identity without replacing the first; duplicate-principal handling | Source committed; local validation deferred; live Keycloak acceptance pending |
 | 3 | Provider lifecycle and authorization | Same-realm session policy, cross-realm authorization matrix, targeted account revocation, global provider logout | Source committed; local validation deferred; admin permission decision and live Keycloak proof pending |
 | 4 | Angular BFF integration | Session bootstrap, account selector, cross-tab synchronization, stale-request rejection, direct-OIDC migration | Source committed; local validation deferred; manual browser acceptance pending |
-| 5 | Security and operations | Key management, restart recovery, cleanup, CSRF/cookie/CORS/headers, telemetry, concurrency and multi-instance readiness | Pending |
+| 5 | Security and operations | Key management, restart recovery, cleanup, CSRF/cookie/CORS/headers, telemetry, concurrency and multi-instance readiness | Source committed; local validation deferred |
 | 6 | Migration and acceptance | Signup/Signin continuity, staged cutover, regression suite, browser acceptance, rollback, ADR 0013 supersession | Pending |
 
 ## Delivery 1 — HTTP contract
@@ -22,7 +22,7 @@
 - `GET /bff/csrf`: materializes and returns the Spring Security CSRF token and header metadata; does not require an authenticated browser session.
 - `GET /bff/session`: returns browser session ID, active account ID, context version, expiry and non-secret account metadata. It never returns subject identifiers, token values, ciphertext or cookie material.
 - `POST /bff/accounts/select`: selects a registered account using optimistic context-version control; stale requests return HTTP 409.
-- `POST /bff/logout`: immediately revokes the local BFF browser session, queues each exact provider session for asynchronous cleanup, and clears the opaque cookie. Provider cleanup is not claimed complete until Keycloak confirms the targeted session is absent.
+- `POST /bff/logout`: immediately invalidates the local BFF browser session and clears the opaque cookie. When exact provider revocation is enabled it queues each provider session for asynchronous cleanup; otherwise it deletes local encrypted token material and leaves the IdP session to expire under Keycloak's own policy.
 - Session-management routes validate the opaque cookie hash directly and remain behind CSRF/origin protection for state changes. Context recovery, account selection, enrollment initiation, and logout remain available even when the active account requires reauthentication.
 - All routes remain behind `app.bff.enabled=true`; no runtime feature gate was enabled.
 - Account enrollment is intentionally implemented in Delivery 2 because the current OIDC callback creates a new browser session instead of attaching a second identity to an existing session.
@@ -55,7 +55,7 @@ Implementation status is not acceptance evidence. Each gate remains open until t
 - Persist the validated Keycloak OIDC `sid` on every BFF account. The callback fails closed if `sub` or `sid` is not a Keycloak UUID.
 - Migration V15 adds `provider_session_id`, revocation lease/retry columns, the `REVOCATION_PENDING` state and a partial work-queue index.
 - `DELETE /bff/accounts/{accountId}` disables the account locally immediately, moves the global active context to another ACTIVE account when available, and returns HTTP 202 while provider cleanup runs. It returns HTTP 503 when provider revocation is not explicitly enabled.
-- `POST /bff/logout` invalidates the local browser session/cookie immediately and queues every account for provider cleanup.
+- `POST /bff/logout` always invalidates the local browser session/cookie immediately. With both OAuth2 client and provider-revocation gates enabled, it queues exact provider sessions; otherwise it deletes local encrypted account credentials so no permanent `REVOCATION_PENDING` rows remain. Provider-side SSO may persist until Keycloak's own timeout in the local-only fallback.
 - A leased worker uses `FOR UPDATE SKIP LOCKED`, 60-second leases, and bounded exponential retries from 30 seconds to 15 minutes. Encrypted tokens/account rows are deleted only after targeted provider-session absence is verified.
 - The Keycloak adapter uses the exact OIDC `sid`, subject and BFF client; it never calls user-wide or realm-wide logout.
 - BFF business API requests are bound to the opaque browser cookie and mandatory `X-EOP-Context-Version`. The server decrypts only the globally active account's access token and injects it into the internal resource-server request; browser-supplied `Authorization` headers are rejected. The existing issuer, audience and realm-role validators remain the final authorization boundary. CSRF protection is enabled for `/api/**` when BFF mode is enabled.
@@ -76,3 +76,17 @@ Implementation status is not acceptance evidence. Each gate remains open until t
 - The Angular development server proxies /api, /bff and /oauth2 to the backend. Both environment files keep bffEnabled=false by default; no cutover has been activated.
 - Automated tests were added for BFF session bootstrap, context-version account selection, the BFF interceptor boundary, signup callback intent, and the safe identity summary. They have not been executed; local build/test remains deferred until all six deliveries are complete.
 - Gate D remains open until the full browser multi-tab acceptance is executed. Gate B still requires live customer/staff realm evidence; no Keycloak environment was changed.
+
+## Delivery 5 — security and operations
+
+- Replaced the single-key cipher configuration with a versioned AES-GCM key ring. Ciphertext envelopes carry a validated key identifier; decryption selects the corresponding configured key and fails closed when it is unavailable. New ciphertext always uses the active key.
+- Key material is external-only: inject EOP_BFF_TOKEN_ENCRYPTION_ACTIVE_KEY_ID and EOP_BFF_TOKEN_ENCRYPTION_KEYS_JSON from a secret manager. The JSON value maps key IDs to Base64-encoded 32-byte AES-256 keys; no key material is stored in application configuration or this repository.
+- Account creation and token refresh persist the active key ID. A bounded key-rotation worker re-encrypts both access and refresh token ciphertexts without calling Keycloak, using row locks, SKIP LOCKED, and row-version checks. Retired keys remain readable until the rotation backlog is zero.
+- Added a bounded retention worker for expired OIDC authorization transactions and browser sessions. It uses SKIP LOCKED so multiple backend instances can run safely. With provider revocation enabled, expired sessions enter the exact-session revocation queue; otherwise their local encrypted token material is deleted.
+- Added BFF-only scheduling activation. The existing provider-revocation worker now has an enabled scheduler when its feature gates are true; key rotation and retention workers run only while app.bff.enabled=true.
+- Global logout now has a safe local-only fallback when provider revocation is disabled: the browser session is invalidated and local ciphertext is deleted rather than leaving permanent pending rows. Individual account removal continues to fail closed with HTTP 503 until provider revocation is explicitly enabled.
+- Added restrictive Content-Security-Policy, Referrer-Policy and Permissions-Policy headers to BFF, API and OIDC callback/authorization chains. Spring Security's default content-type, frame and cache protections remain active; OIDC transaction responses explicitly use no-store.
+- Operational logs report only batch counts, internal account-session IDs and failure types. They do not log tokens, cookies, authorization codes, PKCE verifiers, ciphertext or client secrets. Production ingress must enforce rate limits on OIDC authorization starts and account-enrollment initiation; Keycloak brute-force protection must also be enabled.
+- Key rotation and retention SQL are covered by PostgreSQL integration tests; unit tests cover key-ring rotation/restart recovery, token re-encryption, active-key refresh persistence and the local-only logout fallback. These tests have not been run; local execution remains deferred until all six deliveries are complete.
+- The provider-revocation gate remains disabled. No Keycloak permission, client, realm, user or session was changed. Gate E remains pending until the full local validation and deployment-secret/restart exercise are completed.
+- Operations procedure: [BFF security and operations runbook](../operations/bff-security-operations.md).
