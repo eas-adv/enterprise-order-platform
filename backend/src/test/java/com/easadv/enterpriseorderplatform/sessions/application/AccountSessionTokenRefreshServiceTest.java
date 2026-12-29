@@ -66,6 +66,7 @@ class AccountSessionTokenRefreshServiceTest {
     @Test
     void acquiresRefreshLeaseUsingFreshTimeInsteadOfRequestStartTime() {
         Instant requestStartedAt = NOW.minusSeconds(120);
+        when(cipher.activeKeyId()).thenReturn("key-v2");
         when(repository.findActiveAccessTokenExpiresAt(lease.accountSessionId(), requestStartedAt))
                 .thenReturn(Optional.of(NOW.minusSeconds(90)));
         when(repository.claimRefreshLease(eq(lease.accountSessionId()), any(UUID.class),
