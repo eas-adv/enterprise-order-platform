@@ -1,0 +1,35 @@
+@if (bff.context$ | async; as session) {
+  <section class="account-switcher" aria-label="Contas autenticadas">
+    <label for="active-account">Conta ativa</label>
+    <select
+      id="active-account"
+      [value]="session.activeAccountId ?? ''"
+      (change)="selectAccount($event)"
+      aria-label="Selecionar conta ativa">
+      @for (account of session.accounts; track account.accountId) {
+        <option
+          [value]="account.accountId"
+          [disabled]="account.status !== 'ACTIVE'">
+          {{ accountLabel(account) }}
+        </option>
+      }
+    </select>
+
+    @for (account of session.accounts; track account.accountId) {
+      @if (needsReauthentication(account)) {
+        <button type="button" class="account-action" (click)="reauthenticate(account)">
+          Reautenticar {{ account.realm === 'enterprise-order-platform-customers' ? 'cliente' : 'equipe' }}
+        </button>
+      }
+    }
+
+    <button type="button" class="account-action" (click)="addCustomer()">Adicionar cliente</button>
+    <button type="button" class="account-action" (click)="addStaff()">Adicionar equipe</button>
+    @if (session.activeAccountId) {
+      <button type="button" class="account-action" (click)="removeActive()">Remover conta ativa</button>
+    }
+    @if (errorMessage) {
+      <span class="account-error" role="alert">{{ errorMessage }}</span>
+    }
+  </section>
+}
