@@ -9,7 +9,7 @@ const customerRedirectUrl = `${window.location.origin}/`;
 const customerSignupRedirectUrl = `${window.location.origin}/auth/customer/verification-return`;
 const staffRedirectUrl = `${window.location.origin}/auth/staff/callback`;
 
-export const authProviders = [
+export const authProviders = environment.bffEnabled ? [] : [
   provideAuth(
     {
       config: [
