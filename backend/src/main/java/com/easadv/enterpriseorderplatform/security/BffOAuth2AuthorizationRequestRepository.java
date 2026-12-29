@@ -52,6 +52,9 @@ public class BffOAuth2AuthorizationRequestRepository
     static final String SESSION_COOKIE_HASH_ATTRIBUTE = "eop.bff.browser-session-cookie-hash";
     static final String CALLBACK_SESSION_COOKIE_HASH_ATTRIBUTE =
             BffOAuth2AuthorizationRequestRepository.class.getName() + ".callback-session-cookie-hash";
+    static final String SIGNUP_INTENT_ATTRIBUTE = "eop.bff.oidc.signup-intent";
+    static final String CALLBACK_SIGNUP_INTENT_ATTRIBUTE =
+            BffOAuth2AuthorizationRequestRepository.class.getName() + ".callback-signup-intent";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final JdbcTemplate jdbc;
@@ -243,6 +246,13 @@ public class BffOAuth2AuthorizationRequestRepository
             request.setAttribute(CALLBACK_SESSION_COOKIE_HASH_ATTRIBUTE, encoded);
         } else if (value != null) {
             throw new IllegalStateException("Invalid encrypted browser-session binding in OIDC transaction");
+        }
+
+        Object signupIntent = authorizationRequest.getAttributes().get(SIGNUP_INTENT_ATTRIBUTE);
+        if (Boolean.TRUE.equals(signupIntent)) {
+            request.setAttribute(CALLBACK_SIGNUP_INTENT_ATTRIBUTE, Boolean.TRUE);
+        } else if (signupIntent != null && !(signupIntent instanceof Boolean)) {
+            throw new IllegalStateException("Invalid encrypted signup intent in OIDC transaction");
         }
     }
 
