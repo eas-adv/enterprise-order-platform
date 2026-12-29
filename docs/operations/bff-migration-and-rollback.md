@@ -30,6 +30,8 @@ Record evidence for each item before scheduling a cutover:
 
 If any precondition is missing, keep `bffEnabled=false` in Angular and `app.bff.enabled=false` in Spring Boot.
 
+**Known production rollback prerequisite:** the current checked-in `frontend/src/environments/environment.production.ts` sets both `oidcCustomerAuthority` and `oidcStaffAuthority` to empty strings while `bffEnabled=false`. This source file is therefore not, by itself, a rollback-ready production configuration. Before any production build or rollback rehearsal, supply the approved Customer and Staff public issuer URLs through reviewed deployment/build configuration, verify that the resulting legacy artifact contains both correct authorities, and exercise both legacy login flows. Do not guess or hardcode production issuer URLs in this repository.
+
 ## Customer and Staff continuity requirements
 
 The BFF deployment must retain the existing public OIDC clients while the BFF uses its separate confidential `customer-bff` and `staff-bff` registrations.
