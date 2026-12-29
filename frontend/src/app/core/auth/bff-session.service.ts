@@ -132,7 +132,6 @@ export class BffSessionService {
       }, { withCredentials: true })),
       tap((context) => {
         this.applyContext(context);
-        this.broadcastContextVersion(context.contextVersion);
       }),
       switchMap((context) => this.loadIdentity(context).pipe(
         tap((identity) => this.identitySubject.next(identity)),
@@ -178,7 +177,6 @@ export class BffSessionService {
       )),
       tap((context) => {
         this.applyContext(context);
-        this.broadcastContextVersion(context.contextVersion);
       }),
       switchMap((context) => this.loadIdentity(context).pipe(
         tap((identity) => this.identitySubject.next(identity)),
@@ -193,7 +191,6 @@ export class BffSessionService {
       catchError(() => of(undefined)),
       tap(() => {
         this.clearContext();
-        this.broadcastContextVersion(null);
         window.location.assign('/');
       }),
     ).subscribe();
@@ -238,7 +235,7 @@ export class BffSessionService {
     const nextActive = context.accounts.find(
       (account) => account.accountId === context.activeAccountId,
     );
-    const identityContextChanged = previous !== null && (
+    const identityContextChanged = previous === null || (
       previous.contextVersion !== context.contextVersion
       || previous.activeAccountId !== context.activeAccountId
       || previousActive?.status !== nextActive?.status
@@ -246,7 +243,8 @@ export class BffSessionService {
     );
     if (identityContextChanged) {
       this.identitySubject.next(null);
-      this.contextVersionChangedSubject.next();
+      if (previous !== null) this.contextVersionChangedSubject.next();
+      this.broadcastContextVersion(context.contextVersion);
     }
     this.contextSubject.next(context);
   }
@@ -255,7 +253,10 @@ export class BffSessionService {
     const hadContext = this.contextSubject.value !== null;
     this.identitySubject.next(null);
     this.contextSubject.next(null);
-    if (hadContext) this.contextVersionChangedSubject.next();
+    if (hadContext) {
+      this.contextVersionChangedSubject.next();
+      this.broadcastContextVersion(null);
+    }
   }
 
   private installCrossTabSynchronization(): void {
@@ -266,8 +267,7 @@ export class BffSessionService {
       this.channel = new BroadcastChannel('eop-bff-context');
       this.channel.onmessage = (event: MessageEvent<unknown>) => {
         const message = event.data as { type?: string; version?: number | null } | null;
-        if (message?.type === 'context-changed'
-            && message.version !== this.currentContext?.contextVersion) {
+        if (message?.type === 'context-changed') {
           this.refreshContext().subscribe();
         }
       };
