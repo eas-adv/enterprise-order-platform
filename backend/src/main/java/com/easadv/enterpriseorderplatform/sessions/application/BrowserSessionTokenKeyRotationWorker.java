@@ -33,7 +33,8 @@ public class BrowserSessionTokenKeyRotationWorker {
         this.batchSize = batchSize;
     }
 
-    @Scheduled(fixedDelayString = "${app.bff.token-encryption.rotation-poll-interval-ms:30000}")
+    @Scheduled(fixedDelayString = "${app.bff.token-encryption.rotation-poll-interval-ms:30000}",
+            initialDelayString = "${app.bff.token-encryption.rotation-initial-delay-ms:30000}")
     public void rotateBatch() {
         int rotated = 0;
         for (int i = 0; i < batchSize; i++) {
