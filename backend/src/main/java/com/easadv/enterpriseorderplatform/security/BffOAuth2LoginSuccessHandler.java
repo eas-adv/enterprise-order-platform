@@ -175,7 +175,17 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
                     return;
                 }
                 try {
-                    browserSessions.addAccount(cookieHash, credentials, now);
+                    java.util.UUID enrolledAccountId = browserSessions.addAccount(cookieHash, credentials, now);
+                    if (Boolean.TRUE.equals(request.getAttribute(
+                            BffOAuth2AuthorizationRequestRepository.CALLBACK_SIGNUP_INTENT_ATTRIBUTE))) {
+                        var currentSession = browserSessions.findBrowserSessionForEnrollment(cookieHash, now)
+                                .orElse(null);
+                        if (currentSession == null || !browserSessions.selectActiveAccount(
+                                cookieHash, enrolledAccountId, currentSession.contextVersion(), now)) {
+                            reject(response);
+                            return;
+                        }
+                    }
                 } catch (RuntimeException enrollmentFailure) {
                     reject(response);
                     return;
