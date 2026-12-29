@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.security;
 
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
@@ -14,6 +15,7 @@ import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepo
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
 import org.springframework.security.web.SecurityFilterChain;
@@ -77,14 +79,52 @@ public class BffOAuth2LoginSecurityConfiguration {
     OAuth2AuthorizationRequestResolver bffAuthorizationRequestResolver(
             ClientRegistrationRepository clientRegistrations
     ) {
-        DefaultOAuth2AuthorizationRequestResolver resolver =
+        DefaultOAuth2AuthorizationRequestResolver delegate =
                 new DefaultOAuth2AuthorizationRequestResolver(clientRegistrations, "/oauth2/authorization");
         var pkceCustomizer = OAuth2AuthorizationRequestCustomizers.withPkce();
-        resolver.setAuthorizationRequestCustomizer(builder -> {
+        delegate.setAuthorizationRequestCustomizer(builder -> {
             pkceCustomizer.accept(builder);
             builder.additionalParameters(parameters -> parameters.put("prompt", "login"));
         });
-        return resolver;
+
+        return new OAuth2AuthorizationRequestResolver() {
+            @Override
+            public OAuth2AuthorizationRequest resolve(HttpServletRequest request) {
+                return applySignupIntent(delegate.resolve(request), request);
+            }
+
+            @Override
+            public OAuth2AuthorizationRequest resolve(HttpServletRequest request, String clientRegistrationId) {
+                return applySignupIntent(delegate.resolve(request, clientRegistrationId), request);
+            }
+
+            private OAuth2AuthorizationRequest applySignupIntent(
+                    OAuth2AuthorizationRequest authorizationRequest, HttpServletRequest request
+            ) {
+                if (authorizationRequest == null || !"create".equals(request.getParameter("prompt"))) {
+                    return authorizationRequest;
+                }
+                if (!request.getRequestURI().endsWith("/customer-bff")) {
+                    return null;
+                }
+                return OAuth2AuthorizationRequest.authorizationCode()
+                        .authorizationUri(authorizationRequest.getAuthorizationUri())
+                        .clientId(authorizationRequest.getClientId())
+                        .redirectUri(authorizationRequest.getRedirectUri())
+                        .scopes(authorizationRequest.getScopes())
+                        .state(authorizationRequest.getState())
+                        .authorizationRequestUri(authorizationRequest.getAuthorizationRequestUri())
+                        .additionalParameters(parameters -> {
+                            parameters.putAll(authorizationRequest.getAdditionalParameters());
+                            parameters.put("prompt", "create");
+                        })
+                        .attributes(attributes -> {
+                            attributes.putAll(authorizationRequest.getAttributes());
+                            attributes.put(BffOAuth2AuthorizationRequestRepository.SIGNUP_INTENT_ATTRIBUTE, Boolean.TRUE);
+                        })
+                        .build();
+            }
+        };
     }
 
     private static void clearTransactionCookie(
