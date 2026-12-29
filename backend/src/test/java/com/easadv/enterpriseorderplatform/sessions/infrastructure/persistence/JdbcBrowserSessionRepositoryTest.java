@@ -101,7 +101,7 @@ class JdbcBrowserSessionRepositoryTest {
         assertTrue(repository.findActiveByCookieHash(cookieHash, now.plusSeconds(7200)).isEmpty());
         assertTrue(repository.revokeBrowserSessionAndMarkAccountsPending(sessionId, now.plusSeconds(2)));
         assertTrue(repository.findActiveByCookieHash(cookieHash, now.plusSeconds(3)).isEmpty());
-        assertFalse(repository.revoke(sessionId, now.plusSeconds(4)));
+        assertFalse(repository.revokeBrowserSessionAndMarkAccountsPending(sessionId, now.plusSeconds(4)));
     }
 
     @Test
@@ -161,7 +161,7 @@ class JdbcBrowserSessionRepositoryTest {
         assertEquals(accountId, selected.activeAccountId());
         assertEquals(1, selected.contextVersion());
 
-        assertTrue(repository.revoke(sessionId, now.plusSeconds(3)));
+        assertTrue(repository.revokeBrowserSessionAndMarkAccountsPending(sessionId, now.plusSeconds(3)));
         assertTrue(repository.findActiveByCookieHash(hash(1), now.plusSeconds(4)).isEmpty());
     }
 
@@ -184,7 +184,7 @@ class JdbcBrowserSessionRepositoryTest {
         Instant now = Instant.now();
         UUID revokedSessionId = UUID.randomUUID();
         repository.create(session(revokedSessionId, hash(5), now));
-        assertTrue(repository.revoke(revokedSessionId, now.plusSeconds(1)));
+        assertTrue(repository.revokeBrowserSessionAndMarkAccountsPending(revokedSessionId, now.plusSeconds(1)));
         assertFalse(repository.addAccount(
                 account(UUID.randomUUID(), revokedSessionId, now.plusSeconds(2)),
                 now.plusSeconds(2)
@@ -850,7 +850,7 @@ class JdbcBrowserSessionRepositoryTest {
         repository.create(session(sessionId, hash(58), now));
         AccountSessionRecord retiredKeyAccount = new AccountSessionRecord(
                 accountId, sessionId, "https://issuer.example/realm", "subject-" + accountId,
-                "eop-bff", "realm", "Rotation test account",
+                "eop-bff", "realm",
                 ENCRYPTED_ACCESS, ENCRYPTED_REFRESH, "test-key-v0",
                 now.plusSeconds(300), now.plusSeconds(1800), now, now, null);
         assertTrue(repository.addAccount(retiredKeyAccount, now));
