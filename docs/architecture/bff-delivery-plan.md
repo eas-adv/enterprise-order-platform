@@ -101,4 +101,5 @@ Implementation status is not acceptance evidence. Each gate remains open until t
 - Rollback retains BFF schema, encrypted records, keyring material, and pending revocation audit data; it does not attempt destructive Flyway rollback or user-wide Keycloak logout.
 - No feature gate was enabled and no Keycloak realm, client, user, credential, or session was modified.
 - Source implementation and migration/rollback procedure are committed. Local validation, browser acceptance, live Keycloak gates, and an executed rollback rehearsal remain deferred by the agreed sequence. ADR 0013 remains the operational baseline; Gate F is not declared passed.
+- **Known production configuration blocker:** `frontend/src/environments/environment.production.ts` currently has empty Customer and Staff OIDC authority values while `bffEnabled=false`. A rollback-ready production artifact cannot be assumed until approved issuer URLs are supplied through reviewed deployment/build configuration and both legacy login flows are verified. No production issuer URL was invented or committed.
 
