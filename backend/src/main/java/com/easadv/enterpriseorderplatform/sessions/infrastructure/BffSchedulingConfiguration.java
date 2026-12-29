@@ -3,9 +3,9 @@ package com.easadv.enterpriseorderplatform.sessions.infrastructure;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import java.time.Clock;
-import org.springframework.scheduling.annotation.EnableScheduling;
 
 /** Enables durable BFF maintenance workers only when the BFF capability is enabled. */
 @Configuration(proxyBeanMethods = false)
