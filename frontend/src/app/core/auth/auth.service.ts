@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 import { OidcSecurityService } from 'angular-auth-oidc-client';
-import { combineLatest, map, of, shareReplay, take } from 'rxjs';
+import { combineLatest, filter, map, of, shareReplay, take } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { BffSessionService } from './bff-session.service';
 
@@ -73,10 +73,14 @@ export class AuthService {
     : this.oidc!.userData$;
 
   readonly customerIsAuthenticated$ = environment.bffEnabled
-    ? this.bff.context$.pipe(map((context) => {
-        const active = context?.accounts.find((account) => account.accountId === context.activeAccountId);
-        return active?.realm === 'enterprise-order-platform-customers' && active.status === 'ACTIVE';
-      }), shareReplay({ bufferSize: 1, refCount: true }))
+    ? combineLatest([this.bff.initialized$, this.bff.context$]).pipe(
+        filter(([initialized]) => initialized),
+        map(([, context]) => {
+          const active = context?.accounts.find((account) => account.accountId === context.activeAccountId);
+          return active?.realm === 'enterprise-order-platform-customers' && active.status === 'ACTIVE';
+        }),
+        shareReplay({ bufferSize: 1, refCount: true }),
+      )
     : this.oidc!.isAuthenticated$.pipe(
         map((state) => state.allConfigsAuthenticated.some(
           (config) => config.configId === CUSTOMER_OIDC_CONFIG_ID && config.isAuthenticated,
@@ -85,10 +89,14 @@ export class AuthService {
       );
 
   readonly staffIsAuthenticated$ = environment.bffEnabled
-    ? this.bff.context$.pipe(map((context) => {
-        const active = context?.accounts.find((account) => account.accountId === context.activeAccountId);
-        return active?.realm === 'enterprise-order-platform' && active.status === 'ACTIVE';
-      }), shareReplay({ bufferSize: 1, refCount: true }))
+    ? combineLatest([this.bff.initialized$, this.bff.context$]).pipe(
+        filter(([initialized]) => initialized),
+        map(([, context]) => {
+          const active = context?.accounts.find((account) => account.accountId === context.activeAccountId);
+          return active?.realm === 'enterprise-order-platform' && active.status === 'ACTIVE';
+        }),
+        shareReplay({ bufferSize: 1, refCount: true }),
+      )
     : this.oidc!.isAuthenticated$.pipe(
         map((state) => state.allConfigsAuthenticated.some(
           (config) => config.configId === STAFF_OIDC_CONFIG_ID && config.isAuthenticated,
@@ -99,13 +107,17 @@ export class AuthService {
   // The library's aggregate isAuthenticated flag means every configured
   // identity provider is authenticated. The application needs "any" here.
   readonly isAuthenticated$ = environment.bffEnabled
-    ? this.bff.context$.pipe(map((context) => {
-        const active = context?.accounts.find((account) => account.accountId === context.activeAccountId);
-        return {
-          isAuthenticated: active?.status === 'ACTIVE',
-          allConfigsAuthenticated: [] as { configId: string; isAuthenticated: boolean }[],
-        };
-      }), shareReplay({ bufferSize: 1, refCount: true }))
+    ? combineLatest([this.bff.initialized$, this.bff.context$]).pipe(
+        filter(([initialized]) => initialized),
+        map(([, context]) => {
+          const active = context?.accounts.find((account) => account.accountId === context.activeAccountId);
+          return {
+            isAuthenticated: active?.status === 'ACTIVE',
+            allConfigsAuthenticated: [] as { configId: string; isAuthenticated: boolean }[],
+          };
+        }),
+        shareReplay({ bufferSize: 1, refCount: true }),
+      )
     : this.oidc!.isAuthenticated$.pipe(
         map((state) => ({
           isAuthenticated: state.allConfigsAuthenticated.some((config) => config.isAuthenticated),
@@ -117,8 +129,9 @@ export class AuthService {
   // Each role stream is bound to its own authenticated OIDC configuration.
   // A role claim from the other realm is never considered for this identity.
   readonly customerRoles$ = environment.bffEnabled
-    ? combineLatest([this.customerIsAuthenticated$, this.bff.identity$]).pipe(
-        map(([authenticated, identity]) => authenticated
+    ? combineLatest([this.bff.initialized$, this.customerIsAuthenticated$, this.bff.identity$]).pipe(
+        filter(([initialized]) => initialized),
+        map(([, authenticated, identity]) => authenticated
           ? CUSTOMER_ROLES.filter((role) => identity?.roles.includes(role))
           : []),
         shareReplay({ bufferSize: 1, refCount: true }),
@@ -135,8 +148,9 @@ export class AuthService {
       );
 
   readonly staffRoles$ = environment.bffEnabled
-    ? combineLatest([this.staffIsAuthenticated$, this.bff.identity$]).pipe(
-        map(([authenticated, identity]) => authenticated
+    ? combineLatest([this.bff.initialized$, this.staffIsAuthenticated$, this.bff.identity$]).pipe(
+        filter(([initialized]) => initialized),
+        map(([, authenticated, identity]) => authenticated
           ? STAFF_ROLES.filter((role) => identity?.roles.includes(role))
           : []),
         shareReplay({ bufferSize: 1, refCount: true }),
