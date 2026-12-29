@@ -231,8 +231,20 @@ export class BffSessionService {
   }
 
   private applyContext(context: BffSessionContext): void {
-    const previousVersion = this.contextSubject.value?.contextVersion;
-    if (previousVersion !== undefined && previousVersion !== context.contextVersion) {
+    const previous = this.contextSubject.value;
+    const previousActive = previous?.accounts.find(
+      (account) => account.accountId === previous.activeAccountId,
+    );
+    const nextActive = context.accounts.find(
+      (account) => account.accountId === context.activeAccountId,
+    );
+    const identityContextChanged = previous !== null && (
+      previous.contextVersion !== context.contextVersion
+      || previous.activeAccountId !== context.activeAccountId
+      || previousActive?.status !== nextActive?.status
+      || previousActive?.realm !== nextActive?.realm
+    );
+    if (identityContextChanged) {
       this.identitySubject.next(null);
       this.contextVersionChangedSubject.next();
     }
