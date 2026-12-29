@@ -67,6 +67,7 @@
         <strong>Enterprise Order Platform</strong>
       </div>
       <div class="topbar-meta">
+        @if (bffEnabled) { <app-account-switcher /> }
         <span class="environment-tag">DESENVOLVIMENTO</span>
         @if (auth.isAuthenticated$ | async; as authState) {
           @if (authState.isAuthenticated) {
