@@ -105,6 +105,15 @@ describe('AuthService', () => {
       providers: [
         AuthService,
         {
+          provide: BffSessionService,
+          useValue: {
+            context$: of(null),
+            identity$: of(null),
+            beginAccountAuthorization: vi.fn(),
+            logout: vi.fn(),
+          },
+        },
+        {
           provide: OidcSecurityService,
           useValue: {
             isAuthenticated$: of(options.state ?? unauthenticatedState),
