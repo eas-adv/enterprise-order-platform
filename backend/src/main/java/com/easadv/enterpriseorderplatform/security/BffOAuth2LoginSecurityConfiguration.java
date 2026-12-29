@@ -19,6 +19,7 @@ import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequ
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 
 import java.time.Duration;
@@ -107,13 +108,18 @@ public class BffOAuth2LoginSecurityConfiguration {
                 if (!request.getRequestURI().endsWith("/customer-bff")) {
                     return null;
                 }
+                String signupAuthorizationUri = UriComponentsBuilder
+                        .fromUriString(authorizationRequest.getAuthorizationRequestUri())
+                        .replaceQueryParam("prompt", "create")
+                        .build(true)
+                        .toUriString();
                 return OAuth2AuthorizationRequest.authorizationCode()
                         .authorizationUri(authorizationRequest.getAuthorizationUri())
                         .clientId(authorizationRequest.getClientId())
                         .redirectUri(authorizationRequest.getRedirectUri())
                         .scopes(authorizationRequest.getScopes())
                         .state(authorizationRequest.getState())
-                        .authorizationRequestUri(authorizationRequest.getAuthorizationRequestUri())
+                        .authorizationRequestUri(signupAuthorizationUri)
                         .additionalParameters(parameters -> {
                             parameters.putAll(authorizationRequest.getAdditionalParameters());
                             parameters.put("prompt", "create");
