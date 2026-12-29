@@ -3,6 +3,7 @@ package com.easadv.enterpriseorderplatform.security;
 import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionCredentials;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.CreatedBrowserSession;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -24,6 +25,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Base64;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -268,6 +272,44 @@ class BffOAuth2LoginSuccessHandlerTest {
         assertThat(response.getStatus()).isEqualTo(303);
         assertThat(response.getHeader("Location"))
                 .isEqualTo("http://localhost:4200/auth/customer/verification-return");
+    }
+
+
+    @Test
+    void signupEnrollmentSelectsTheNewCustomerIdentityBeforeRedirecting() throws Exception {
+        Instant now = Instant.now();
+        OAuth2AuthenticationToken authentication = authentication(
+                CUSTOMER_ISSUER, CUSTOMER_CLIENT, SUBJECT, now, "customer-bff");
+        OAuth2AuthorizedClient authorizedClient = authorizedClient(CUSTOMER_CLIENT, SUBJECT, now, true);
+        when(authorizedClients.loadAuthorizedClient(eq("customer-bff"), eq(authentication), any()))
+                .thenReturn(authorizedClient);
+
+        UUID newAccountId = UUID.randomUUID();
+        UUID browserId = UUID.randomUUID();
+        UUID priorActiveAccountId = UUID.randomUUID();
+        when(browserSessions.addAccount(any(byte[].class), any(AccountSessionCredentials.class), any(Instant.class)))
+                .thenReturn(newAccountId);
+        when(browserSessions.findBrowserSessionForEnrollment(any(byte[].class), any(Instant.class)))
+                .thenReturn(Optional.of(new BrowserSessionRecord(
+                        browserId, new byte[32], priorActiveAccountId, 8,
+                        now.minusSeconds(60), now.minusSeconds(30), now.plusSeconds(3600), null)));
+        when(browserSessions.selectActiveAccount(any(byte[].class), eq(newAccountId), eq(8L), any(Instant.class)))
+                .thenReturn(true);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setAttribute(
+                BffOAuth2AuthorizationRequestRepository.CALLBACK_SESSION_COOKIE_HASH_ATTRIBUTE,
+                Base64.getUrlEncoder().withoutPadding().encodeToString(new byte[32]));
+        request.setAttribute(
+                BffOAuth2AuthorizationRequestRepository.CALLBACK_SIGNUP_INTENT_ATTRIBUTE, Boolean.TRUE);
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getStatus()).isEqualTo(303);
+        assertThat(response.getHeader("Location"))
+                .isEqualTo("http://localhost:4200/auth/customer/verification-return");
+        verify(browserSessions).selectActiveAccount(any(byte[].class), eq(newAccountId), eq(8L), any(Instant.class));
     }
 
 
