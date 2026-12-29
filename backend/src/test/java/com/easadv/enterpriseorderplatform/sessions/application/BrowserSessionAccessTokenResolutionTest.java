@@ -49,11 +49,12 @@ class BrowserSessionAccessTokenResolutionTest {
                 new byte[32], 9, Instant.parse("2026-12-28T12:00:00Z"));
 
         assertEquals(Optional.of("opaque-access-token"), token);
+        byte[] expectedAad = expectedAssociatedData(
+                browserId, accountId, context.issuer(), context.subject(), context.clientId(),
+                context.realm(), "key-v1", "access");
         verify(cipher).decrypt(
                 argThat(value -> Arrays.equals(value, ciphertext)),
-                argThat(value -> Arrays.equals(value, expectedAssociatedData(
-                        browserId, accountId, context.issuer(), context.subject(), context.clientId(),
-                        context.realm(), "key-v1", "access"))));
+                argThat(value -> Arrays.equals(value, expectedAad)));
     }
 
     private static byte[] expectedAssociatedData(
