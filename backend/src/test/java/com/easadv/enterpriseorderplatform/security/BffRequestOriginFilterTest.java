@@ -15,6 +15,7 @@ class BffRequestOriginFilterTest {
     void allowsSameOriginAuthorizationNavigation() throws Exception {
         BffRequestOriginFilter filter = new BffRequestOriginFilter("http://localhost:4200", true);
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/oauth2/authorization/staff-bff");
+        request.setServletPath("/oauth2/authorization/staff-bff");
         request.addHeader("Referer", "http://localhost:4200/");
         MockHttpServletResponse response = new MockHttpServletResponse();
         AtomicBoolean invoked = new AtomicBoolean();
@@ -29,6 +30,7 @@ class BffRequestOriginFilterTest {
     void rejectsCrossOriginAuthorizationNavigation() throws Exception {
         BffRequestOriginFilter filter = new BffRequestOriginFilter("http://localhost:4200", true);
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/oauth2/authorization/staff-bff");
+        request.setServletPath("/oauth2/authorization/staff-bff");
         request.addHeader("Referer", "https://attacker.example/");
         MockHttpServletResponse response = new MockHttpServletResponse();
         AtomicBoolean invoked = new AtomicBoolean();
