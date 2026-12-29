@@ -51,10 +51,14 @@ public class BrowserSessionApplicationService {
             BrowserSessionRepository repository,
             BrowserSessionCredentialIssuer credentialIssuer,
             TokenCipher tokenCipher,
-            @Value("${app.bff.token-encryption-key-id}") String encryptionKeyId
+            @Value("${EOP_BFF_TOKEN_ENCRYPTION_ACTIVE_KEY_ID}") String encryptionKeyId
     ) {
         if (encryptionKeyId == null || encryptionKeyId.isBlank()) {
             throw new IllegalArgumentException("BFF token encryption key id is required");
+        }
+        String cipherActiveKeyId = tokenCipher.activeKeyId();
+        if (cipherActiveKeyId != null && !cipherActiveKeyId.equals(encryptionKeyId)) {
+            throw new IllegalStateException("BFF active encryption key id does not match the configured key ring");
         }
         this.repository = repository;
         this.credentialIssuer = credentialIssuer;
