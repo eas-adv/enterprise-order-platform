@@ -5,6 +5,7 @@ import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountS
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionCredentialIssuer;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccount;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccountIdentity;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.CreatedBrowserSession;
@@ -120,7 +121,7 @@ public class BrowserSessionApplicationService {
         if (cookieHash == null || cookieHash.length != 32 || now == null) {
             throw new IllegalArgumentException("A SHA-256 browser cookie hash and time are required");
         }
-        Optional<BrowserSessionRecord> browserSession = repository.findActiveByCookieHash(cookieHash, now);
+        Optional<BrowserSessionRecord> browserSession = repository.findForAccountEnrollment(cookieHash, now);
         if (browserSession.isEmpty()) {
             return Optional.empty();
         }
@@ -132,7 +133,15 @@ public class BrowserSessionApplicationService {
                 session.expiresAt(), accounts));
     }
 
-    /** Adds a separately authenticated identity to the active browser session. */
+    /** Resolves a valid browser session for a separately authenticated account enrollment. */
+    public Optional<BrowserSessionRecord> findBrowserSessionForEnrollment(byte[] cookieHash, Instant now) {
+        if (cookieHash == null || cookieHash.length != 32 || now == null) {
+            throw new IllegalArgumentException("A SHA-256 browser cookie hash and time are required");
+        }
+        return repository.findForAccountEnrollment(cookieHash, now);
+    }
+
+    /** Adds or refreshes an explicitly authenticated identity without creating duplicate principals. */
     public UUID addAccount(
             byte[] cookieHash,
             AccountSessionCredentials credentials,
@@ -142,17 +151,44 @@ public class BrowserSessionApplicationService {
             throw new IllegalArgumentException("A SHA-256 browser cookie hash is required");
         }
         requireValidTime(now, credentials);
-        BrowserSessionRecord browserSession = repository.findActiveByCookieHash(cookieHash, now)
+        BrowserSessionRecord browserSession = repository.findForAccountEnrollment(cookieHash, now)
                 .orElseThrow(() -> new IllegalStateException("Active browser session not found"));
 
-        UUID accountSessionId = UUID.randomUUID();
-        boolean added = repository.addAccount(encryptCredentials(
-                browserSession.id(), accountSessionId, credentials, now
-        ), now);
-        if (!added) {
-            throw new IllegalStateException("Account could not be attached to the active browser session");
+        Optional<BrowserSessionAccountIdentity> existing = repository.findAccountByPrincipal(
+                browserSession.id(), credentials.issuer(), credentials.subject());
+        if (existing.isPresent()) {
+            return replaceExistingAccount(browserSession, existing.orElseThrow(), credentials, now);
         }
-        return accountSessionId;
+
+        UUID accountSessionId = UUID.randomUUID();
+        AccountSessionRecord account = encryptCredentials(
+                browserSession.id(), accountSessionId, credentials, now);
+        if (repository.addAccount(account, now)) {
+            return accountSessionId;
+        }
+        Optional<BrowserSessionAccountIdentity> raced = repository.findAccountByPrincipal(
+                browserSession.id(), credentials.issuer(), credentials.subject());
+        if (raced.isPresent()) {
+            return replaceExistingAccount(browserSession, raced.orElseThrow(), credentials, now);
+        }
+        throw new IllegalStateException("Account could not be attached to the active browser session");
+    }
+
+    private UUID replaceExistingAccount(
+            BrowserSessionRecord browserSession,
+            BrowserSessionAccountIdentity existing,
+            AccountSessionCredentials credentials,
+            Instant now
+    ) {
+        if ("REVOKED".equals(existing.status())) {
+            throw new IllegalStateException("A revoked account cannot be re-enrolled before provider revocation completes");
+        }
+        AccountSessionRecord replacement = encryptCredentials(
+                browserSession.id(), existing.accountId(), credentials, now);
+        if (!repository.replaceAccountCredentials(replacement, existing.rowVersion(), now)) {
+            throw new IllegalStateException("Existing account changed or is currently refreshing; retry enrollment");
+        }
+        return existing.accountId();
     }
 
     /** Returns false when the cookie is unknown/expired or the context version is stale. */
@@ -165,7 +201,7 @@ public class BrowserSessionApplicationService {
         if (cookieHash == null || cookieHash.length != 32 || now == null) {
             throw new IllegalArgumentException("A SHA-256 browser cookie hash and time are required");
         }
-        BrowserSessionRecord browserSession = repository.findActiveByCookieHash(cookieHash, now)
+        BrowserSessionRecord browserSession = repository.findForAccountEnrollment(cookieHash, now)
                 .orElse(null);
         return browserSession != null && repository.selectActiveAccount(
                 browserSession.id(), accountSessionId, expectedContextVersion, now
@@ -180,7 +216,7 @@ public class BrowserSessionApplicationService {
         if (cookieHash == null || cookieHash.length != 32 || now == null) {
             throw new IllegalArgumentException("A SHA-256 browser cookie hash and time are required");
         }
-        BrowserSessionRecord browserSession = repository.findActiveByCookieHash(cookieHash, now)
+        BrowserSessionRecord browserSession = repository.findForAccountEnrollment(cookieHash, now)
                 .orElse(null);
         return browserSession != null && repository.revoke(browserSession.id(), now);
     }

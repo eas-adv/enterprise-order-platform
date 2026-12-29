@@ -141,6 +141,18 @@ The session response excludes provider subject identifiers, access tokens, refre
 
 **Validation status:** source and automated tests are committed; user-requested local execution is deferred until all six deliveries have been implemented. This delivery does not close acceptance gates C, D, E, or F and does not authorize enabling either BFF feature gate.
 
+### Delivery 2 — multi-account OIDC enrollment
+
+The second delivery adds the account-enrollment path without replacing the current browser session:
+- `POST /bff/accounts/authorize` accepts only the Customer or Staff realm, requires the existing valid opaque browser-session cookie, CSRF and exact same-origin checks, and returns the corresponding same-origin BFF OIDC authorization path for top-level browser navigation.
+- The authorization request resolver sends `prompt=login` and retains the PKCE S256 customizer so adding an account requires explicit authentication rather than silently reusing the active Keycloak SSO identity. Same-origin Origin/Referer validation protects the top-level authorization-start navigation.
+- The encrypted, single-use OIDC authorization-request record now carries the SHA-256 hash of the existing browser-session cookie when enrollment starts from a valid session. The raw cookie is never persisted. The callback transaction cookie and state remain mandatory. Session context, account selection, enrollment initiation and local logout are resolved directly against the cookie hash so account recovery remains possible even when the selected identity requires reauthentication; these management routes do not trigger an unrelated token refresh.
+- The callback uses the encrypted session binding to attach the newly validated principal to the existing browser session. It does not issue a replacement browser-session cookie during enrollment. Initial login without a session binding still creates the first browser session.
+- Re-authenticating a principal already registered in the same browser session replaces that account's encrypted token pair under an optimistic row-version and refresh-lease guard instead of creating a duplicate. A revoked entry is not silently recreated.
+- No `offline_access` scope was added and no Keycloak realm/client configuration was changed.
+
+**Validation status:** source and automated tests are committed; local execution remains deferred until all six deliveries are implemented. This is not live Keycloak 26.8.3 acceptance evidence. Gate A remains open until two or more same-realm Staff sessions are demonstrated to refresh independently; Gates C–F remain open.
+
 ## Required implementation acceptance gates
 
 | Gate | Required proof | Current status |

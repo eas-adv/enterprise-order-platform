@@ -128,6 +128,32 @@ class BffOAuth2LoginSuccessHandlerTest {
     }
 
     @Test
+    void validatedCallbackAddsAccountToBoundBrowserSessionWithoutIssuingAnotherCookie() throws Exception {
+        Instant now = Instant.now();
+        OAuth2AuthenticationToken authentication = authentication(
+                STAFF_ISSUER, STAFF_CLIENT, "staff-subject-789", now, "staff-bff");
+        OAuth2AuthorizedClient authorizedClient = authorizedClient(
+                STAFF_CLIENT, "staff-subject-789", now, true);
+        when(authorizedClients.loadAuthorizedClient(eq("staff-bff"), eq(authentication), any()))
+                .thenReturn(authorizedClient);
+        var request = new MockHttpServletRequest();
+        byte[] cookieHash = new byte[32];
+        cookieHash[0] = 7;
+        request.setAttribute(BffOAuth2AuthorizationRequestRepository.CALLBACK_SESSION_COOKIE_HASH_ATTRIBUTE,
+                java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(cookieHash));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        handler.onAuthenticationSuccess(request, response, authentication);
+
+        assertThat(response.getStatus()).isEqualTo(303);
+        assertThat(response.getHeader("Location")).isEqualTo("http://localhost:4200/");
+        assertThat(String.join(";", response.getHeaders("Set-Cookie")))
+                .doesNotContain("EOP_BFF_SESSION_TEST=");
+        verify(browserSessions).addAccount(any(byte[].class), any(AccountSessionCredentials.class), any(Instant.class));
+        verify(browserSessions, never()).create(any(), any(), any());
+    }
+
+    @Test
     void callbackFromUnexpectedIssuerCannotCreateBrowserSession() throws Exception {
         Instant now = Instant.now();
         OAuth2AuthenticationToken authentication = authentication(

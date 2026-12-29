@@ -11,6 +11,11 @@ import org.springframework.http.ResponseCookie;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.oauth2.client.web.OAuth2AuthorizedClientRepository;
+import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestCustomizers;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 
@@ -35,6 +40,8 @@ public class BffOAuth2LoginSecurityConfiguration {
             BffOAuth2AuthorizationRequestRepository authorizationRequests,
             BffRequestScopedAuthorizedClientRepository authorizedClients,
             BffOAuth2LoginSuccessHandler successHandler,
+            OAuth2AuthorizationRequestResolver bffAuthorizationRequestResolver,
+            @Value("${app.security.cors.allowed-origin}") String allowedOrigin,
             @Value("${app.bff.oauth2-client.transaction-cookie.name:__Host-eop_oidc_tx}") String transactionCookieName,
             @Value("${app.bff.oauth2-client.transaction-cookie.secure:true}") boolean transactionCookieSecure
     ) throws Exception {
@@ -55,13 +62,29 @@ public class BffOAuth2LoginSecurityConfiguration {
                 .logout(logout -> logout.disable())
                 .authorizeHttpRequests(authorize -> authorize
                         .anyRequest().permitAll())
+                .addFilterBefore(new BffRequestOriginFilter(allowedOrigin, true), OAuth2AuthorizationRequestRedirectFilter.class)
                 .oauth2Login(oauth2 -> oauth2
                         .authorizationEndpoint(endpoint -> endpoint
-                                .authorizationRequestRepository(authorizationRequests))
+                                .authorizationRequestRepository(authorizationRequests)
+                                .authorizationRequestResolver(bffAuthorizationRequestResolver))
                         .authorizedClientRepository(authorizedClients)
                         .successHandler(successHandler)
                         .failureHandler(failureHandler))
                 .build();
+    }
+
+    @Bean
+    OAuth2AuthorizationRequestResolver bffAuthorizationRequestResolver(
+            ClientRegistrationRepository clientRegistrations
+    ) {
+        DefaultOAuth2AuthorizationRequestResolver resolver =
+                new DefaultOAuth2AuthorizationRequestResolver(clientRegistrations, "/oauth2/authorization");
+        var pkceCustomizer = OAuth2AuthorizationRequestCustomizers.withPkce();
+        resolver.setAuthorizationRequestCustomizer(builder -> {
+            pkceCustomizer.accept(builder);
+            builder.additionalParameters(parameters -> parameters.put("prompt", "login"));
+        });
+        return resolver;
     }
 
     private static void clearTransactionCookie(

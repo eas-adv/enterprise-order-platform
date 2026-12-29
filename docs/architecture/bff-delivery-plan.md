@@ -11,7 +11,7 @@
 | # | Delivery | Scope | Status |
 |---|---|---|---|
 | 1 | BFF HTTP session API | CSRF bootstrap, authoritative session context, safe account metadata, context-version selection, local logout | Source committed; local validation deferred |
-| 2 | Multi-account OIDC enrollment | Bind authorization transaction to existing browser session; add another identity without replacing the first; duplicate-principal handling | Pending |
+| 2 | Multi-account OIDC enrollment | Bind authorization transaction to existing browser session; add another identity without replacing the first; duplicate-principal handling | Source committed; local validation deferred; live Keycloak acceptance pending |
 | 3 | Provider lifecycle and authorization | Same-realm session policy, cross-realm authorization matrix, targeted account revocation, global provider logout | Pending; requires provider evidence and explicit policy decision |
 | 4 | Angular BFF integration | Session bootstrap, account selector, cross-tab synchronization, stale-request rejection, direct-OIDC migration | Pending |
 | 5 | Security and operations | Key management, restart recovery, cleanup, CSRF/cookie/CORS/headers, telemetry, concurrency and multi-instance readiness | Pending |
@@ -37,3 +37,15 @@ E. Encrypted durable token storage, key/restart recovery, CSRF/cookie/CORS contr
 F. Migration and tested rollback preserving signup, signin, identities and sessions.
 
 Implementation status is not acceptance evidence. Each gate remains open until the required evidence exists.
+
+## Delivery 2 — implemented enrollment contract
+
+- `POST /bff/accounts/authorize` accepts only `CUSTOMER` or `STAFF`, validates the existing browser-session cookie and returns a same-origin authorization path for top-level navigation.
+- OIDC authorization requests force `prompt=login` while preserving PKCE S256; same-origin navigation is enforced for the authorization-start path to mitigate login-CSRF.
+- The encrypted one-time authorization request binds the SHA-256 digest of the existing browser cookie. The callback uses that encrypted binding and the transaction cookie/state; it never needs the `SameSite=Strict` session cookie to be sent cross-site.
+- A successful enrollment attaches the new account to the existing browser session and does not issue a new browser-session cookie.
+- A duplicate principal is updated in place with fresh encrypted token material under row-version and refresh-lease checks. The SQL insert uses conflict-safe `ON CONFLICT DO NOTHING` to avoid aborting the transaction on a concurrent duplicate. Revoked entries are not silently resurrected.
+- Session context, account selection and local logout are cookie-hash based and remain available when the active account is in `REAUTH_REQUIRED`; session-management routes skip automatic refresh so a provider cooldown cannot block recovery or logout.
+- No `offline_access` scope or primary Keycloak configuration changes were introduced.
+- Local build/test execution remains deferred. Automated tests were added for request binding, explicit login prompt, same-origin authorization navigation, callback enrollment, and reauthentication without duplicate account rows.
+- This implementation does not prove independent same-realm Keycloak refresh or provider-side revocation; Gate A and Gate C remain open.

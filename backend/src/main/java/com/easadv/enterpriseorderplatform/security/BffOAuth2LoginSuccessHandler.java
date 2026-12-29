@@ -27,6 +27,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Map;
 
 /**
@@ -159,8 +160,26 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
                 }
             }
 
-            CreatedBrowserSession created = browserSessions.create(credentials, now, lifetime);
-            sessionCookieCodec.write(response, created.cookieValue(), lifetime);
+            Object boundSessionHash = request.getAttribute(
+                    BffOAuth2AuthorizationRequestRepository.CALLBACK_SESSION_COOKIE_HASH_ATTRIBUTE);
+            if (boundSessionHash != null) {
+                byte[] cookieHash = decodeBoundSessionHash(boundSessionHash);
+                if (cookieHash == null) {
+                    reject(response);
+                    return;
+                }
+                try {
+                    browserSessions.addAccount(cookieHash, credentials, now);
+                } catch (RuntimeException enrollmentFailure) {
+                    reject(response);
+                    return;
+                } finally {
+                    Arrays.fill(cookieHash, (byte) 0);
+                }
+            } else {
+                CreatedBrowserSession created = browserSessions.create(credentials, now, lifetime);
+                sessionCookieCodec.write(response, created.cookieValue(), lifetime);
+            }
             clearTransactionCookie(response);
             response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
             response.setHeader(HttpHeaders.PRAGMA, "no-cache");
@@ -169,6 +188,23 @@ public final class BffOAuth2LoginSuccessHandler implements AuthenticationSuccess
         } finally {
             Arrays.fill(accessTokenBytes, (byte) 0);
             Arrays.fill(refreshTokenBytes, (byte) 0);
+        }
+    }
+
+    private static byte[] decodeBoundSessionHash(Object value) {
+        if (!(value instanceof String encoded) || !encoded.matches("[A-Za-z0-9_-]{43}")) {
+            return null;
+        }
+        try {
+            byte[] decoded = Base64.getUrlDecoder().decode(encoded);
+            if (decoded.length != 32
+                    || !Base64.getUrlEncoder().withoutPadding().encodeToString(decoded).equals(encoded)) {
+                Arrays.fill(decoded, (byte) 0);
+                return null;
+            }
+            return decoded;
+        } catch (IllegalArgumentException exception) {
+            return null;
         }
     }
 

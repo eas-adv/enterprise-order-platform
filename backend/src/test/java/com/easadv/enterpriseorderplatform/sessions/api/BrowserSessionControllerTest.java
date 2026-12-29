@@ -1,10 +1,10 @@
 package com.easadv.enterpriseorderplatform.sessions.api;
 
 import com.easadv.enterpriseorderplatform.security.BffSessionCookieCodec;
-import com.easadv.enterpriseorderplatform.security.BrowserSessionPrincipal;
 import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccount;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
@@ -21,7 +21,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 class BrowserSessionControllerTest {
     private static final String COOKIE_NAME = "EOP_BFF_SESSION_TEST";
@@ -52,22 +54,41 @@ class BrowserSessionControllerTest {
         BrowserSessionContext context = context(browserId, accountId);
         when(sessions.getContext(any(byte[].class), any(Instant.class))).thenReturn(Optional.of(context));
 
-        var response = controller.getSession(
-                new BrowserSessionPrincipal(browserId, accountId, 4), request());
+        var response = controller.getSession(request());
 
         assertThat(response.getBody()).isEqualTo(context);
         assertThat(response.getHeaders().getCacheControl()).contains("no-store");
     }
 
     @Test
+    void accountAuthorizationRequiresAValidBrowserSessionAndRedirectsToTheSelectedRealm() {
+        BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
+        BrowserSessionController controller = controller(sessions);
+        Instant now = Instant.now();
+        when(sessions.findBrowserSessionForEnrollment(any(byte[].class), any(Instant.class)))
+                .thenReturn(Optional.of(new BrowserSessionRecord(
+                        UUID.randomUUID(), new byte[32], UUID.randomUUID(), 3,
+                        now.minusSeconds(60), now.minusSeconds(30), now.plusSeconds(3600), null)));
+
+        var response = controller.authorizeAccount(
+                new BrowserSessionController.AccountAuthorizationRequest(
+                        BrowserSessionController.AccountRealm.STAFF), request());
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getBody().authorizationPath())
+                .isEqualTo("/oauth2/authorization/staff-bff");
+        assertThat(response.getHeaders().getCacheControl()).contains("no-store");
+    }
+
+    @Test
     void staleTabCannotSelectAnAccount() {
-        BrowserSessionController controller = controller(mock(BrowserSessionApplicationService.class));
-        UUID browserId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
+        BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
+        BrowserSessionController controller = controller(sessions);
+        when(sessions.selectActiveAccount(any(byte[].class), any(UUID.class), anyLong(), any(Instant.class)))
+                .thenReturn(false);
 
         assertThatThrownBy(() -> controller.selectAccount(
-                new BrowserSessionPrincipal(browserId, accountId, 5), request(),
-                new BrowserSessionController.SelectAccountRequest(UUID.randomUUID(), 4)))
+                request(), new BrowserSessionController.SelectAccountRequest(UUID.randomUUID(), 4)))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         ex -> assertThat(ex.getStatusCode()).isEqualTo(HttpStatus.CONFLICT));
     }
@@ -76,12 +97,10 @@ class BrowserSessionControllerTest {
     void logoutRevokesLocalSessionAndClearsTheOpaqueCookie() {
         BrowserSessionApplicationService sessions = mock(BrowserSessionApplicationService.class);
         BrowserSessionController controller = controller(sessions);
-        UUID browserId = UUID.randomUUID();
-        UUID accountId = UUID.randomUUID();
         when(sessions.revokeLocalBrowserSession(any(byte[].class), any(Instant.class))).thenReturn(true);
         MockHttpServletResponse response = new MockHttpServletResponse();
 
-        controller.logout(new BrowserSessionPrincipal(browserId, accountId, 1), request(), response);
+        controller.logout(request(), response);
 
         verify(sessions).revokeLocalBrowserSession(any(byte[].class), any(Instant.class));
         assertThat(response.getHeaders("Set-Cookie").toString()).contains(COOKIE_NAME).contains("Max-Age=0");

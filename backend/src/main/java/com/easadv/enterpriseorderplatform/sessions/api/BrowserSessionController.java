@@ -1,7 +1,6 @@
 package com.easadv.enterpriseorderplatform.sessions.api;
 
 import com.easadv.enterpriseorderplatform.security.BffSessionCookieCodec;
-import com.easadv.enterpriseorderplatform.security.BrowserSessionPrincipal;
 import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionContext;
 import jakarta.servlet.http.HttpServletRequest;
@@ -16,7 +15,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -51,9 +49,7 @@ public class BrowserSessionController {
     @GetMapping("/session")
     @SecurityRequirement(name = "bffSessionCookie")
     @Operation(summary = "Get the authoritative browser session context", description = "Returns the active account, context version and non-secret metadata for registered accounts. Tokens and provider subject identifiers are never exposed.")
-    public ResponseEntity<BrowserSessionContext> getSession(
-            @AuthenticationPrincipal BrowserSessionPrincipal principal, HttpServletRequest request) {
-        requirePrincipal(principal);
+    public ResponseEntity<BrowserSessionContext> getSession(HttpServletRequest request) {
         byte[] cookieHash = requireCookieHash(request);
         try {
             BrowserSessionContext context = sessions.getContext(cookieHash, Instant.now())
@@ -68,13 +64,8 @@ public class BrowserSessionController {
     @SecurityRequirement(name = "bffSessionCookie")
     @Operation(summary = "Select the globally active account", description = "Uses optimistic context-version control. A stale tab receives HTTP 409 and must reload the authoritative session context.")
     public ResponseEntity<BrowserSessionContext> selectAccount(
-            @AuthenticationPrincipal BrowserSessionPrincipal principal,
             HttpServletRequest request,
             @Valid @RequestBody SelectAccountRequest selection) {
-        requirePrincipal(principal);
-        if (selection.expectedContextVersion() != principal.contextVersion()) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Browser context is stale");
-        }
         byte[] cookieHash = requireCookieHash(request);
         try {
             boolean selected = sessions.selectActiveAccount(
@@ -90,13 +81,33 @@ public class BrowserSessionController {
         }
     }
 
+    @PostMapping("/accounts/authorize")
+    @SecurityRequirement(name = "bffSessionCookie")
+    @Operation(summary = "Begin adding another authenticated account", description = "Requires a valid browser-session cookie and CSRF token. Returns the same-origin authorization path for the allowlisted Customer or Staff OIDC endpoint; the browser then performs a top-level navigation and interactive login.")
+    public ResponseEntity<AuthorizationStartResponse> authorizeAccount(
+            @Valid @RequestBody AccountAuthorizationRequest enrollment,
+            HttpServletRequest request
+    ) {
+        byte[] cookieHash = requireCookieHash(request);
+        try {
+            if (sessions.findBrowserSessionForEnrollment(cookieHash, Instant.now()).isEmpty()) {
+                throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+            }
+            String registrationId = switch (enrollment.realm()) {
+                case CUSTOMER -> "customer-bff";
+                case STAFF -> "staff-bff";
+            };
+            return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                    .body(new AuthorizationStartResponse("/oauth2/authorization/" + registrationId));
+        } finally {
+            Arrays.fill(cookieHash, (byte) 0);
+        }
+    }
+
     @PostMapping("/logout")
     @SecurityRequirement(name = "bffSessionCookie")
     @Operation(summary = "Revoke the local BFF browser session", description = "Invalidates the opaque application session and clears its cookie. Provider-side Keycloak revocation is a separate lifecycle gate and is not implied by this local operation.")
-    public ResponseEntity<Void> logout(
-            @AuthenticationPrincipal BrowserSessionPrincipal principal,
-            HttpServletRequest request, HttpServletResponse response) {
-        requirePrincipal(principal);
+    public ResponseEntity<Void> logout(HttpServletRequest request, HttpServletResponse response) {
         Optional<byte[]> cookieHash = cookieCodec.hashFrom(request);
         try {
             cookieHash.ifPresent(hash -> sessions.revokeLocalBrowserSession(hash, Instant.now()));
@@ -112,11 +123,13 @@ public class BrowserSessionController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED));
     }
 
-    private static void requirePrincipal(BrowserSessionPrincipal principal) {
-        if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
-    }
+    public record AuthorizationStartResponse(String authorizationPath) { }
 
     public record CsrfTokenResponse(String token, String headerName, String parameterName) { }
+
+    public enum AccountRealm { CUSTOMER, STAFF }
+
+    public record AccountAuthorizationRequest(@NotNull AccountRealm realm) { }
 
     public record SelectAccountRequest(@NotNull UUID accountId, @PositiveOrZero long expectedContextVersion) { }
 }

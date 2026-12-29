@@ -1,6 +1,7 @@
 package com.easadv.enterpriseorderplatform.security;
 
 import com.easadv.enterpriseorderplatform.sessions.application.contract.TokenCipher;
+import com.easadv.enterpriseorderplatform.sessions.application.BrowserSessionApplicationService;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
@@ -24,6 +25,7 @@ import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,10 +49,15 @@ public class BffOAuth2AuthorizationRequestRepository
     private static final int TRANSACTION_SECRET_LENGTH = 32;
     private static final int MAX_STATE_LENGTH = 512;
     private static final String ASSOCIATED_DATA_PREFIX = "eop-bff-oidc-authorization-v1:";
+    static final String SESSION_COOKIE_HASH_ATTRIBUTE = "eop.bff.browser-session-cookie-hash";
+    static final String CALLBACK_SESSION_COOKIE_HASH_ATTRIBUTE =
+            BffOAuth2AuthorizationRequestRepository.class.getName() + ".callback-session-cookie-hash";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final JdbcTemplate jdbc;
     private final TokenCipher tokenCipher;
+    private final BrowserSessionApplicationService browserSessions;
+    private final BffSessionCookieCodec sessionCookieCodec;
     private final ObjectMapper objectMapper;
     private final String transactionCookieName;
     private final boolean secureCookie;
@@ -59,6 +66,8 @@ public class BffOAuth2AuthorizationRequestRepository
     public BffOAuth2AuthorizationRequestRepository(
             JdbcTemplate jdbc,
             TokenCipher tokenCipher,
+            BrowserSessionApplicationService browserSessions,
+            BffSessionCookieCodec sessionCookieCodec,
             ObjectMapper objectMapper,
             @Value("${app.bff.oauth2-client.transaction-cookie.name:__Host-eop_oidc_tx}") String transactionCookieName,
             @Value("${app.bff.oauth2-client.transaction-cookie.secure:true}") boolean secureCookie,
@@ -71,6 +80,8 @@ public class BffOAuth2AuthorizationRequestRepository
         }
         this.jdbc = jdbc;
         this.tokenCipher = tokenCipher;
+        this.browserSessions = browserSessions;
+        this.sessionCookieCodec = sessionCookieCodec;
         this.objectMapper = objectMapper;
         this.transactionCookieName = transactionCookieName;
         this.secureCookie = secureCookie;
@@ -101,8 +112,10 @@ public class BffOAuth2AuthorizationRequestRepository
         if (encrypted.isEmpty()) {
             return null;
         }
-        return deserialize(tokenCipher.decrypt(
+        OAuth2AuthorizationRequest restored = deserialize(tokenCipher.decrypt(
                 encrypted.getFirst(), associatedData(stateHash, transactionHash)));
+        exposeCallbackSessionBinding(restored, request);
+        return restored;
     }
 
     @Override
@@ -138,8 +151,9 @@ public class BffOAuth2AuthorizationRequestRepository
 
         byte[] stateHash = sha256(state.getBytes(StandardCharsets.UTF_8));
         byte[] transactionHash = sha256(transactionValue.getBytes(StandardCharsets.US_ASCII));
+        OAuth2AuthorizationRequest persistedRequest = bindExistingBrowserSession(authorizationRequest, request);
         byte[] encrypted = tokenCipher.encrypt(
-                serialize(authorizationRequest), associatedData(stateHash, transactionHash));
+                serialize(persistedRequest), associatedData(stateHash, transactionHash));
 
         Instant now = Instant.now();
         jdbc.update("""
@@ -183,8 +197,53 @@ public class BffOAuth2AuthorizationRequestRepository
         if (encrypted.isEmpty()) {
             return null;
         }
-        return deserialize(tokenCipher.decrypt(
+        OAuth2AuthorizationRequest restored = deserialize(tokenCipher.decrypt(
                 encrypted.getFirst(), associatedData(stateHash, transactionHash)));
+        exposeCallbackSessionBinding(restored, request);
+        return restored;
+    }
+
+    private OAuth2AuthorizationRequest bindExistingBrowserSession(
+            OAuth2AuthorizationRequest authorizationRequest, HttpServletRequest request
+    ) {
+        Optional<byte[]> cookieHash = sessionCookieCodec.hashFrom(request);
+        if (cookieHash.isEmpty()) {
+            return authorizationRequest;
+        }
+        byte[] hash = cookieHash.orElseThrow();
+        try {
+            Optional<com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord> session =
+                    browserSessions.findBrowserSessionForEnrollment(hash, Instant.now());
+            if (session.isEmpty()) {
+                return authorizationRequest;
+            }
+            Map<String, Object> attributes = new HashMap<>(authorizationRequest.getAttributes());
+            attributes.put(SESSION_COOKIE_HASH_ATTRIBUTE,
+                    Base64.getUrlEncoder().withoutPadding().encodeToString(hash));
+            return OAuth2AuthorizationRequest.authorizationCode()
+                    .authorizationUri(authorizationRequest.getAuthorizationUri())
+                    .clientId(authorizationRequest.getClientId())
+                    .redirectUri(authorizationRequest.getRedirectUri())
+                    .scopes(authorizationRequest.getScopes())
+                    .state(authorizationRequest.getState())
+                    .authorizationRequestUri(authorizationRequest.getAuthorizationRequestUri())
+                    .additionalParameters(parameters -> parameters.putAll(authorizationRequest.getAdditionalParameters()))
+                    .attributes(values -> values.putAll(attributes))
+                    .build();
+        } finally {
+            java.util.Arrays.fill(hash, (byte) 0);
+        }
+    }
+
+    private static void exposeCallbackSessionBinding(
+            OAuth2AuthorizationRequest authorizationRequest, HttpServletRequest request
+    ) {
+        Object value = authorizationRequest.getAttributes().get(SESSION_COOKIE_HASH_ATTRIBUTE);
+        if (value instanceof String encoded && encoded.matches("[A-Za-z0-9_-]{43}")) {
+            request.setAttribute(CALLBACK_SESSION_COOKIE_HASH_ATTRIBUTE, encoded);
+        } else if (value != null) {
+            throw new IllegalStateException("Invalid encrypted browser-session binding in OIDC transaction");
+        }
     }
 
     private Optional<String> transactionCookie(HttpServletRequest request) {

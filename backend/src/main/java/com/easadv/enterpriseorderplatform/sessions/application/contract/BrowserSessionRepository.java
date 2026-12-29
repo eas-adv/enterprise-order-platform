@@ -34,6 +34,16 @@ public interface BrowserSessionRepository {
             Instant now
     );
 
+    /** Resolves a valid browser session for account enrollment, including when the selected account needs reauthentication. */
+    Optional<BrowserSessionRecord> findForAccountEnrollment(byte[] cookieHash, Instant now);
+
+    /** Finds an existing account principal without exposing provider subject data outside this persistence boundary. */
+    Optional<BrowserSessionAccountIdentity> findAccountByPrincipal(
+            UUID browserSessionId, String issuer, String subject);
+
+    /** Replaces credentials after an explicit successful OIDC reauthentication, guarded by row version and refresh lease. */
+    boolean replaceAccountCredentials(AccountSessionRecord account, long expectedRowVersion, Instant now);
+
     /** Lists non-revoked safe account metadata for a valid browser session. */
     List<BrowserSessionAccount> findAccounts(UUID browserSessionId, UUID activeAccountId, Instant now);
 

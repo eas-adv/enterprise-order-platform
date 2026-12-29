@@ -531,6 +531,31 @@ class JdbcBrowserSessionRepositoryTest {
     }
 
     @Test
+    void successfulReauthenticationReplacesExistingPrincipalTokensWithoutCreatingADuplicate() {
+        Instant now = Instant.now();
+        CreatedBrowserSession created = applicationService.create(
+                credentials("same-principal", now), now, Duration.ofHours(2));
+        byte[] cookieHash = hashCookie(created.cookieValue());
+        assertEquals(1, jdbc.update(
+                "UPDATE sessions.account_session SET status = 'REAUTH_REQUIRED' WHERE id = ?",
+                created.activeAccountSessionId()));
+
+        UUID returned = applicationService.addAccount(
+                cookieHash, credentials("same-principal", now.plusSeconds(2)), now.plusSeconds(2));
+
+        assertEquals(created.activeAccountSessionId(), returned);
+        assertEquals(1, jdbc.queryForObject(
+                "SELECT count(*) FROM sessions.account_session WHERE browser_session_id = ?",
+                Integer.class, created.browserSessionId()));
+        assertEquals("ACTIVE", jdbc.queryForObject(
+                "SELECT status FROM sessions.account_session WHERE id = ?",
+                String.class, created.activeAccountSessionId()));
+        assertEquals(1L, jdbc.queryForObject(
+                "SELECT row_version FROM sessions.account_session WHERE id = ?",
+                Long.class, created.activeAccountSessionId()));
+    }
+
+    @Test
     void listsOnlySafeNonRevokedAccountMetadataAndMarksTheActiveIdentity() {
         Instant now = Instant.now();
         UUID sessionId = UUID.randomUUID();

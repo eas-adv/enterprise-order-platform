@@ -4,6 +4,7 @@ import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountS
 import com.easadv.enterpriseorderplatform.sessions.application.contract.AccountSessionRefreshLease;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRecord;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccount;
+import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionAccountIdentity;
 import com.easadv.enterpriseorderplatform.sessions.application.contract.BrowserSessionRepository;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -70,6 +71,83 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
     }
 
     @Override
+    public Optional<BrowserSessionRecord> findForAccountEnrollment(byte[] cookieHash, Instant now) {
+        if (cookieHash == null || cookieHash.length != 32 || now == null) {
+            throw new IllegalArgumentException("A SHA-256 cookie hash and current time are required");
+        }
+        return jdbc.query("""
+                SELECT browser.id, browser.cookie_hash, browser.active_account_id,
+                       browser.context_version, browser.created_at, browser.last_seen_at,
+                       browser.expires_at, browser.revoked_at
+                FROM sessions.browser_session browser
+                WHERE browser.cookie_hash = ?
+                  AND browser.revoked_at IS NULL
+                  AND browser.expires_at > ?
+                  AND browser.active_account_id IS NOT NULL
+                  AND EXISTS (
+                      SELECT 1 FROM sessions.account_session account
+                      WHERE account.id = browser.active_account_id
+                        AND account.browser_session_id = browser.id
+                        AND account.status <> 'REVOKED'
+                  )
+                """, (rs, row) -> mapBrowserSession(rs),
+                cookieHash.clone(), timestamp(now)).stream().findFirst();
+    }
+
+    @Override
+    public Optional<BrowserSessionAccountIdentity> findAccountByPrincipal(
+            UUID browserSessionId, String issuer, String subject
+    ) {
+        if (browserSessionId == null || issuer == null || issuer.isBlank()
+                || subject == null || subject.isBlank()) {
+            throw new IllegalArgumentException("Browser session and validated principal are required");
+        }
+        return jdbc.query("""
+                SELECT id, status, row_version
+                FROM sessions.account_session
+                WHERE browser_session_id = ? AND issuer = ? AND subject = ?
+                """, (rs, row) -> new BrowserSessionAccountIdentity(
+                rs.getObject("id", UUID.class), rs.getString("status"), rs.getLong("row_version")),
+                browserSessionId, issuer, subject).stream().findFirst();
+    }
+
+    @Override
+    public boolean replaceAccountCredentials(
+            AccountSessionRecord account, long expectedRowVersion, Instant now
+    ) {
+        if (account == null || expectedRowVersion < 0 || now == null) {
+            throw new IllegalArgumentException("Reauthenticated account credentials and row version are required");
+        }
+        return jdbc.update("""
+                WITH valid_browser AS (
+                    SELECT id
+                    FROM sessions.browser_session
+                    WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
+                    FOR UPDATE
+                )
+                UPDATE sessions.account_session account
+                SET access_token_ciphertext = ?, refresh_token_ciphertext = ?,
+                    encryption_key_id = ?, access_token_expires_at = ?,
+                    refresh_token_expires_at = ?, status = 'ACTIVE',
+                    refresh_lease_id = NULL, refresh_lease_until = NULL,
+                    provider_rejection_count = 0, provider_retry_after = NULL,
+                    updated_at = ?, row_version = row_version + 1
+                FROM valid_browser browser
+                WHERE account.id = ? AND account.browser_session_id = browser.id
+                  AND account.issuer = ? AND account.subject = ?
+                  AND account.status IN ('ACTIVE', 'REAUTH_REQUIRED')
+                  AND account.row_version = ?
+                  AND (account.refresh_lease_id IS NULL OR account.refresh_lease_until <= ?)
+                """,
+                account.browserSessionId(), timestamp(now),
+                account.accessTokenCiphertext(), account.refreshTokenCiphertext(),
+                account.encryptionKeyId(), timestamp(account.accessTokenExpiresAt()),
+                timestamp(account.refreshTokenExpiresAt()), timestamp(now),
+                account.id(), account.issuer(), account.subject(),
+                expectedRowVersion, timestamp(now)) == 1;
+    }
+
+    @Override
     public List<BrowserSessionAccount> findAccounts(
             UUID browserSessionId, UUID activeAccountId, Instant now
     ) {
@@ -113,6 +191,7 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                   AND browser.revoked_at IS NULL
                   AND browser.expires_at > ?
                 FOR UPDATE OF browser
+                ON CONFLICT (browser_session_id, issuer, subject) DO NOTHING
                 """,
                 account.id(), account.browserSessionId(), account.issuer(), account.subject(),
                 account.clientId(), account.realm(), account.accessTokenCiphertext(),

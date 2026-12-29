@@ -21,9 +21,15 @@ final class BffRequestOriginFilter extends OncePerRequestFilter {
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
 
     private final URI trustedOrigin;
+    private final boolean enforceAuthorizationNavigationOrigin;
 
     BffRequestOriginFilter(String allowedOrigin) {
+        this(allowedOrigin, false);
+    }
+
+    BffRequestOriginFilter(String allowedOrigin, boolean enforceAuthorizationNavigationOrigin) {
         this.trustedOrigin = parseOrigin(allowedOrigin, false);
+        this.enforceAuthorizationNavigationOrigin = enforceAuthorizationNavigationOrigin;
         if (trustedOrigin == null) {
             throw new IllegalArgumentException("A valid absolute BFF browser origin is required");
         }
@@ -35,7 +41,10 @@ final class BffRequestOriginFilter extends OncePerRequestFilter {
             HttpServletResponse response,
             FilterChain filterChain
     ) throws ServletException, IOException {
-        if (SAFE_METHODS.contains(request.getMethod().toUpperCase(Locale.ROOT))) {
+        boolean safeMethod = SAFE_METHODS.contains(request.getMethod().toUpperCase(Locale.ROOT));
+        boolean authorizationNavigation = enforceAuthorizationNavigationOrigin
+                && request.getServletPath().startsWith("/oauth2/authorization/");
+        if (safeMethod && !authorizationNavigation) {
             filterChain.doFilter(request, response);
             return;
         }

@@ -56,7 +56,8 @@ final class BffSessionCookieAuthenticationFilter extends OncePerRequestFilter {
                         && active.get().contextVersion() > 0) {
                     BrowserSessionRecord resolved = active.get();
                     AccountSessionTokenRefreshService refresher = tokenRefreshServices.getIfAvailable();
-                    if (refresher != null) {
+                    boolean sessionManagementRequest = isSessionManagementRequest(request);
+                    if (refresher != null && !sessionManagementRequest) {
                         AccountSessionTokenRefreshService.Result result;
                         try {
                             result = refresher.refreshIfExpiring(resolved.activeAccountId(), now);
@@ -112,6 +113,15 @@ final class BffSessionCookieAuthenticationFilter extends OncePerRequestFilter {
         }
 
         filterChain.doFilter(request, response);
+    }
+
+    private static boolean isSessionManagementRequest(HttpServletRequest request) {
+        String path = request.getServletPath();
+        return "/bff/csrf".equals(path)
+                || "/bff/session".equals(path)
+                || "/bff/accounts/authorize".equals(path)
+                || "/bff/accounts/select".equals(path)
+                || "/bff/logout".equals(path);
     }
 
     private static void unavailable(HttpServletResponse response, long retryAfterSeconds) {
