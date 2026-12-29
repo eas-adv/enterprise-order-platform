@@ -28,7 +28,7 @@ class BrowserAccountLifecycleServiceTest {
 
         assertThatThrownBy(() -> service.removeAccount(cookieHash, UUID.randomUUID(), 2L, now))
                 .isInstanceOf(BrowserAccountLifecycleService.ProviderRevocationUnavailableException.class);
-        verify(repository, never()).markAccountRevocationPending(any(), any(), any());
+        verify(repository, never()).markAccountRevocationPending(any(), any(), anyLong(), any());
     }
 
     @Test
@@ -50,7 +50,7 @@ class BrowserAccountLifecycleServiceTest {
     }
 
     @Test
-    void globalLogoutAlwaysRevokesTheLocalBrowserSessionAndQueuesProviderCleanup() {
+    void globalLogoutDeletesLocalCredentialsWhenProviderRevocationIsDisabled() {
         BrowserSessionRepository repository = mock(BrowserSessionRepository.class);
         BrowserAccountLifecycleService service = new BrowserAccountLifecycleService(repository, true, false);
         Instant now = Instant.now();
@@ -60,11 +60,32 @@ class BrowserAccountLifecycleServiceTest {
                 .thenReturn(Optional.of(new BrowserSessionRecord(
                         sessionId, cookieHash, null, 2, now.minusSeconds(30),
                         now.minusSeconds(10), now.plusSeconds(3600), null)));
-        when(repository.revokeBrowserSessionAndMarkAccountsPending(eq(sessionId), eq(now))).thenReturn(true);
+        when(repository.revokeBrowserSessionLocally(eq(sessionId), eq(now))).thenReturn(true);
 
         boolean revoked = service.logoutAll(cookieHash, now);
 
         org.assertj.core.api.Assertions.assertThat(revoked).isTrue();
-        verify(repository).revokeBrowserSessionAndMarkAccountsPending(sessionId, now);
+        verify(repository).revokeBrowserSessionLocally(sessionId, now);
+        verify(repository, never()).revokeBrowserSessionAndMarkAccountsPending(any(), any());
     }
+    @Test
+    void globalLogoutQueuesProviderCleanupWhenBothProviderFeaturesAreEnabled() {
+        BrowserSessionRepository repository = mock(BrowserSessionRepository.class);
+        BrowserAccountLifecycleService service = new BrowserAccountLifecycleService(repository, true, true);
+        Instant now = Instant.now();
+        byte[] cookieHash = new byte[32];
+        UUID sessionId = UUID.randomUUID();
+        when(repository.findForAccountEnrollment(any(byte[].class), any(Instant.class)))
+                .thenReturn(Optional.of(new BrowserSessionRecord(
+                        sessionId, cookieHash, null, 2, now.minusSeconds(30),
+                        now.minusSeconds(10), now.plusSeconds(3600), null)));
+        when(repository.revokeBrowserSessionAndMarkAccountsPending(eq(sessionId), eq(now))).thenReturn(true);
+
+        assertThat(service.logoutAll(cookieHash, now)).isTrue();
+
+        verify(repository).revokeBrowserSessionAndMarkAccountsPending(sessionId, now);
+        verify(repository, never()).revokeBrowserSessionLocally(any(), any());
+    }
+
+
 }
