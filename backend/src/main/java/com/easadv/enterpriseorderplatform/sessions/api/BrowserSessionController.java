@@ -124,13 +124,17 @@ public class BrowserSessionController {
     @SecurityRequirement(name = "bffSessionCookie")
     @Operation(summary = "Remove one registered account", description = "Immediately disables the account in this browser session and queues exact provider-session revocation. The account and encrypted tokens are deleted only after Keycloak confirms that the targeted session is absent.")
     public ResponseEntity<BrowserSessionContext> removeAccount(
-            @PathVariable("accountId") UUID accountId, HttpServletRequest request) {
+            @PathVariable("accountId") UUID accountId,
+            @RequestHeader("X-EOP-Context-Version") long expectedContextVersion,
+            HttpServletRequest request) {
         byte[] cookieHash = requireCookieHash(request);
         try {
             Instant now = Instant.now();
             boolean queued;
             try {
-                queued = accountLifecycle.removeAccount(cookieHash, accountId, now);
+                queued = accountLifecycle.removeAccount(cookieHash, accountId, expectedContextVersion, now);
+            } catch (BrowserAccountLifecycleService.StaleBrowserSessionContextException stale) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Browser account context changed");
             } catch (BrowserAccountLifecycleService.ProviderRevocationUnavailableException unavailable) {
                 throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
                         "Targeted provider-session revocation is not configured");

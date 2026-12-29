@@ -26,9 +26,27 @@ class BrowserAccountLifecycleServiceTest {
                         sessionId, cookieHash, null, 2, now.minusSeconds(30),
                         now.minusSeconds(10), now.plusSeconds(3600), null)));
 
-        assertThatThrownBy(() -> service.removeAccount(cookieHash, UUID.randomUUID(), now))
+        assertThatThrownBy(() -> service.removeAccount(cookieHash, UUID.randomUUID(), 2L, now))
                 .isInstanceOf(BrowserAccountLifecycleService.ProviderRevocationUnavailableException.class);
         verify(repository, never()).markAccountRevocationPending(any(), any(), any());
+    }
+
+    @Test
+    void accountRemovalRejectsAStaleContextVersionBeforeQueueingRevocation() {
+        BrowserSessionRepository repository = mock(BrowserSessionRepository.class);
+        BrowserAccountLifecycleService service = new BrowserAccountLifecycleService(repository, true, true);
+        Instant now = Instant.now();
+        byte[] cookieHash = new byte[32];
+        UUID browserSessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        when(repository.findForAccountEnrollment(cookieHash, now)).thenReturn(Optional.of(
+                new BrowserSessionRecord(browserSessionId, cookieHash, accountId, 3,
+                        now.minusSeconds(60), now, now.plusSeconds(3600), null)));
+
+        assertThatThrownBy(() -> service.removeAccount(cookieHash, accountId, 2, now))
+                .isInstanceOf(BrowserAccountLifecycleService.StaleBrowserSessionContextException.class);
+
+        verify(repository, never()).markAccountRevocationPending(any(), any(), anyLong(), any());
     }
 
     @Test

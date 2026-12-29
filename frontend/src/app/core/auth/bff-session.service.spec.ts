@@ -64,6 +64,37 @@ describe('BffSessionService', () => {
     expect(service.currentIdentity?.username).toBe('customer.test');
   });
 
+  it('sends the expected context version when removing an account', () => {
+    const service = TestBed.inject(BffSessionService);
+    service.refreshContext().subscribe();
+
+    httpTesting.expectOne('/bff/session').flush(initialContext);
+    httpTesting.expectOne('/api/auth/context').flush({
+      username: 'customer.test',
+      issuer: initialContext.accounts[0].issuer,
+      roles: ['CUSTOMER'],
+    });
+
+    const nextContext: BffSessionContext = {
+      ...initialContext,
+      activeAccountId: null,
+      contextVersion: 4,
+      accounts: [],
+    };
+    service.removeAccount(accountId).subscribe();
+
+    httpTesting.expectOne('/bff/csrf').flush({
+      token: 'csrf-value',
+      headerName: 'X-XSRF-TOKEN',
+      parameterName: '_csrf',
+    });
+    const removal = httpTesting.expectOne(`/bff/accounts/${accountId}`);
+    expect(removal.request.method).toBe('DELETE');
+    expect(removal.request.headers.get('X-EOP-Context-Version')).toBe('3');
+    removal.flush(nextContext);
+    expect(service.currentContext?.contextVersion).toBe(4);
+  });
+
   it('uses optimistic context version when selecting another account', () => {
     const service = TestBed.inject(BffSessionService);
     service.refreshContext().subscribe();

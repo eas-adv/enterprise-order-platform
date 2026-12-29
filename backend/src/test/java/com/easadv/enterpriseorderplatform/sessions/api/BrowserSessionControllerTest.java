@@ -112,14 +112,14 @@ class BrowserSessionControllerTest {
                 new BrowserSessionAccount(removedAccountId, "https://issuer.example/realms/staff",
                         "staff", "REVOCATION_PENDING", Instant.now().minusSeconds(20),
                         Instant.now().plusSeconds(300), false)));
-        when(lifecycle.removeAccount(any(byte[].class), eq(removedAccountId), any(Instant.class))).thenReturn(true);
+        when(lifecycle.removeAccount(any(byte[].class), eq(removedAccountId), eq(4L), any(Instant.class))).thenReturn(true);
         when(sessions.getContext(any(byte[].class), any(Instant.class))).thenReturn(Optional.of(context));
 
-        var response = controller.removeAccount(removedAccountId, request());
+        var response = controller.removeAccount(removedAccountId, 4L, request());
 
         assertThat(response.getStatusCode().value()).isEqualTo(202);
         assertThat(response.getBody().accounts()).hasSize(2);
-        verify(lifecycle).removeAccount(any(byte[].class), eq(removedAccountId), any(Instant.class));
+        verify(lifecycle).removeAccount(any(byte[].class), eq(removedAccountId), eq(4L), any(Instant.class));
     }
 
     @Test

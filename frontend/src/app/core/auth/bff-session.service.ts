@@ -170,10 +170,15 @@ export class BffSessionService {
   }
 
   removeAccount(accountId: string): Observable<BffSessionContext> {
+    const current = this.currentContext;
+    if (!current) return throwError(() => new Error('A sessão BFF não está disponível.'));
     return this.ensureCsrf().pipe(
       switchMap(() => this.http.delete<BffSessionContext>(
         `/bff/accounts/${encodeURIComponent(accountId)}`,
-        { withCredentials: true },
+        {
+          withCredentials: true,
+          headers: new HttpHeaders({ 'X-EOP-Context-Version': String(current.contextVersion) }),
+        },
       )),
       tap((context) => {
         this.applyContext(context);

@@ -629,7 +629,7 @@ class JdbcBrowserSessionRepositoryTest {
         assertTrue(repository.addAccount(account(secondAccountId, sessionId, now.plusSeconds(1)), now));
         assertTrue(repository.selectActiveAccount(sessionId, firstAccountId, 0, now.plusSeconds(2)));
 
-        assertTrue(repository.markAccountRevocationPending(sessionId, firstAccountId, now.plusSeconds(3)));
+        assertTrue(repository.markAccountRevocationPending(sessionId, firstAccountId, 1L, now.plusSeconds(3)));
         BrowserSessionRecord switched = repository.findForAccountEnrollment(
                 hash(41), now.plusSeconds(4)).orElseThrow();
         assertEquals(secondAccountId, switched.activeAccountId());
@@ -684,7 +684,7 @@ class JdbcBrowserSessionRepositoryTest {
         assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
         assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now.plusSeconds(1)));
 
-        assertTrue(repository.markAccountRevocationPending(sessionId, accountId, now.plusSeconds(2)));
+        assertTrue(repository.markAccountRevocationPending(sessionId, accountId, 1L, now.plusSeconds(2)));
 
         BrowserSessionRecord session = repository.findForAccountEnrollment(
                 hash(43), now.plusSeconds(3)).orElseThrow();
@@ -715,6 +715,26 @@ class JdbcBrowserSessionRepositoryTest {
                 hash(44), now.plusSeconds(3)).orElseThrow();
         assertEquals(2, context.contextVersion());
         assertEquals(activeAccountId, context.activeAccountId());
+    }
+
+    @Test
+    void accountRevocationRejectsAStaleContextVersionAtomically() {
+        Instant now = Instant.now();
+        UUID sessionId = UUID.randomUUID();
+        UUID accountId = UUID.randomUUID();
+        repository.create(session(sessionId, hash(46), now));
+        assertTrue(repository.addAccount(account(accountId, sessionId, now), now));
+        assertTrue(repository.selectActiveAccount(sessionId, accountId, 0, now.plusSeconds(1)));
+
+        assertFalse(repository.markAccountRevocationPending(
+                sessionId, accountId, 2, now.plusSeconds(2)));
+
+        BrowserSessionRecord current = repository.findForAccountEnrollment(
+                hash(46), now.plusSeconds(3)).orElseThrow();
+        assertEquals(1, current.contextVersion());
+        assertEquals("ACTIVE", jdbc.queryForObject(
+                "SELECT status FROM sessions.account_session WHERE id = ?",
+                String.class, accountId));
     }
 
     private static BrowserSessionRecord session(UUID id, byte[] hash, Instant now) {

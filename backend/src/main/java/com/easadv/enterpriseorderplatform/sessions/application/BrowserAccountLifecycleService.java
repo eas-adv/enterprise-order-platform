@@ -36,20 +36,30 @@ public class BrowserAccountLifecycleService {
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
-    public boolean removeAccount(byte[] cookieHash, UUID accountSessionId, Instant now) {
+    public boolean removeAccount(byte[] cookieHash, UUID accountSessionId, long expectedContextVersion, Instant now) {
         validate(cookieHash, now);
-        if (accountSessionId == null) {
-            throw new IllegalArgumentException("Account session id is required");
+        if (accountSessionId == null || expectedContextVersion < 1) {
+            throw new IllegalArgumentException("Account session id and expected context version are required");
         }
         Optional<BrowserSessionRecord> session = repository.findForAccountEnrollment(cookieHash, now);
         if (session.isEmpty()) {
             return false;
         }
+        if (session.orElseThrow().contextVersion() != expectedContextVersion) {
+            throw new StaleBrowserSessionContextException("The browser account context changed");
+        }
         if (!oauth2ClientEnabled || !providerRevocationEnabled) {
             throw new ProviderRevocationUnavailableException(
                     "Targeted provider-session revocation is not enabled");
         }
-        return repository.markAccountRevocationPending(session.orElseThrow().id(), accountSessionId, now);
+        boolean marked = repository.markAccountRevocationPending(
+                session.orElseThrow().id(), accountSessionId, expectedContextVersion, now);
+        if (marked) return true;
+        Optional<BrowserSessionRecord> current = repository.findForAccountEnrollment(cookieHash, now);
+        if (current.isPresent() && current.orElseThrow().contextVersion() != expectedContextVersion) {
+            throw new StaleBrowserSessionContextException("The browser account context changed");
+        }
+        return false;
     }
 
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
@@ -63,6 +73,12 @@ public class BrowserAccountLifecycleService {
     private static void validate(byte[] cookieHash, Instant now) {
         if (cookieHash == null || cookieHash.length != 32 || now == null) {
             throw new IllegalArgumentException("A SHA-256 browser cookie hash and current time are required");
+        }
+    }
+
+    public static final class StaleBrowserSessionContextException extends RuntimeException {
+        public StaleBrowserSessionContextException(String message) {
+            super(message);
         }
     }
 

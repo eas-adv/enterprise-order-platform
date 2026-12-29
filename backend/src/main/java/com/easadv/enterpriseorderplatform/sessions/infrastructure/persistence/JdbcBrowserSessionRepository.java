@@ -237,15 +237,17 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
     }
 
     @Override
-    public boolean markAccountRevocationPending(UUID browserSessionId, UUID accountSessionId, Instant now) {
-        if (browserSessionId == null || accountSessionId == null || now == null) {
-            throw new IllegalArgumentException("Browser session, account and current time are required");
+    public boolean markAccountRevocationPending(UUID browserSessionId, UUID accountSessionId,
+            long expectedContextVersion, Instant now) {
+        if (browserSessionId == null || accountSessionId == null || expectedContextVersion < 1 || now == null) {
+            throw new IllegalArgumentException("Browser session, account, context version and current time are required");
         }
         return jdbc.query("""
                 WITH locked_browser AS (
                     SELECT id, active_account_id
                     FROM sessions.browser_session
                     WHERE id = ? AND revoked_at IS NULL AND expires_at > ?
+                      AND context_version = ?
                     FOR UPDATE
                 ),
                 target AS (
@@ -287,8 +289,8 @@ public class JdbcBrowserSessionRepository implements BrowserSessionRepository {
                     last_seen_at = GREATEST(last_seen_at, ?)
                 FROM marked
                 WHERE browser.id = marked.browser_session_id
-                """, rs -> rs.next(), browserSessionId, timestamp(now), accountSessionId,
-                timestamp(now), timestamp(now), timestamp(now));
+                """, rs -> rs.next(), browserSessionId, timestamp(now), expectedContextVersion,
+                accountSessionId, timestamp(now), timestamp(now), timestamp(now));
     }
 
     @Override

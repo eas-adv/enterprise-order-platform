@@ -97,7 +97,8 @@ public interface BrowserSessionRepository {
     boolean releaseRefreshLease(UUID accountSessionId, UUID leaseId);
 
     /** Marks one account pending provider revocation and selects a remaining ACTIVE account if needed. */
-    boolean markAccountRevocationPending(UUID browserSessionId, UUID accountSessionId, Instant now);
+    boolean markAccountRevocationPending(UUID browserSessionId, UUID accountSessionId,
+            long expectedContextVersion, Instant now);
 
     /** Revokes the browser session immediately and queues all its account provider sessions for cleanup. */
     boolean revokeBrowserSessionAndMarkAccountsPending(UUID browserSessionId, Instant revokedAt);

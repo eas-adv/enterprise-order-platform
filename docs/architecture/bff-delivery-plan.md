@@ -13,7 +13,7 @@
 | 1 | BFF HTTP session API | CSRF bootstrap, authoritative session context, safe account metadata, context-version selection, local logout | Source committed; local validation deferred |
 | 2 | Multi-account OIDC enrollment | Bind authorization transaction to existing browser session; add another identity without replacing the first; duplicate-principal handling | Source committed; local validation deferred; live Keycloak acceptance pending |
 | 3 | Provider lifecycle and authorization | Same-realm session policy, cross-realm authorization matrix, targeted account revocation, global provider logout | Source committed; local validation deferred; admin permission decision and live Keycloak proof pending |
-| 4 | Angular BFF integration | Session bootstrap, account selector, cross-tab synchronization, stale-request rejection, direct-OIDC migration | Source committed; local validation deferred |
+| 4 | Angular BFF integration | Session bootstrap, account selector, cross-tab synchronization, stale-request rejection, direct-OIDC migration | Source committed; local validation deferred; manual browser acceptance pending |
 | 5 | Security and operations | Key management, restart recovery, cleanup, CSRF/cookie/CORS/headers, telemetry, concurrency and multi-instance readiness | Pending |
 | 6 | Migration and acceptance | Signup/Signin continuity, staged cutover, regression suite, browser acceptance, rollback, ADR 0013 supersession | Pending |
 
@@ -70,7 +70,7 @@ Implementation status is not acceptance evidence. Each gate remains open until t
 - GET /api/auth/context returns only the active identity's username, issuer and realm-allowlisted application roles. It never returns a subject identifier or token.
 - AuthService selects the BFF session as the source of authentication and role state when environment.bffEnabled=true. The Angular OIDC provider is not registered in that mode, and getAccessToken returns an empty value.
 - The API interceptor removes any browser-supplied Authorization header, sends the opaque cookie with credentials and adds X-EOP-Context-Version. It cancels in-flight API calls when the global context changes and refreshes the authoritative context after HTTP 409.
-- The account selector supports selecting an active account, adding customer/staff identities, reauthentication, and account removal. The shell returns to the home route after an identity-context change so stale role-specific screens are not retained.
+- The account selector supports selecting an active account, adding customer/staff identities, reauthentication, and account removal. Account removal carries `X-EOP-Context-Version`; the service checks the expected version before the provider-revocation queue operation and the JDBC update repeats the check under the browser-session row lock. Stale removal requests return HTTP 409. The shell returns to the home route after an identity-context change so stale role-specific screens are not retained.
 - BroadcastChannel synchronizes account changes and logout across tabs; focus and visibility refresh provide a fallback for tabs that miss notifications.
 - Customer self-registration preserves Keycloak prompt=create and redirects the callback to the existing email-verification handoff route. Ordinary sign-in and account enrollment retain prompt=login.
 - The Angular development server proxies /api, /bff and /oauth2 to the backend. Both environment files keep bffEnabled=false by default; no cutover has been activated.
